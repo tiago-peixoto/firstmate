@@ -82,13 +82,16 @@ with_home() {
     FM_CONTRIBUTIONS_NOW="$NOW" "$@"
 }
 
+# A signal that carries review findings is acknowledged with a receipt.
+RECEIPT=(disposition https://github.com/o/r/pull/8#issuecomment-900 'answered in a reply')
+
 ack_pending() {
   local home=$1 token now=${2:-}
   token=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -er 'first | .token') || fail 'no pending signal to acknowledge'
   if [ -n "$now" ]; then
-    with_home "$home" env FM_CONTRIBUTIONS_NOW="$now" "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" || fail 'ack failed'
+    with_home "$home" env FM_CONTRIBUTIONS_NOW="$now" "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" "${RECEIPT[@]}" || fail 'ack failed'
   else
-    with_home "$home" "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" || fail 'ack failed'
+    with_home "$home" "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" "${RECEIPT[@]}" || fail 'ack failed'
   fi
 }
 
@@ -413,7 +416,7 @@ test_ack_matches_exact_thread_key() {
     || fail 'expected 2 tracked threads'
   # Acknowledge review:123 specifically.
   with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:05:00Z \
-    "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "review:123:2026-09-16T08:00:00Z:CHANGES_REQUESTED" \
+    "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "review:123:2026-09-16T08:00:00Z:CHANGES_REQUESTED" "${RECEIPT[@]}" \
     || fail 'ack review:123 failed'
   # Thread 123 must be acked; thread 12 must NOT be acked!
   jq -e '(.records[0].threads[] | select(.key == "review:123") | .acked != null) and
@@ -422,7 +425,7 @@ test_ack_matches_exact_thread_key() {
     || fail 'ack review:123 wrongly snoozed review:12'
   # Also test unanswered token format: "unanswered:review:123:2026-09-16T09:05:00Z"
   with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z \
-    "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "unanswered:review:123:2026-09-16T09:05:00Z" \
+    "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "unanswered:review:123:2026-09-16T09:05:00Z" "${RECEIPT[@]}" \
     || fail 'ack unanswered:review:123 failed'
   jq -e '(.records[0].threads[] | select(.key == "review:12") | .acked == null)' \
     "$home/data/delivery/contributions.json" >/dev/null \
@@ -554,7 +557,7 @@ test_old_pr_reminder_ack_does_not_snooze_newer_comment() {
     || fail 'poll for the newer comment failed'
   jq -e '.records[0].unanswered.id == 102' "$home/data/delivery/contributions.json" >/dev/null \
     || fail 'unanswered source is not the newer comment'
-  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:20:00Z "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" \
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:20:00Z "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" "${RECEIPT[@]}" \
     || fail 'ack of the old reminder failed'
   jq -e '.records[0].unanswered.acked == null' "$home/data/delivery/contributions.json" >/dev/null \
     || fail 'acking the old reminder snoozed the newer comment'
