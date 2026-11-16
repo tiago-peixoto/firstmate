@@ -6654,10 +6654,15 @@ abacusai_spawn_fail() {  # <detail>
   printf '%s\n' "$(status_stamp_line "failed: $1")" >>"$STATE/$ID.status"
   echo "error: $1" >&2
   rovo_endpoint_cleanup
+  # rovo_endpoint_cleanup defers to the abort trap while a lease is armed,
+  # which would close only after the record is gone and never report it.
+  [ -z "${SPAWN_LEASE_RETURN_ON_ABORT:-}" ] || spawn_close_abort_endpoint
   if [ "$SPAWN_ENDPOINT_CLOSED" != 1 ]; then
     # abacusai may still be running there in unsupervised mode, so the record
-    # stays for supervision and teardown instead of being rolled back.
+    # and its leased worktree stay for supervision and teardown instead of
+    # being rolled back.
     SPAWN_FRESH_COMMIT_PENDING=0
+    SPAWN_LEASE_RETURN_ON_ABORT=
     echo "warning: could not close endpoint $T after the failed abacusai launch of $ID; it may still be running unsupervised, so its task record is kept and the worker stays reachable - stop it with fm-control.sh $ID exit, inspect it, then tear it down" >&2
   fi
 }
@@ -8809,11 +8814,14 @@ if [ "$HARNESS" = hermes ] && [ "$RAW_LAUNCH" -eq 0 ]; then
   done
   if [ "$HERMES_READY" != 1 ]; then
     echo "error: Hermes did not reach its TUI or process its brief in $T; inspect profile setup, provider errors, and first-run consent (only an already-selected No thanks is answered)" >&2
-    rovo_endpoint_cleanup
+    # rovo_endpoint_cleanup defers to the abort trap while a lease is armed,
+    # which would close only after the record is gone and never report it.
+    spawn_close_abort_endpoint
     if [ "$SPAWN_ENDPOINT_CLOSED" != 1 ]; then
-      # Hermes may still finish starting there, so the record stays for
-      # supervision and teardown instead of being rolled back.
+      # Hermes may still finish starting there, so the record and its leased
+      # worktree stay for supervision and teardown instead of being rolled back.
       SPAWN_FRESH_COMMIT_PENDING=0
+      SPAWN_LEASE_RETURN_ON_ABORT=
       echo "warning: could not close endpoint $T after the failed Hermes launch of $ID; its task record is kept so the worker stays reachable - inspect it, then tear it down" >&2
     fi
     exit 1
