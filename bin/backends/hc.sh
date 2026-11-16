@@ -31,7 +31,9 @@
 # herdr.space=<id> and herdr.tab=<id> labels, and an unknown id becomes a new
 # space or tab. create_task sets herdr.space from fm_backend_hc_space and
 # herdr.tab=<scoped label>, so tasks group in one space per home (default) or
-# per home and project (config/hc-spaces `project`), with one tab each.
+# per home and project (config/hc-spaces `project`), with one tab each. An
+# optional presentation home places a secondmate in its child's default space
+# without transferring control ownership.
 # Firstmate never names a space: an unnamed space is called after its first
 # terminal's live repo, which a per-project space makes the project's name.
 #
@@ -325,8 +327,8 @@ fm_backend_hc_windows_host() {
 # the program is the host's /usr/bin/bash (Git Bash under Git for Windows) as a
 # login shell; elsewhere hc's default shell runs. FM_HC_KEEP_TASKS=1 passes
 # --keep so a lost terminal program is replaced with a shell at the same address.
-fm_backend_hc_create_task() {  # <session> <window-label> <cwd> <project-dir>
-  local session=$1 label=$2 cwd=$3 project=$4 home scoped space dup out address bash_path
+fm_backend_hc_create_task() {  # <session> <window-label> <cwd> <project-dir> [presentation-home]
+  local session=$1 label=$2 cwd=$3 project=$4 presentation_home=${5:-} home scoped space dup out address bash_path
   local -a program=() keep=()
   if [ "${FM_HC_KEEP_TASKS:-}" = 1 ]; then
     keep=(--keep)
@@ -341,7 +343,11 @@ fm_backend_hc_create_task() {  # <session> <window-label> <cwd> <project-dir>
   fi
   home=$(fm_backend_hometag)
   scoped=$(fm_backend_hc_scoped_label "$label")
-  space=$(fm_backend_hc_space "$project") || return 1
+  if [ -n "$presentation_home" ]; then
+    space="fm-$(FM_HOME="$presentation_home" FM_ROOT="$presentation_home" fm_backend_hometag)"
+  else
+    space=$(fm_backend_hc_space "$project") || return 1
+  fi
   dup=$(fm_backend_hc_cli "$session" ls --json --label "firstmate.task=$label" --label "firstmate.home=$home" 2>/dev/null) \
     || { echo "error: 'hc ls' failed for session '$session'; cannot create $label" >&2; return 1; }
   if [ -n "$(printf '%s' "$dup" | jq -r '.terminals[]?.address' 2>/dev/null)" ]; then
