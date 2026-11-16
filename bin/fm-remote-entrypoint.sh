@@ -31,7 +31,8 @@
 set -eu
 
 PROTOCOL=1
-DOCTOR_SHA256=ffe7ac33599d22720d6b8b536d1b7562afa692e81481cd60ee4c55786d65d365
+# Generated: rerun bin/fm-remote-doctor-digest.py after editing bin/fm-remote-doctor.sh.
+DOCTOR_SHA256=301fb968fd13ca0b3178441e77baf270bb0f51e872e57129bc4e6368aab3e9af
 REAL_SOURCE=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}" 2>/dev/null) ||
   REAL_SOURCE=$(realpath "${BASH_SOURCE[0]}" 2>/dev/null) ||
   REAL_SOURCE=${BASH_SOURCE[0]}
