@@ -2537,7 +2537,7 @@ After the answer, code applies all remaining checks and ranking:
 
 - The confidence floor and the matched rule's `approval` and `floor`.
 - Each candidate's `provider`, `quota_scope`, and `floor`.
-- Every applicable account-wide and model/product row from one `quota-axi --json` snapshot.
+- Every applicable account-wide and model/product row from one `quota-axi --json --full` snapshot.
 - For a runner whose home declares `config/claude-accounts` or `config/codex-accounts`, each declared entry as its own candidate, bound to that entry's own reading instead of the ambient row ("Declared account lists" below).
 - The optional `preferred_provider` restriction under the [profile-array procedure](../.agents/skills/quota-array-dispatch/SKILL.md#rank-by-spendpriority).
 - The numeric `spendPriority` argmax within that candidate pool, using each candidate's limiting row.
@@ -2549,6 +2549,7 @@ It never introduces candidates outside the matched rule or its existing default 
 
 The [shared quota library](../bin/fm-quota-axi-lib.sh) accepts schema 5 and schema 6.
 The resolver supplements its account join with `quota-axi auth --json` for Pi Codex sign-ins under the [account-matching contract](../.agents/skills/quota-array-dispatch/SKILL.md#1-eligibility).
+Under the same contract, it binds a Claude candidate to the account row for the config directory that candidate's launch uses.
 
 - An expanded provider with no matching account row leaves the candidate eligible but unranked.
 - Known applicable rows from a provider with partial quota semantics remain rankable; rows whose own status is not known remain unrankable.
