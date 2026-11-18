@@ -64,6 +64,7 @@ tests/fm-bearings-board-lavish-live-e2e.test.sh	142
 tests/fm-bearings-board-render.test.sh	32009
 tests/fm-bearings-board.test.sh	35539
 tests/fm-bearings-snapshot.test.sh	152241
+tests/fm-bootstrap-fleet-backend.test.sh	517
 tests/fm-bootstrap-network-parallel.test.sh	72864
 tests/fm-bootstrap.test.sh	128406
 tests/fm-branch-supervision.test.sh	23137
@@ -111,6 +112,7 @@ tests/fm-cursor-harness.test.sh	30098
 tests/fm-cursor-primary-live-e2e.test.sh	97
 tests/fm-cursor-primary.test.sh	72442
 tests/fm-daemon.test.sh	84271
+tests/fm-declared-pause-standing.test.sh	1119
 tests/fm-devin-harness.test.sh	3812
 tests/fm-devin-signals-live-e2e.test.sh	147
 tests/fm-dispatch-resolve.test.sh	26817
@@ -118,6 +120,8 @@ tests/fm-documentation-audiences.test.sh	1966
 tests/fm-dod-lib.test.sh	10805
 tests/fm-ensure-agents-md.test.sh	972
 tests/fm-extension-binding.test.sh	23853
+tests/fm-fleet-backend.test.sh	2528
+tests/fm-fleet-inheritance.test.sh	6770
 tests/fm-fleet-ledger.test.sh	20536
 tests/fm-fleet-snapshot-contribution-input.test.sh	217
 tests/fm-fleet-snapshot-view.test.sh	16734
@@ -139,6 +143,8 @@ tests/fm-harness-adapter-references.test.sh	202
 tests/fm-harness-liveness-drift-live-e2e.test.sh	861
 tests/fm-harness-precedence.test.sh	10957
 tests/fm-hc-lab.test.sh	508
+tests/fm-hc-recovery.test.sh	26462
+tests/fm-heavy-slot.test.sh	17682
 tests/fm-herdr-attached-viewer-live-e2e.test.sh	2070
 tests/fm-herdr-groups.test.sh	3163
 tests/fm-herdr-lab.test.sh	21798
@@ -233,8 +239,12 @@ tests/fm-remote-backlog-handoff.test.sh	108178
 tests/fm-remote-delta-read.test.sh	5008
 tests/fm-remote-doctor.test.sh	26841
 tests/fm-remote-entrypoint.test.sh	201
+tests/fm-remote-hc-doctor.test.sh	1032
+tests/fm-remote-hc-smoke.test.sh	257
+tests/fm-remote-hc.test.sh	9016
 tests/fm-remote-herdr-guard.test.sh	3016
 tests/fm-remote-herdr-identity.test.sh	4939
+tests/fm-remote-home-seed-backend.test.sh	327
 tests/fm-remote-inherit-generation.test.sh	3398
 tests/fm-remote-job-claim-reap.test.sh	2728
 tests/fm-remote-job-claim-retention.test.sh	187
@@ -243,6 +253,7 @@ tests/fm-remote-job-orphan-reap.test.sh	2812
 tests/fm-remote-job-process-start.test.sh	3100
 tests/fm-remote-job.test.sh	133296
 tests/fm-remote-reply.test.sh	177674
+tests/fm-remote-runtime.test.sh	1457
 tests/fm-remote-secondmate-lifecycle-e2e.test.sh	959433
 tests/fm-remote-secondmate-omp.test.sh	4097
 tests/fm-remote-secondmate-parent-binding.test.sh	83674
@@ -255,6 +266,8 @@ tests/fm-rovo-harness.test.sh	16355
 tests/fm-rovo-signals-live-e2e.test.sh	88
 tests/fm-secondmate-busy-contract-live-e2e.test.sh	5731
 tests/fm-secondmate-harness.test.sh	225567
+tests/fm-secondmate-hc-smoke.test.sh	135
+tests/fm-secondmate-hc.test.sh	29298
 tests/fm-secondmate-lifecycle-e2e.test.sh	13027
 tests/fm-secondmate-liveness.test.sh	45144
 tests/fm-secondmate-reconcile.test.sh	77790
@@ -291,11 +304,13 @@ tests/fm-spawn-manual-pr-text.test.sh	6857
 tests/fm-spawn-orca-worktree.test.sh	51085
 tests/fm-spawn-pool-base-freshen.test.sh	149178
 tests/fm-spawn-secondmate-pool.test.sh	3560
+tests/fm-spawn-worktree-lease.test.sh	17092
 tests/fm-spawn-worktree-settle.test.sh	9871
 tests/fm-startup-growth-check.test.sh	5106
 tests/fm-startup-memory-budget.test.sh	11451
 tests/fm-startup-network.test.sh	73553
 tests/fm-stat-shadowing.test.sh	102
+tests/fm-status-write.test.sh	526
 tests/fm-stow-cascade.test.sh	2955
 tests/fm-stow-guard.test.sh	4238
 tests/fm-subagent-pretool-check.test.sh	778
