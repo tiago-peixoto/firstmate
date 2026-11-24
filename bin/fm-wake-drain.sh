@@ -15,6 +15,13 @@
 # .wake-queue.actor-view.*) is created and removed under the queue lock, so one
 # found while taking that lock was left by a drain that died mid-write; each
 # locked drain rotates such leftovers away before doing anything else.
+# Usage: fm-wake-drain.sh [--open-decisions | --ack-through SEQUENCE --recovery-generation GENERATION]
+# --open-decisions prints every folded status decision as task [key=KEY] verb:
+# note, without row or content limits. It neither claims nor acknowledges wakes
+# or status presentations. Normal drains retain their bounded preview and put
+# its full count (or unknown when any status log could not be read) before the
+# acknowledgement command.
+# After truncation or recovery, reconcile the full reader before acknowledging.
 # FM_STATUS_PRESENTATION_LOCK_TIMEOUT sets the positive whole-second wait for
 # presentation-path locks (default 10); queue mutation locks remain blocking.
 set -u
@@ -51,6 +58,8 @@ ACK_FINGERPRINTS=
 ACK_NOTICE_FINGERPRINTS=
 PRESENTATION_LOCK_TIMEOUT=${FM_STATUS_PRESENTATION_LOCK_TIMEOUT:-10}
 BRANCH_OUTCOMES_RC=0
+FULL_OPEN_DECISIONS=false
+OPEN_DECISION_COUNT=unknown
 case "$PRESENTATION_LOCK_TIMEOUT" in ''|*[!0-9]*|0) PRESENTATION_LOCK_TIMEOUT=10 ;; esac
 
 # --- per-actor consume (docs/watcher-continuity.md "Per-actor acknowledgement") --
@@ -192,18 +201,18 @@ claim_main_rows_locked() {
   DRAIN_TMP=
 }
 
-# record_main_presented_rows_locked: after main's WAKE_ACK_REQUIRED line is
-# printed, record the claimed rows as presented to the current session. Until
-# then a claim proves nothing, so the guard keeps its drain warning for rows
-# main never saw. The session stamp is written first, so a record never pairs
-# these rows with an earlier session's stamp.
-record_main_presented_rows_locked() {
+# record_main_presented_rows_locked <rows>: after main's WAKE_ACK_REQUIRED line
+# is printed, record the rows it claimed as presented to the current session.
+# Until then a claim proves nothing, so the guard keeps its drain warning for
+# rows main never saw. The session stamp is written first, so a record never
+# pairs these rows with an earlier session's stamp.
+record_main_presented_rows_locked() { # <rows>
   DRAIN_TMP=$(mktemp "$STATE/.main-presented-session.tmp.XXXXXX") || return 1
   fm_wake_main_session_stamp > "$DRAIN_TMP" || return 1
   chmod 0600 "$DRAIN_TMP" || return 1
   _fm_atomic_replace "$DRAIN_TMP" "$MAIN_PRESENTED_SESSION_FILE" || return 1
   DRAIN_TMP=$(mktemp "$STATE/.main-presented-rows.tmp.XXXXXX") || return 1
-  cat -- "$MAIN_ROWS_FILE" > "$DRAIN_TMP" || return 1
+  printf '%s\n' "$1" > "$DRAIN_TMP" || return 1
   write_rows_file_locked "$MAIN_PRESENTED_FILE" "$DRAIN_TMP" || return 1
   DRAIN_TMP=
 }
@@ -252,6 +261,10 @@ presented_max_row() { # <rows-file>
 
 case "${1:-}" in
   '') ;;
+  --open-decisions)
+    [ "$#" -eq 1 ] || { echo "wake drain: --open-decisions takes no arguments" >&2; exit 2; }
+    FULL_OPEN_DECISIONS=true
+    ;;
   --ack-through)
     ACK_THROUGH=${2:-}
     case "$ACK_THROUGH" in ''|*[!0-9]*) echo "wake drain: invalid acknowledgement sequence" >&2; exit 2 ;; esac
@@ -261,10 +274,10 @@ case "${1:-}" in
     case "$ACK_GENERATION" in ''|*[!A-Za-z0-9._-]*) echo "wake drain: invalid recovery generation" >&2; exit 2 ;; esac
     [ "$#" -eq 4 ] || { echo "wake drain: unexpected acknowledgement arguments" >&2; exit 2; }
     ;;
-  *) echo "usage: fm-wake-drain.sh [--ack-through SEQUENCE --recovery-generation GENERATION]" >&2; exit 2 ;;
+  *) echo "usage: fm-wake-drain.sh [--open-decisions | --ack-through SEQUENCE --recovery-generation GENERATION]" >&2; exit 2 ;;
 esac
 
-[ "$ACTOR" != branch ] || require_branch_eligible_rows || exit 1
+[ "$FULL_OPEN_DECISIONS" = true ] || [ "$ACTOR" != branch ] || require_branch_eligible_rows || exit 1
 
 # Defense in depth for the supervision chain: this script runs at the top of
 # every wake-handling and recovery turn, so assert supervision health here too. A
@@ -486,7 +499,7 @@ EOF
 # Print the consolidated OPEN DECISIONS section: every still-open
 # needs-decision/blocked, fleet-wide, folded from the durable status logs by
 # fm-classify-lib.sh's status_open_decisions fold (via its cursor-backed
-# scan_open_decisions_incremental wrapper) rather than from the annotations
+# scan_open_decisions_snapshot wrapper) rather than from the annotations
 # above, so a decision buried under later unrelated appends cannot be silently
 # missed. Informational `note:` lines and pending-reply resolutions are not
 # decisions; print_unread_status_section owns their one-shot surface. Runs on
@@ -500,13 +513,11 @@ EOF
 # common case.
 print_open_decisions_section() {
   local snapshot=${1:-} open task key verb note line item_bytes=220 global_bytes=4000
-  local output='' used=0 shown=0 omitted=0 bytes
+  local output='' used=0 shown=0 omitted=0 bytes truncated=false
 
-  if [ -n "$snapshot" ]; then
-    open=$(scan_open_decisions_snapshot "$STATE" "$snapshot") || return 1
-  else
-    open=$(scan_open_decisions_incremental "$STATE") || return 1
-  fi
+  if [ -z "$snapshot" ]; then snapshot=$(status_presentation_snapshot "$STATE") || return 1; fi
+  open=$(scan_open_decisions_snapshot "$STATE" "$snapshot") || return 1
+  OPEN_DECISION_COUNT=0
   [ -n "$open" ] || return 0
 
   while IFS=$(printf '\t') read -r task key verb note; do
@@ -519,11 +530,13 @@ print_open_decisions_section() {
     # that is NOT the key - so the listing read as naming a key it had not
     # folded, and the advised command then refused. An entry must always carry
     # the token that closes it.
+    OPEN_DECISION_COUNT=$((OPEN_DECISION_COUNT + 1))
     line="$task [key=$key] $verb: $note"
     # The shared cut counts the item's own characters; the trailing newline this
     # section's global budget also pays for is this caller's, so the per-item
     # allowance passed down is one short of the cap.
     fm_cap_line_var "$line" $((item_bytes - 1))
+    [ "$line" = "$FM_LINE_CAP_LINE" ] || truncated=true
     line=$FM_LINE_CAP_LINE
     bytes=$(( ${#line} + 1 ))
     if [ $((used + bytes)) -gt "$global_bytes" ]; then
@@ -542,7 +555,9 @@ EOF
   printf 'OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):\n' || return 1
   printf '%s' "$output" || return 1
   if [ "$omitted" -gt 0 ]; then
-    printf 'OPEN DECISIONS: %d more omitted (byte cap)\n' "$omitted" || return 1
+    printf 'OPEN DECISIONS: %d more omitted (byte cap). Read and reconcile the full set: bin/fm-wake-drain.sh --open-decisions\n' "$omitted" || return 1
+  elif [ "$truncated" = true ]; then
+    printf 'OPEN DECISIONS: content truncated. Read and reconcile the full set: bin/fm-wake-drain.sh --open-decisions\n' || return 1
   fi
   # Answerer-closes hint, printed at exactly the moment an answer gets written:
   # the send that answers a listed decision also closes it, so closure never
@@ -823,7 +838,7 @@ print_status_sections() {
 
 print_status_presentation() {  # [<deduped-raw-rows>]
   local rows=${1:-} lock="$STATE/.status-presentation-lock" snapshot annotation_manifest fully_presented='' rc=0
-  local lock_rc holder_pid
+  local lock_rc holder_pid snapshot_skipped=false
   if fm_lock_acquire_wait_bounded "$lock" "$PRESENTATION_LOCK_TIMEOUT"; then
     :
   else
@@ -837,10 +852,15 @@ print_status_presentation() {  # [<deduped-raw-rows>]
     fi
     return 1
   fi
-  snapshot=$(status_presentation_snapshot "$STATE") || {
-    printf 'STATUS PRESENTATION INCOMPLETE: status snapshot could not be read.\n'
-    rc=1
-  }
+  snapshot=$(status_presentation_snapshot "$STATE")
+  case $? in
+    0) ;;
+    3) snapshot_skipped=true ;;
+    *)
+      printf 'STATUS PRESENTATION INCOMPLETE: status snapshot could not be read.\n'
+      rc=1
+      ;;
+  esac
   if [ "$rc" -eq 0 ] && [ -n "$rows" ]; then
     fm_wake_print_annotations "$rows" "$snapshot" || rc=1
     if [ "$rc" -eq 0 ]; then
@@ -848,10 +868,49 @@ print_status_presentation() {  # [<deduped-raw-rows>]
       fully_presented=$(printf '%s\n' "$annotation_manifest" | awk -F '\t' '$2 == "direct" { sub(/\.status$/, "", $1); print $1 }') || rc=1
     fi
   fi
-  if [ "$rc" -eq 0 ] && [ -n "$snapshot" ]; then print_status_sections "$snapshot" "$fully_presented" || rc=1; fi
+  if [ "$rc" -eq 0 ]; then
+    OPEN_DECISION_COUNT=0
+    if [ -n "$snapshot" ]; then print_status_sections "$snapshot" "$fully_presented" || rc=1; fi
+  fi
+  # A skipped log keeps the other logs presenting, but its decisions are not in
+  # the count, and a number on the acknowledgement line reads as the full set.
+  if [ "$rc" -ne 0 ] || [ "$snapshot_skipped" = true ]; then OPEN_DECISION_COUNT=unknown; fi
   fm_lock_release "$lock"
   return "$rc"
 }
+
+print_wake_ack_required() { # <sequence>
+  printf 'WAKE_ACK_REQUIRED: open-decisions=%s (full reader: bin/fm-wake-drain.sh --open-decisions). After full-set reconciliation and handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
+    "$OPEN_DECISION_COUNT" "$1" "${RECOVERY_MARKER_TOKEN##*:}" >&2
+}
+
+print_full_open_decisions() {
+  local exclude f task open key verb note
+  exclude=$(status_scan_parent_channel_exclude "$STATE")
+  for f in "$STATE"/*.status; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    [ "$f" != "$exclude" ] || continue
+    # The presentation snapshot skips a log it cannot read so one bad file does
+    # not block every other presentation; this reader promises the full set,
+    # so a log it cannot read is a failure, not an omission.
+    [ -r "$f" ] || { printf 'wake drain: cannot read status log %s\n' "$f" >&2; return 1; }
+    task=${f##*/}; task=${task%.status}
+    # An incremental fold can seed the legacy presentation cursor and hide
+    # unread notes. This reader must not record any presentation receipt.
+    open=$(status_open_decisions "$f") || return 1
+    [ -n "$open" ] || continue
+    while IFS=$'\t' read -r key verb note; do
+      printf '%s [key=%s] %s: %s\n' "$task" "$key" "$verb" "$note" || return 1
+    done <<EOF
+$open
+EOF
+  done
+}
+
+if [ "$FULL_OPEN_DECISIONS" = true ]; then
+  print_full_open_decisions
+  exit "$?"
+fi
 
 # shellcheck disable=SC2317,SC2329 # Invoked by trap handlers below.
 cleanup() {
@@ -1043,11 +1102,11 @@ if [ ! -s "$FM_WAKE_QUEUE" ]; then
   esac
   fm_lock_release "$FM_WAKE_QUEUE_LOCK"
   DRAIN_LOCK_HELD=false
-  (print_status_presentation) || true
+  (
+    print_status_presentation || true
+    if [ "$RECOVERY_ACK_REQUIRED" = true ]; then print_wake_ack_required 0; fi
+  )
   print_branch_outcomes_section || BRANCH_OUTCOMES_RC=1
-  if [ "$RECOVERY_ACK_REQUIRED" = true ]; then
-    printf 'WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation %s\n' "${RECOVERY_MARKER_TOKEN##*:}" >&2
-  fi
   assert_watcher_liveness
   exit "$BRANCH_OUTCOMES_RC"
 fi
@@ -1123,16 +1182,25 @@ case "$RECOVERY_MARKER_TOKEN" in
   pending:*|announced:*|acked:*) ;;
   *) echo "wake drain: durable wakes have no recovery generation" >&2; exit 1 ;;
 esac
-# Record main's rows as presented only once their acknowledgement line is out;
-# a failed print or record only keeps the guard on its ordinary drain warning.
-if printf 'WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
-  "$ACK_THROUGH" "${RECOVERY_MARKER_TOKEN##*:}" >&2 && [ "$ACTOR" = main ]; then
-  record_main_presented_rows_locked || rm -f -- "$MAIN_PRESENTED_FILE" || true
-fi
+PRESENTED_ROWS=
+if [ "$ACTOR" = main ]; then PRESENTED_ROWS=$(cat -- "$MAIN_ROWS_FILE") || PRESENTED_ROWS=; fi
 fm_lock_release "$FM_WAKE_QUEUE_LOCK"
 DRAIN_LOCK_HELD=false
 
-(print_status_presentation "$RAW_ROWS") || true
+# The acknowledgement line carries the open-decision count, which only the
+# presentation knows, so it prints after the queue lock is released. Main's
+# claimed rows count as presented only once that line is out, so the lock is
+# taken again to record them; a failed print, lock or record only keeps the
+# guard on its ordinary drain warning.
+if (
+  print_status_presentation "$RAW_ROWS" || true
+  print_wake_ack_required "$ACK_THROUGH"
+) && [ -n "$PRESENTED_ROWS" ] && fm_lock_acquire_wait_bounded "$FM_WAKE_QUEUE_LOCK" "$PRESENTATION_LOCK_TIMEOUT"; then
+  DRAIN_LOCK_HELD=true
+  record_main_presented_rows_locked "$PRESENTED_ROWS" || rm -f -- "$MAIN_PRESENTED_FILE" || true
+  fm_lock_release "$FM_WAKE_QUEUE_LOCK"
+  DRAIN_LOCK_HELD=false
+fi
 print_branch_outcomes_section || BRANCH_OUTCOMES_RC=1
 assert_watcher_liveness
 exit "$BRANCH_OUTCOMES_RC"
