@@ -655,7 +655,7 @@ test_ack_line_counts_the_outcomes_a_filter_would_hide() {
   }
 
   ack=$(recovery_ack_line)
-  assert_re '^WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain\.sh --ack-through 0 --recovery-generation [A-Za-z0-9._-]+$' <(printf '%s\n' "$ack") \
+  assert_re '^WAKE_ACK_REQUIRED: open-decisions=[0-9]+ \(full reader: bin/fm-wake-drain\.sh --open-decisions\)\. After full-set reconciliation and handling completes run bin/fm-wake-drain\.sh --ack-through 0 --recovery-generation [A-Za-z0-9._-]+$' <(printf '%s\n' "$ack") \
     "without config/ack-outcome-count the acknowledgement line must be unchanged"
   assert_contains "$(FM_HOME="$home" "$ROOT/bin/fm-branch-outcome.sh" present)" '"seq":3' \
     "fixture: the captain outcome must still be waiting"
@@ -665,7 +665,7 @@ test_ack_line_counts_the_outcomes_a_filter_would_hide() {
     || fail "fixture: could not record the second routine outcome"
   : > "$home/config/ack-outcome-count"
   ack=$(queued_ack_line)
-  assert_re '^WAKE_ACK_REQUIRED: branch-outcomes=2 \(full reader: bin/fm-branch-outcome\.sh list\)\. After handling completes run bin/fm-wake-drain\.sh --ack-through [0-9]+ --recovery-generation [A-Za-z0-9._-]+$' \
+  assert_re '^WAKE_ACK_REQUIRED: branch-outcomes=2 \(full reader: bin/fm-branch-outcome\.sh list\)\. open-decisions=[0-9]+ \(full reader: bin/fm-wake-drain\.sh --open-decisions\)\. After full-set reconciliation and handling completes run bin/fm-wake-drain\.sh --ack-through [0-9]+ --recovery-generation [A-Za-z0-9._-]+$' \
     <(printf '%s\n' "$ack") "a queued wake's acknowledgement line must count the routine and captain outcomes before they are marked read"
   # shellcheck disable=SC2086 # the printed command's arguments split on spaces
   FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" ${ack##* run bin/fm-wake-drain.sh } >/dev/null 2>&1 \
@@ -674,7 +674,7 @@ test_ack_line_counts_the_outcomes_a_filter_would_hide() {
   FM_HOME="$home" "$ROOT/bin/fm-branch-outcome.sh" append --task gamma --verdict routine --summary 'rebased again' >/dev/null \
     || fail "fixture: could not record the third routine outcome"
   ack=$(recovery_ack_line)
-  assert_contains "$ack" 'WAKE_ACK_REQUIRED: branch-outcomes=2 (full reader: bin/fm-branch-outcome.sh list). After handling completes run bin/fm-wake-drain.sh --ack-through 0 ' \
+  assert_contains "$ack" 'WAKE_ACK_REQUIRED: branch-outcomes=2 (full reader: bin/fm-branch-outcome.sh list). open-decisions=0 (full reader: bin/fm-wake-drain.sh --open-decisions). After full-set reconciliation and handling completes run bin/fm-wake-drain.sh --ack-through 0 ' \
     "the recovery acknowledgement line must count before the section marks the routine outcome read"
   ack=$(recovery_ack_line)
   assert_contains "$ack" 'branch-outcomes=1 ' "an unacknowledged captain outcome must stay counted after its routine neighbour was read"
