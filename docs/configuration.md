@@ -1031,7 +1031,8 @@ The full behavior contract and command details are owned by [`bin/fm-park.sh`](.
 
 The optional local, gitignored `config/pr-register-scan` presence flag opts this home into recording, without the supervisor, each PR a task reports.
 With the flag present, the watcher's check sweep runs `bin/fm-pr-check.sh scan` before the merge polls.
-The scan reads a ship task's PR only from a ready report: the task's newest crew-declared status line must be a `done:` line that is exactly `PR <url>`, `PR <url> checks green`, or `PR <url> published for review`, so prose around the URL and any later crew line report nothing.
+The scan reads a ship task's PR only from a ready report: the task's newest crew-declared status line must be a `done:` line that opens with `PR <url> checks green` or `PR <url> published for review`, or is exactly `PR <url>`.
+Prose may follow the complete ready phrase, but prose before the URL, after a bare URL, or in place of the phrase reports nothing, and so does any later crew line.
 Later `resolved:` and `captain-held:` lines are supervisor bookkeeping and do not withdraw a ready report.
 A later `paused:` line that names only that same PR declares the review wait and does not withdraw it either, while a `paused:` line naming no PR or another PR still does.
 Punctuation around a PR URL in the `paused:` line, such as a trailing comma or period or enclosing brackets or quotes, and a `#fragment` after it are ignored when the scan reads that URL.
