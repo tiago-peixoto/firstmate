@@ -42,8 +42,9 @@
 # bin/fm-watch.sh runs it at the start of each check sweep. A task reports a PR
 # only when its newest crew-declared status line (last_crew_status_line in
 # bin/fm-classify-lib.sh) is a done: line in a ready shape
-# (fm_dod_ready_note_url in bin/fm-dod-lib.sh) naming a supported PR URL, so
-# prose around the URL, a line saying the PR is not ready, and any later crew
+# (fm_dod_ready_note_url in bin/fm-dod-lib.sh) naming a supported PR URL.
+# Prose may follow the complete ready phrase, but prose before the URL or in
+# place of the phrase, a line saying the PR is not ready, and any later crew
 # line each leave nothing to record. The one later crew line read past is a
 # paused: line whose every PR URL is that ready PR and that names it at least
 # once, because a worker declares its review wait right after reporting ready.
