@@ -22,7 +22,10 @@
 # note, without row or content limits. It neither claims nor acknowledges wakes
 # or status presentations. Normal drains retain their bounded preview and put
 # its full count (or unknown when any status log could not be read) before the
-# acknowledgement command.
+# acknowledgement command. Where this drain presents BRANCH OUTCOMES, that line
+# also counts the outcomes the section presents, read before the section marks
+# them read (unknown when the store cannot be read), so an output filter that
+# keeps only the acknowledgement line still shows that outcomes are waiting.
 # After truncation or recovery, reconcile the full reader before acknowledging.
 # FM_STATUS_PRESENTATION_LOCK_TIMEOUT sets the positive whole-second wait for
 # presentation-path locks (default 10); queue mutation locks remain blocking.
@@ -628,6 +631,18 @@ EOF
   printf 'RECORD DIVERGENCE: reconcile each one - record the captain'"'"'s own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain'"'"'s word.\n' || return 1
 }
 
+# Detecting the primary costs most of a second, and both the acknowledgement
+# count and BRANCH OUTCOMES ask it, so one drain asks once. The count prints
+# from a subshell, so ask before entering it or the answer is lost there.
+HOST_OUTCOMES_DRAINED=
+host_outcomes_drained() {
+  if [ -z "$HOST_OUTCOMES_DRAINED" ]; then
+    HOST_OUTCOMES_DRAINED=no
+    ! fm_supervision_host_outcomes_drained "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" || HOST_OUTCOMES_DRAINED=yes
+  fi
+  [ "$HOST_OUTCOMES_DRAINED" = yes ]
+}
+
 # Print BRANCH OUTCOMES: what the supervision host's session recorded since
 # main last drained (docs/supervision-host.md "Captain outcomes"). Off Pi this
 # presentation is what the Pi branch's transcript entries are. It runs only for
@@ -672,13 +687,12 @@ EOF
 # (bin/fm-afk-return.sh) keeps its catch-up gated instead of clearing over
 # outcomes a later drain would present again.
 print_branch_outcomes_section() {
-  local config rows through captain routine line seq key key_line target i
+  local rows through captain routine line seq key key_line target i
   local text='' used=0 shown=0 held=0 bytes item_bytes=600 captain_bytes=4000 routine_bytes=2000
   local routine_lines='' routine_count=0 routine_shown=0
   local -a captain_keys=() captain_lines=() captain_line_bytes=()
   [ "$ACTOR" = main ] || return 0
-  config=${FM_CONFIG_OVERRIDE:-$FM_HOME/config}
-  fm_supervision_host_outcomes_drained "$config" || return 0
+  host_outcomes_drained || return 0
   [ -s "$STATE/branch-outcomes.jsonl" ] || return 0
   ! fm_afk_contract_away_present "$STATE" || return 0
   if ! command -v jq >/dev/null 2>&1; then
@@ -891,9 +905,27 @@ print_status_presentation() {  # [<deduped-raw-rows>]
   return "$rc"
 }
 
+# The rows BRANCH OUTCOMES presents: unread visible rows and every captain row
+# main has not acknowledged. Prints nothing where this drain presents none.
+branch_outcome_count() {
+  local rows
+  [ "$ACTOR" = main ] || return 0
+  host_outcomes_drained || return 0
+  ! fm_afk_contract_away_present "$STATE" || return 0
+  if [ ! -s "$STATE/branch-outcomes.jsonl" ]; then
+    printf ' branch-outcomes=0'
+  elif rows=$("$SCRIPT_DIR/fm-branch-outcome.sh" present 2>/dev/null) \
+    && rows=$(printf '%s\n' "$rows" | jq -s 'map(select(.verdict == "captain" or (.unread and .silent != true))) | length' 2>/dev/null); then
+    printf ' branch-outcomes=%s' "$rows"
+    [ "$rows" = 0 ] || printf ' (listed under BRANCH OUTCOMES)'
+  else
+    printf ' branch-outcomes=unknown (the outcome store could not be read)'
+  fi
+}
+
 print_wake_ack_required() { # <sequence>
-  printf 'WAKE_ACK_REQUIRED: open-decisions=%s (full reader: bin/fm-wake-drain.sh --open-decisions). After full-set reconciliation and handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
-    "$OPEN_DECISION_COUNT" "$1" "${RECOVERY_MARKER_TOKEN##*:}" >&2
+  printf 'WAKE_ACK_REQUIRED: open-decisions=%s (full reader: bin/fm-wake-drain.sh --open-decisions)%s. After full-set reconciliation and handling completes run bin/fm-wake-drain.sh --ack-through %s --recovery-generation %s\n' \
+    "$OPEN_DECISION_COUNT" "$(branch_outcome_count)" "$1" "${RECOVERY_MARKER_TOKEN##*:}" >&2
 }
 
 print_full_open_decisions() {
@@ -1119,6 +1151,7 @@ if [ ! -s "$FM_WAKE_QUEUE" ]; then
   esac
   fm_lock_release "$FM_WAKE_QUEUE_LOCK"
   DRAIN_LOCK_HELD=false
+  [ "$ACTOR" != main ] || host_outcomes_drained || :
   (
     print_status_presentation || true
     if [ "$RECOVERY_ACK_REQUIRED" = true ]; then print_wake_ack_required 0; fi
@@ -1203,6 +1236,7 @@ PRESENTED_ROWS=
 if [ "$ACTOR" = main ]; then PRESENTED_ROWS=$(cat -- "$MAIN_ROWS_FILE") || PRESENTED_ROWS=; fi
 fm_lock_release "$FM_WAKE_QUEUE_LOCK"
 DRAIN_LOCK_HELD=false
+[ "$ACTOR" != main ] || host_outcomes_drained || :
 
 # The acknowledgement line carries the open-decision count, which only the
 # presentation knows, so it prints after the queue lock is released. Main's
