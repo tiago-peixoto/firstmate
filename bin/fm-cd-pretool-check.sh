@@ -10,6 +10,8 @@
 # wrapper only scopes the guard to the real primary checkout, acquires the
 # harness payload, invokes that policy, and renders the established harness
 # responses. It never executes, sources, evaluates, or expands the command.
+# The same policy also denies piping a one-shot presenter (fm-wake-drain.sh,
+# fm-afk-return.sh) into a filter, which would hide records shown only once.
 # See docs/cd-guard.md for the complete contract and validation record.
 #
 # Usage:
@@ -57,7 +59,8 @@ toolInput.command, Antigravity toolCall.args.CommandLine/command, or
 Claude/Codex tool_input.command).
 Fires only in the real primary firstmate checkout; it is a silent no-op in a
 crewmate/scout task worktree or any non-firstmate repo.
-Exits 0 to allow and 2 to deny a persistent top-level cwd change.
+Exits 0 to allow and 2 to deny a persistent top-level cwd change, or
+bin/fm-wake-drain.sh or bin/fm-afk-return.sh piped into another command.
 A cd whose single literal absolute target resolves to this checkout itself is
 allowed, because it cannot move the shell out of the home.
 The deny reason is written to stderr, with a Grok decision object on stdout
@@ -124,11 +127,16 @@ done
 # Every search is a byte-wise regex, so the common path forks nothing and stays
 # linear in the command length.
 
-# Return 0 when $1 holds cd, pushd, or popd with only bytes from gap class $2
-# between the letters.
+# Return 0 when $1 holds cd, pushd, popd, or a one-shot presenter name
+# (fm-wake-drain, fm-afk-return) with only bytes from gap class $2 between the
+# letters.
 has_cd_letters() {  # <text> <gap-class>
-  local LC_ALL=C gap="$2*" re
-  re="c${gap}d|p${gap}u${gap}s${gap}h${gap}d|p${gap}o${gap}p${gap}d"
+  local LC_ALL=C gap="$2*" re='' word joined i
+  for word in cd pushd popd fm-wake-drain fm-afk-return; do
+    joined=${word:0:1}
+    for ((i = 1; i < ${#word}; i++)); do joined+="${gap}${word:i:1}"; done
+    re+="${re:+|}$joined"
+  done
   [[ $1 =~ $re ]]
 }
 
