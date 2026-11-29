@@ -182,6 +182,64 @@ test_main_direct_terminal_presentation_receipt() {
   pass "main direct terminal presentation has a durable receipt"
 }
 
+# A done line that a supervision outcome already carried to main, through a
+# captain row main marked processed whose status position reaches past that
+# line, is acknowledged without a wake; an outcome recorded before the done
+# line, or one main has not processed, still wakes.
+test_processed_branch_outcome_covers_the_inactive_done() {
+  local seq
+  outcome() { FM_HOME="$MAIN" FM_STATE_OVERRIDE="$MAIN/state" "$ROOT/bin/fm-branch-outcome.sh" "$@"; }
+  make_world outcome-covers
+  write_child "$MAIN" child 'working: building'
+  outcome append --task child --verdict captain --summary 'the worker is building' >/dev/null || fail "could not record the early outcome"
+  printf '%s\n' 'done: PR https://example.test/owner/repo/pull/1 checks green' >> "$MAIN/state/child.status"
+  seq=$(outcome append --task child --verdict captain --summary 'PR https://example.test/owner/repo/pull/1 is ready') \
+    || fail "could not record the covering outcome"
+  outcome mark-read --through "$seq" >/dev/null || fail "could not mark the outcomes read"
+  age "$MAIN/state/child.meta" "$MAIN/state/child.status" "$MAIN/state/child.turn-ended"
+  FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup
+  [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 1 ] || fail "an outcome main has not processed suppressed the wake"
+  : > "$MAIN/state/.wake-queue"; rm -f "$MAIN/state/terminal-outcomes"/*
+
+  outcome mark-processed --through 1 >/dev/null || fail "could not process the early outcome"
+  age "$MAIN/state/.inactive-outcome-reconcile"
+  FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup
+  [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 1 ] || fail "an outcome recorded before the done line suppressed the wake"
+  : > "$MAIN/state/.wake-queue"; rm -f "$MAIN/state/terminal-outcomes"/*
+
+  outcome mark-processed --through "$seq" >/dev/null || fail "could not process the covering outcome"
+  age "$MAIN/state/.inactive-outcome-reconcile"
+  FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" --startup
+  [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 0 ] || fail "a done line a processed outcome carried still woke main"
+  [ "$(outcome_count "$MAIN" presented)" = 1 ] || fail "the covered done line was not recorded as presented"
+  pass "a processed branch outcome that carried the done line retires the inactive outcome without a wake"
+}
+
+# A later done line of the same incarnation whose trailing prose keeps its PR
+# from reading as a ready signal is the delivery main already saw, so it mints
+# no second, PR-less receipt.
+test_trailing_prose_done_does_not_mint_a_second_receipt() {
+  local pending
+  make_world trailing-prose
+  write_child "$MAIN" child 'done: PR https://github.com/owner/repo/pull/7 checks green' s1700000000.1.1
+  FM_FAKE_CREW_STATE='done' FM_FAKE_CREW_SOURCE='status-log' FM_FAKE_CREW_DETAIL='PR https://github.com/owner/repo/pull/7 checks green' \
+    run_reconcile "$MAIN" --startup
+  [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 1 ] || fail "the first done line did not wake main"
+  grep -qx 'pr=https://github.com/owner/repo/pull/7' "$MAIN/state/terminal-outcomes"/*.pending || fail "fixture: the first receipt did not carry the PR"
+  pending=$(find "$MAIN/state/terminal-outcomes" -name '*.pending' | head -1)
+  pending=${pending##*/}
+  FM_HOME="$MAIN" FM_STATE_OVERRIDE="$MAIN/state" "$RECON" acknowledge "${pending%.pending}" || fail "could not acknowledge the first outcome"
+  : > "$MAIN/state/.wake-queue"
+
+  printf '%s\n' 'done: PR https://github.com/owner/repo/pull/7 (fixed the two review comments)' >> "$MAIN/state/child.status"
+  age "$MAIN/state/child.meta" "$MAIN/state/child.status" "$MAIN/state/child.turn-ended" "$MAIN/state/.inactive-outcome-reconcile"
+  FM_FAKE_CREW_STATE='done' FM_FAKE_CREW_SOURCE='status-log' FM_FAKE_CREW_DETAIL='PR https://github.com/owner/repo/pull/7 (fixed the two review comments)' \
+    run_reconcile "$MAIN" --startup
+  [ "$(wake_count "$MAIN" 'inactive-outcome:')" = 0 ] || fail "trailing prose after the PR minted a second wake"
+  [ "$(outcome_count "$MAIN" pending)" = 0 ] || fail "trailing prose after the PR minted a second receipt"
+  pass "a trailing-prose done line of an incarnation already presented with its PR mints no second receipt"
+}
+
 arm_claude_busy() { # <home> <id> <busy|idle>
   local home=$1 id=$2 state=$3
   sed 's/^harness=.*/harness=claude/' "$home/state/$id.meta" > "$home/state/$id.meta.new"
@@ -1495,6 +1553,8 @@ SH
 }
 
 test_main_direct_terminal_presentation_receipt
+test_processed_branch_outcome_covers_the_inactive_done
+test_trailing_prose_done_does_not_mint_a_second_receipt
 test_busy_agent_withholds_terminal_outcome
 test_relaunched_idle_agent_withholds_terminal_outcome
 test_idle_finished_agent_keeps_terminal_outcome

@@ -118,6 +118,12 @@
 #     item that already exists is kept, so a retry files nothing twice, and a
 #     failed filing leaves the marker where it was. Only the mainAction field
 #     is read, never the summary. Without the flag --done is ignored.
+#   fm-branch-outcome.sh covers --task <id> --endpoint <bytes> --ident <identity>
+#     Read-only: exit 0 when a captain row for <id> that main marked processed
+#     was recorded with status identity <identity> and a status endpoint at or
+#     past <bytes>, so that outcome already carried the status log up to that
+#     byte to main (bin/fm-inactive-reconcile.sh); exit 1 when none does, and
+#     2 when the store or markers cannot be read.
 #   fm-branch-outcome.sh present
 #     A supervision-host drain's presentation off Pi (bin/fm-wake-drain.sh
 #     "BRANCH OUTCOMES", docs/supervision-host.md "Captain outcomes"): under
@@ -190,7 +196,7 @@ RECORDED_AGO_JQ='def recorded_ago: ([$now - .epoch, 0] | max) as $s
     else "\($s / 86400 | floor)d" end;'
 
 usage() {
-  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain|notice --summary <text> [--wake <text>] [--silent true|false] [--main-action <text>] [--decision <key>] | notices | mark-notices --through <seq> | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> [--done <seq>[,<seq>...]] | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
+  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain|notice --summary <text> [--wake <text>] [--silent true|false] [--main-action <text>] [--decision <key>] | notices | mark-notices --through <seq> | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> [--done <seq>[,<seq>...]] | covers --task <id> --endpoint <bytes> --ident <identity> | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
   exit 2
 }
 
@@ -700,6 +706,24 @@ case "$CMD" in
       exit 1
     fi
     fm_lock_release "$LOCK"
+    ;;
+  covers)
+    [ "$#" -eq 6 ] && [ "$1" = --task ] && [ "$3" = --endpoint ] && [ "$5" = --ident ] || usage
+    outcome_index_path "$2" >/dev/null || usage
+    bounded_uint "$4" || usage
+    [ -n "$6" ] || usage
+    [ -s "$STORE" ] || exit 1
+    fm_lock_acquire_wait "$LOCK"
+    if ! PROCESSED_SEQ=$(read_processed) || ! last_seq >/dev/null; then
+      fm_lock_release "$LOCK"
+      exit 2
+    fi
+    COVERED=$(jq -n --arg task "$2" --argjson endpoint "$4" --arg ident "$6" --argjson processed "$PROCESSED_SEQ" '
+      [inputs | select(.task == $task and .verdict == "captain" and .seq <= $processed
+        and .statusIdent == $ident and (.statusEndpoint // 0) >= $endpoint)] | length > 0' "$STORE") \
+      || { fm_lock_release "$LOCK"; exit 2; }
+    fm_lock_release "$LOCK"
+    [ "$COVERED" = true ]
     ;;
   present)
     [ "$#" -eq 0 ] || usage
