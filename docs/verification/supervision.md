@@ -998,6 +998,25 @@ tests/fm-supervision-host-hook.test.sh
 tests/fm-backend-herdr.test.sh
 ```
 
+### Engine pre-tool checks
+
+Measured on 2026-11-29 on Linux with Claude Code 2.1.332 and model `claude-haiku-5-5`, in a scratch git project whose `CLAUDE.md` names a codeword and whose `.claude/settings.json` holds a PreToolUse Bash hook that refuses every command, with a second refusing hook passed through `--settings`.
+
+| Flags | Project `CLAUDE.md` | User `CLAUDE.md` | Project hook | `--settings` hook |
+| --- | --- | --- | --- | --- |
+| none | loaded | loaded | ran | ran |
+| `--safe-mode` | not loaded | not loaded | did not run | did not run, the command ran |
+| `--setting-sources '' --strict-mcp-config --disable-slash-commands` | not loaded | not loaded | did not run | ran |
+
+A real engine turn through `fm_supervision_engine_turn` from a git clone of this checkout then ran `bin/fm-wake-drain.sh | head -1` and `echo PLAIN-ok`.
+Without the flag the piped drain ran; with `config/engine-pretool-checks` it was refused with `[one-shot-output-piped]` and the plain command still printed `PLAIN-ok`.
+The opt-in live guard refreshes this evidence:
+
+```text
+$ FM_SUPERVISION_ENGINE_CHECKS_LIVE_E2E=1 tests/fm-supervision-engine-checks-live-e2e.test.sh
+ok - supervision engine live (2.1.332 (Claude Code), claude-haiku-5-5): config/engine-pretool-checks refuses a piped drain, runs a plain command, and loads no CLAUDE.md
+```
+
 ## Wedge-alarm channels
 
 The two real notification channels were bounded manually on 2026-07-10 on macOS 26.5.2 with Herdr 0.7.3.
