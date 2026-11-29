@@ -815,6 +815,17 @@ An absent file means `auto`, i.e. default-on on macOS: the alarm exists so a wed
 A missing or failing channel logs and falls through to the next, never crashing the daemon.
 See [`wedge-alarm.md`](wedge-alarm.md) for the channel and sound-preference reference, [`verification/supervision.md`](verification/supervision.md#wedge-alarm-channels) for active evidence, and [`examples/wedge-alarm`](examples/wedge-alarm) for a copyable config.
 
+## Sign-in state in the return brief (config/return-signin-check)
+
+The optional local, gitignored `config/return-signin-check` presence flag adds a "Worker sign-ins" section to the away-return brief, after "Waiting on you".
+Create it with `touch "$FM_HOME/config/return-signin-check"`; remove it to restore the default.
+With the flag present, the brief lists each quota-axi account whose provider `config/crew-dispatch.json` names and whose reading reports `state.status: auth_required` or `state.authStatus: expired_refreshable`, with quota-axi's remedy command when it gives one.
+A profile's declared `provider` names its provider; otherwise the harness's single provider family does.
+The read is one `quota-axi --json --full` call bounded at 15 seconds.
+A failed or missing read prints one line saying the sign-in state is unknown, and the section never holds back the brief or the catch-up gate.
+It is off by default: without the flag, the brief makes no quota read.
+The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-afk-return.sh`](../bin/fm-afk-return.sh) owns the mechanics.
+
 ## Away orders that wait on a result (config/afk-queue-waiting-orders)
 
 The optional local, gitignored `config/afk-queue-waiting-orders` presence flag asks main to file each away order that waits on a result as a queued backlog item in the `/afk` entry turn.
