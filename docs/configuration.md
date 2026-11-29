@@ -1259,6 +1259,18 @@ A failed or timed-out read prints unknown and never fails or holds back the drai
 It is off by default: without the flag, the section prints only the recorded lines and makes no forge call.
 The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-wake-drain.sh`](../bin/fm-wake-drain.sh) and [`bin/fm-forge-state.sh`](../bin/fm-forge-state.sh) own the mechanics.
 
+## Queued main actions (config/queue-main-actions)
+
+The optional local, gitignored `config/queue-main-actions` presence flag keeps a step that a supervision outcome handed to main from being lost when main acknowledges the outcome.
+Create it with `touch "$FM_HOME/config/queue-main-actions"`; remove it to restore the default.
+A supervision report's main action (`--main-action` on `bin/fm-branch-report.sh`, `mainAction` on the Pi tool) is stored as the outcome row's own `mainAction` field.
+With the flag present, `bin/fm-branch-outcome.sh mark-processed` files the main action of every captain row it passes as a queued backlog item `main-action-<seq>`, titled with that step.
+Main names the rows whose step it already took with `--done <seq>[,<seq>...]` (`done` on the Pi acknowledgement tool), and those rows file nothing.
+Only the stored field is read, never the summary, so a row without the field files nothing.
+Filing is idempotent per row, and a failed filing refuses the acknowledgement, so the rows stay unprocessed and are presented again.
+It is off by default: without the flag, acknowledging a row files nothing.
+The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-branch-outcome.sh`](../bin/fm-branch-outcome.sh) owns the mechanics.
+
 ## Recorded captain answers (config/recorded-captain-answer)
 
 The optional local, gitignored `config/recorded-captain-answer` presence flag stops `bin/fm-send.sh --resolve-key` from writing a captain answer itself.
