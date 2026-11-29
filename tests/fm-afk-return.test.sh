@@ -1398,6 +1398,37 @@ test_return_holds_each_away_captain_outcome_for_the_captain() {
   pass "each away-time captain outcome becomes a task held for the captain once, and it outlives the processed outcome row"
 }
 
+# With config/decision-outcomes, only an away-time captain outcome carrying a
+# decision key is listed under "Waiting on you" and held for the captain; a
+# captain outcome without one is counted as handed to main.
+test_return_holds_only_decision_outcomes_under_its_flag() {
+  local dir out held decision_seq step_seq waiting
+  dir="$TMP_ROOT/away-decision-outcomes"
+  install_runner "$dir"
+  touch "$dir/home/config/decision-outcomes"
+  contract_in "$dir" enter --words 'keep the fleet moving' >/dev/null 2>&1 || fail "could not confirm the away-posture record"
+  printf 'window=synthetic:fm-widget\nbackend=tmux\nkind=ship\nproject=/srv/projects/widget\n' > "$dir/home/state/widget-fix.meta"
+  printf 'working: building\n' > "$dir/home/state/widget-fix.status"
+  outcome_in "$dir" append --task widget-fix --verdict captain --decision bad/key \
+    --summary 'refused' >/dev/null 2>&1 && fail "a malformed decision key was recorded"
+  decision_seq=$(outcome_in "$dir" append --task widget-fix --verdict captain --decision pick-api \
+    --summary 'choose whether the widget keeps the legacy API') || fail "could not seed the decision row"
+  step_seq=$(outcome_in "$dir" append --task widget-fix --verdict captain --main-action 'dispatch the review' \
+    --summary 'the fix is ready for an independent review') || fail "could not seed the main-action row"
+  touch "$dir/home/state/.last-watcher-beat"
+
+  out=$(run_return "$dir" begin) || fail "the return did not clear: $out"
+  waiting=$(printf '%s\n' "$out" | awk '/^Waiting on you:/{show=1} /^Tried and failed, or could not be fixed:/{show=0} show')
+  assert_contains "$waiting" "widget-fix [key=pick-api]: choose whether the widget keeps the legacy API" "the decision row was not listed with its key"
+  assert_contains "$waiting" "away-outcome-$decision_seq," "the decision row was not held for the captain"
+  assert_not_contains "$waiting" "independent review" "a row without a decision key was listed as waiting on the captain"
+  assert_not_contains "$waiting" "away-outcome-$step_seq," "a row without a decision key was held for the captain"
+  assert_contains "$out" "(0 routine, 1 decision(s) listed above, 1 handed to main without a decision)" "the handled count must split decisions from steps for main"
+  held=$(cd "$dir/home" && tasks-axi list --state held --file data/backlog.md)
+  assert_contains "$held" 'count: 1' "exactly the decision row must be held"
+  pass "config/decision-outcomes lists and holds only away-time outcomes with a decision key"
+}
+
 # With config/return-signin-check, the brief lists each provider the dispatch
 # rules name whose quota-axi reading says it is signed out, with the remedy
 # quota-axi supplies; a failed read says the state is unknown and never gates.
@@ -1476,3 +1507,4 @@ test_return_brief_ignores_previous_main_session
 test_return_brief_keeps_in_window_history_across_main_restart
 test_return_brief_without_a_record_reports_the_legacy_flag
 test_return_brief_lists_signed_out_dispatch_providers
+test_return_holds_only_decision_outcomes_under_its_flag
