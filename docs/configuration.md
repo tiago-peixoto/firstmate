@@ -763,6 +763,16 @@ An absent file means `auto`, i.e. default-on on macOS: the alarm exists precisel
 A missing or failing channel logs and falls through to the next, never crashing the daemon.
 See [`wedge-alarm.md`](wedge-alarm.md) for the current channel reference, [`verification/supervision.md`](verification/supervision.md#wedge-alarm-channels) for active evidence, and [`examples/wedge-alarm`](examples/wedge-alarm) for a copyable config.
 
+## Away orders that wait on a result (config/afk-queue-waiting-orders)
+
+The optional local, gitignored `config/afk-queue-waiting-orders` presence flag asks main to file each away order that waits on a result as a queued backlog item in the `/afk` entry turn.
+Create it with `touch "$FM_HOME/config/afk-queue-waiting-orders"`; remove it to restore the default.
+With the flag present, main decides which sentences of the away words start work once a named result arrives, files each as an item blocked by the task that produces that result, and lists those items in its read-back.
+The item then becomes ready when that task completes, and dispatches under the existing away rules.
+No script reads the words: the flag only changes main's entry instructions in the `afk` skill.
+It is off by default: without the flag, such an order stays only in the recorded words until the away session acts on it.
+The flag is a home-local preference and is not inherited by secondmate homes; the [`afk` skill](../.agents/skills/afk/SKILL.md) owns the procedure.
+
 ## Trace context propagation (config/trace-context / FM_TRACE_CONTEXT)
 
 The optional local, gitignored `config/trace-context` presence flag enables default-off native W3C trace-context propagation.
