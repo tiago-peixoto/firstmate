@@ -25,7 +25,8 @@
 # dispatch queued work a cleanup freed room for, land or merge): the outcome
 # is recorded as captain with the step appended to its summary, whatever
 # --verdict says, so it reaches MAIN through the captain hand-back instead of
-# resting in the routine store; it cannot be silent.
+# resting in the routine store; it cannot be silent. The step is also stored
+# as the row's own mainAction field (bin/fm-branch-outcome.sh).
 # --wake defaults to the wake reason the host recorded for the turn.
 #
 # Only the branch actor of a live host turn may report: FM_SUPERVISION_ACTOR
@@ -135,6 +136,7 @@ fi
 
 set -- append --task "$TASK" --verdict "$VERDICT" --summary "$SUMMARY" --silent "$SILENT"
 [ -z "$WAKE" ] || set -- "$@" --wake "$WAKE"
+[ -z "$MAIN_ACTION" ] || set -- "$@" --main-action "$MAIN_ACTION"
 if ! SEQ=$("$SCRIPT_DIR/fm-branch-outcome.sh" "$@"); then
   echo "outcome store append failed (nothing recorded)" >&2
   exit 1
