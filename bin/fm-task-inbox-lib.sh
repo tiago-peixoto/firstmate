@@ -57,7 +57,10 @@
 # caller owns the busy and recovery-grade endpoint checks: due actions deferred
 # by the caller's delivery guard consume a separate durable consecutive-poll budget,
 # FM_TASK_INBOX_BUSY_MAX. At that bound the same escalation path surfaces a
-# stuck-busy reason without submission. An allowed due check or acknowledgement
+# stuck-busy reason without submission. With config/inbox-busy-wait-turn the
+# watcher instead waits for the turn to end and escalates a still-busy record
+# only once its busy run reaches FM_BUSY_TURN_MAX_SECS (bin/fm-watch.sh), so a
+# wedged busy worker still alerts. An allowed due check or acknowledgement
 # resets this budget. fm-busy-lib.sh owns the backend-specific delivery guard.
 # Fire-and-forget retries remain outside escalation. A positively
 # dead or missing endpoint skips delivery and the ladder and escalates directly.
@@ -132,21 +135,32 @@ fm_task_inbox_busy_max() {
 }
 
 # Persist before returning the new count, so a fresh watcher continues the same
-# bounded wait. A removed or acknowledged record is a quiet no-op.
+# bounded wait. The epoch of this record's first busy deferral is kept beside
+# the count for fm_task_inbox_busy_secs. A removed or acknowledged record is a
+# quiet no-op.
 fm_task_inbox_record_busy() {  # <state-dir> <task-id> <record-path>
-  local dir base previous count
+  local dir base previous count since
   dir=$(fm_task_inbox_dir "$1" "$2")
   base=${3##*/}
-  { IFS=$(printf '\t') read -r previous count < "$dir/.busy-state"; } 2>/dev/null || true
-  [ "${previous:-}" = "$base" ] || count=0
+  { IFS=$(printf '\t') read -r previous count since < "$dir/.busy-state"; } 2>/dev/null || true
+  [ "${previous:-}" = "$base" ] || { count=0; since=; }
   case "${count:-}" in ''|*[!0-9]*) count=0 ;; esac
+  case "${since:-}" in ''|*[!0-9]*) since=$(date +%s) ;; esac
   [ -f "$3" ] || { printf '0'; return 0; }
   count=$((count + 1))
-  if ! { printf '%s\t%s\n' "$base" "$count" > "$dir/.busy-state"; } 2>/dev/null; then
+  if ! { printf '%s\t%s\t%s\n' "$base" "$count" "$since" > "$dir/.busy-state"; } 2>/dev/null; then
     [ -f "$3" ] || { printf '0'; return 0; }
     return 1
   fi
   printf '%s' "$count"
+}
+
+# Seconds since the current busy run's first deferral, or 0 when none is recorded.
+fm_task_inbox_busy_secs() {  # <state-dir> <task-id>
+  local previous count since
+  { IFS=$(printf '\t') read -r previous count since < "$(fm_task_inbox_dir "$1" "$2")/.busy-state"; } 2>/dev/null || true
+  case "${since:-}" in ''|*[!0-9]*) printf '0'; return 0 ;; esac
+  printf '%s' "$(( $(date +%s) - since ))"
 }
 
 fm_task_inbox_clear_busy() {  # <state-dir> <task-id>

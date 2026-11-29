@@ -922,6 +922,26 @@ test_watcher_waits_on_busy_pane() {
   pass "watcher: busy deferrals survive restart, escalate once at the bound, and never type"
 }
 
+# With config/inbox-busy-wait-turn, consecutive busy deferrals wait for the turn
+# to end, and only a busy run as long as FM_BUSY_TURN_MAX_SECS escalates, so a
+# wedged busy worker still alerts.
+test_watcher_busy_wait_turn_keeps_a_hard_bound() {
+  local dir
+  dir=$(busy_case busy-wait-turn)
+  mkdir -p "$dir/config"; touch "$dir/config/inbox-busy-wait-turn"
+  FM_CONFIG_OVERRIDE="$dir/config" FM_BUSY_TURN_MAX_SECS=2 busy_steer_check "$dir"
+  FM_CONFIG_OVERRIDE="$dir/config" FM_BUSY_TURN_MAX_SECS=2 busy_steer_check "$dir"
+  FM_CONFIG_OVERRIDE="$dir/config" FM_BUSY_TURN_MAX_SECS=2 busy_steer_check "$dir"
+  [ ! -s "$dir/state/.wake-queue" ] || fail "busy deferrals under the bound escalated with the flag: $(cat "$dir/state/.wake-queue")"
+  sleep 3
+  FM_CONFIG_OVERRIDE="$dir/config" FM_BUSY_TURN_MAX_SECS=2 busy_steer_check "$dir"
+  grep -q 'stuck-busy for [0-9]*s, past the 2s busy-turn bound' "$dir/state/.wake-queue" \
+    || fail "a busy run past the bound did not escalate with the flag: $(cat "$dir/state/.wake-queue" 2>/dev/null)"
+  [ ! -s "$dir/send.log" ] || fail "busy escalation typed into the pane"
+  [ -f "$dir/state/t1.inbox/001.msg" ] || fail "busy escalation lost the steer"
+  pass "watcher: config/inbox-busy-wait-turn waits out a busy turn and still escalates at the busy-turn bound"
+}
+
 test_watcher_busy_budget_resets_on_ring_and_ack() {
   local dir rec
   dir=$(busy_case busy-reset)
@@ -1393,6 +1413,7 @@ test_fire_and_forget_retry_is_quiet_without_the_flag
 test_ring_ladder_policy
 test_watcher_rerings_idle_pane_quietly
 test_watcher_waits_on_busy_pane
+test_watcher_busy_wait_turn_keeps_a_hard_bound
 test_watcher_busy_budget_resets_on_ring_and_ack
 test_watcher_busy_bookkeeping_failure_surfaces
 test_watcher_successor_busy_reset_failure_surfaces idle
