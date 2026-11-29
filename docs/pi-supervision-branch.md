@@ -392,7 +392,8 @@ Stage two is the branch's verdict on each handled event, reported through its `f
 | `routine` | A non-silent outcome uses the custom-message path; a silent outcome is stored without a rendered note. Neither opens a follow-up turn. |
 | `captain` | Appends a versioned `fm-branch-visible-outcome` custom session entry. |
 
-A report that names a `mainAction` is recorded as `captain` whatever verdict it carries, with the step appended to its summary, and cannot be silent (`bin/fm-branch-prompt.sh` "Verdict: routine or captain").
+A report that names a `mainAction` is recorded as `captain` whatever verdict it carries, with the step appended to its summary and stored as the row's own `mainAction` field, and cannot be silent (`bin/fm-branch-prompt.sh` "Verdict: routine or captain").
+With `config/queue-main-actions` ([configuration](configuration.md#queued-main-actions-configqueue-main-actions)), acknowledging such a row files its step as a queued item unless the acknowledgement names that row as done.
 
 ### The visible captain entry
 

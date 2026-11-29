@@ -6,8 +6,11 @@
 #   - Store: $STATE/branch-outcomes.jsonl, strictly APPEND-ONLY. One JSON
 #     object per line: {"seq":N,"epoch":N,"task":"...","wake":"...",
 #     "verdict":"routine"|"captain","summary":"...","silent":true|false,
-#     "statusEndpoint":N,"statusIdent":"..."}. Legacy rows without `silent`
-#     or status provenance remain valid and are treated as visible. A silent
+#     "statusEndpoint":N,"statusIdent":"..."[,"mainAction":"..."]}. Legacy
+#     rows without `silent` or status provenance remain valid and are treated
+#     as visible. `mainAction`, present only on a captain row, is the step the
+#     branch left for main, stored as given (bin/fm-branch-report.sh
+#     --main-action); its summary also carries it for display. A silent
 #     row must have verdict `routine`; the branch prompt and delivery consumers
 #     own the additional no-change eligibility rule.
 #     Every read and append validates the complete log as a gap-free sequence;
@@ -77,7 +80,8 @@
 #
 # Usage:
 #   fm-branch-outcome.sh append --task <id> --verdict routine|captain \
-#       --summary <text> [--wake <text>] [--silent true|false]
+#       --summary <text> [--wake <text>] [--silent true|false] \
+#       [--main-action <text>]
 #     Append one outcome record; prints the assigned seq.
 #   fm-branch-outcome.sh unread
 #     Print every unread record (raw JSONL). Exit 0 with no output when none.
@@ -88,10 +92,16 @@
 #     Print read but unprocessed captain records as JSONL in ascending seq, up to 32 per call, each with "recordedAgo".
 #     Summaries over 1024 characters are abbreviated within that bound and point to lookup --seqs <n> for the full outcome.
 #     Exit 0 with no output when none.
-#   fm-branch-outcome.sh mark-processed --through <seq>
+#   fm-branch-outcome.sh mark-processed --through <seq> [--done <seq>[,<seq>...]]
 #     Advance the processed marker after main acknowledged the captain rows
 #     through <seq>; the target itself must be a currently unprocessed captain
-#     row at or below the read cursor.
+#     row at or below the read cursor. With the opt-in config/queue-main-actions
+#     flag, every passed captain row carrying a mainAction field, except the
+#     rows --done names because main already took that step, is first filed
+#     as a queued backlog item main-action-<seq> titled with that step; an
+#     item that already exists is kept, so a retry files nothing twice, and a
+#     failed filing leaves the marker where it was. Only the mainAction field
+#     is read, never the summary. Without the flag --done is ignored.
 #   fm-branch-outcome.sh present
 #     A supervision-host drain's presentation off Pi (bin/fm-wake-drain.sh
 #     "BRANCH OUTCOMES", docs/supervision-host.md "Captain outcomes"): under
@@ -163,7 +173,7 @@ RECORDED_AGO_JQ='def recorded_ago: ([$now - .epoch, 0] | max) as $s
     else "\($s / 86400 | floor)d" end;'
 
 usage() {
-  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain --summary <text> [--wake <text>] [--silent true|false] | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
+  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain --summary <text> [--wake <text>] [--silent true|false] [--main-action <text>] | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> [--done <seq>[,<seq>...]] | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
   exit 2
 }
 
@@ -240,7 +250,9 @@ last_seq() { # [<file> [<first expected seq, or null for a bounded suffix>]]
         keys == ["epoch", "seq", "summary", "task", "verdict", "wake"]
         or (keys == ["epoch", "seq", "silent", "summary", "task", "verdict", "wake"] and (.silent | type) == "boolean")
         or (
-          keys == ["epoch", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
+          (keys == ["epoch", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
+            or (keys == ["epoch", "mainAction", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
+              and (.mainAction | type) == "string" and (.mainAction | length) > 0 and .verdict == "captain"))
           and (.silent | type) == "boolean"
           and ((.statusEndpoint | type) == "number" and .statusEndpoint >= 0 and .statusEndpoint <= 9007199254740991 and .statusEndpoint == (.statusEndpoint | floor))
           and ((.statusIdent | type) == "string" and (.statusIdent | test("[\\t\\n]") | not))
@@ -436,6 +448,25 @@ print_unprocessed() {
 
 # Assumes $LOCK is already held. Callers that do not already hold it use the
 # processed-init command, which acquires and releases around this body.
+# File the mainAction of each captain row in (after, through] as a queued
+# backlog item, skipping the rows the comma list names as done. The id is
+# keyed by the row's seq, so an existing item means an earlier call filed it.
+queue_main_actions() { # <after-seq> <through-seq> <done-seqs>
+  local seq task action id
+  while IFS=$(printf '\t') read -r seq task action; do
+    [ -n "$seq" ] || continue
+    case ",$3," in *",$seq,"*) continue ;; esac
+    id="main-action-$seq"
+    FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "$id" >/dev/null 2>&1 && continue
+    FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" add "$id" "$action" --queue \
+      --body "Main action that supervision outcome $seq for $task handed back to main, filed when that outcome was marked processed." \
+      >/dev/null || return 1
+  done < <(jq -r --argjson after "$1" --argjson through "$2" '
+    select(.seq > $after and .seq <= $through and .verdict == "captain"
+      and ((.mainAction // "") | type == "string" and length > 0))
+    | [(.seq | tostring), .task, (.mainAction | gsub("[\\t\\n\\r]"; " "))] | @tsv' "$STORE")
+}
+
 processed_init_locked() {
   local store_last cursor_seq processed_seq
   if ! store_last=$(last_seq); then
@@ -503,6 +534,7 @@ case "$CMD" in
     SUMMARY=''
     WAKE=''
     SILENT=false
+    MAIN_ACTION=''
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --task) TASK=${2:-}; shift 2 || usage ;;
@@ -510,6 +542,7 @@ case "$CMD" in
         --summary) SUMMARY=${2:-}; shift 2 || usage ;;
         --wake) WAKE=${2:-}; shift 2 || usage ;;
         --silent) SILENT=${2:-}; shift 2 || usage ;;
+        --main-action) MAIN_ACTION=${2:-}; shift 2 || usage ;;
         *) usage ;;
       esac
     done
@@ -522,6 +555,12 @@ case "$CMD" in
       echo "error: silent outcomes must have the routine verdict" >&2
       exit 2
     fi
+    if [ -n "$MAIN_ACTION" ] && [ "$VERDICT" != captain ]; then
+      echo "error: an outcome with a main action must have the captain verdict" >&2
+      exit 2
+    fi
+    MAIN_ACTION_FIELD=''
+    [ -z "$MAIN_ACTION" ] || MAIN_ACTION_FIELD=",\"mainAction\":\"$(json_escape "$MAIN_ACTION")\""
     fm_lock_acquire_wait "$LOCK"
     if ! LAST_SEQ=$(last_seq); then
       fm_lock_release "$LOCK"
@@ -536,10 +575,10 @@ case "$CMD" in
     SEQ=$(( LAST_SEQ + 1 ))
     capture_status_position "$TASK"
     rm -f -- "$OUTCOME_INDEX_READY" || { fm_lock_release "$LOCK"; exit 1; }
-    printf '{"seq":%s,"epoch":%s,"task":"%s","wake":"%s","verdict":"%s","summary":"%s","silent":%s,"statusEndpoint":%s,"statusIdent":"%s"}\n' \
+    printf '{"seq":%s,"epoch":%s,"task":"%s","wake":"%s","verdict":"%s","summary":"%s","silent":%s,"statusEndpoint":%s,"statusIdent":"%s"%s}\n' \
       "$SEQ" "$(date +%s)" "$(json_escape "$TASK")" "$(json_escape "$WAKE")" \
       "$VERDICT" "$(json_escape "$SUMMARY")" "$SILENT" "$CAPTURED_STATUS_ENDPOINT" \
-      "$(json_escape "$CAPTURED_STATUS_IDENT")" >> "$STORE"
+      "$(json_escape "$CAPTURED_STATUS_IDENT")" "$MAIN_ACTION_FIELD" >> "$STORE"
     write_outcome_tail || echo "warning: outcome $SEQ was stored but its display tail copy could not be refreshed" >&2
     # A task with neither a live meta nor a status log is retired: the branch
     # reports the teardown it just performed, and writing the index here would
@@ -635,7 +674,13 @@ case "$CMD" in
     [ "${1:-}" = --through ] || usage
     THROUGH=${2:-}
     bounded_uint "$THROUGH" || usage
-    [ "$#" -eq 2 ] || usage
+    DONE_SEQS=''
+    if [ "$#" -eq 4 ] && [ "$3" = --done ]; then
+      DONE_SEQS=$4
+      case "$DONE_SEQS" in ''|,*|*,|*,,*|*[!0-9,]*) usage ;; esac
+    else
+      [ "$#" -eq 2 ] || usage
+    fi
     fm_lock_acquire_wait "$LOCK"
     if ! CURSOR_SEQ=$(read_cursor) || ! PROCESSED_SEQ=$(read_processed); then
       fm_lock_release "$LOCK"
@@ -670,6 +715,12 @@ case "$CMD" in
     if [ "$VERDICT" != captain ]; then
       fm_lock_release "$LOCK"
       echo "error: refusing processed advancement because seq $THROUGH is not an unprocessed captain outcome" >&2
+      exit 1
+    fi
+    if [ -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/queue-main-actions" ] \
+        && ! queue_main_actions "$PROCESSED_SEQ" "$THROUGH" "$DONE_SEQS"; then
+      fm_lock_release "$LOCK"
+      echo "error: refusing processed advancement because a main action could not be filed as a queued item; nothing was marked processed" >&2
       exit 1
     fi
     write_processed "$THROUGH"
