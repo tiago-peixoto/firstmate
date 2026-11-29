@@ -20,7 +20,8 @@
 # every visible action main or the away session took under them (each non-silent outcome-store row
 # from the window whose summary opens with the "per your away instructions:"
 # marker the branch prompt in bin/fm-branch-prompt.sh requires), then what is
-# waiting on the captain,
+# waiting on the captain (followed, with the opt-in config/return-signin-check
+# flag, by each dispatch provider quota-axi reports signed out),
 # then what was tried and failed or could not be fixed (a supervision-host
 # latch or engine errors inside the window lead it), then landed work whose
 # task record is still live (the recorded PR carries the
@@ -670,6 +671,7 @@ EOF
     printf '%s\n' "$rows" | sed 's/^/  /'
   fi
   [ "$count" -gt 0 ] || printf '  (nothing)\n'
+  render_worker_signins
 
   # 4. tried and failed, or could not be fixed.
   printf 'Tried and failed, or could not be fixed:\n'
@@ -739,6 +741,50 @@ EOF
   for meta in "$STATE"/*.meta; do [ -f "$meta" ] && live=$((live + 1)); done
   printf 'Cost: %s supervision outcome(s) recorded (%s routine, %s captain); %s task(s) live at return.\n' \
     "$((routine + captain))" "$routine" "$captain" "$live"
+}
+
+# Opt-in (config/return-signin-check): one line per quota-axi account whose
+# provider config/crew-dispatch.json names and whose reading says it is signed
+# out (state.status auth_required or state.authStatus expired_refreshable),
+# with quota-axi's remedy when it gives one. The read is bounded and never
+# gates: a failure prints that the sign-in state is unknown.
+render_worker_signins() {
+  local config=${FM_CONFIG_OVERRIDE:-$FM_HOME/config} rules h p providers='' snapshot rows
+  [ -e "$config/return-signin-check" ] || return 0
+  printf 'Worker sign-ins:\n'
+  rules="$config/crew-dispatch.json"
+  # shellcheck source=bin/fm-quota-axi-lib.sh
+  if ! command -v jq >/dev/null 2>&1 || ! . "$SCRIPT_DIR/fm-quota-axi-lib.sh"; then
+    printf '  sign-in state unknown: jq or the quota-axi library is unavailable\n'
+    return 0
+  fi
+  while IFS="$(printf '\t')" read -r h p; do
+    [ -n "$p" ] || p=$(fm_quota_single_provider_for_harness "$h" 2>/dev/null) || continue
+    providers="$providers$p"$'\n'
+  done < <(jq -r '
+    def profiles($v): if ($v | type) == "array" then $v elif ($v | type) == "object" then [$v] else [] end;
+    ([((.rules // [])[]) | profiles(.use)[]] + profiles(.default // null))[]
+    | [(.harness // ""), (.provider // "")] | @tsv' "$rules" 2>/dev/null)
+  if [ -z "$providers" ]; then
+    printf '  sign-in state unknown: %s names no provider or cannot be read\n' "$rules"
+    return 0
+  fi
+  if ! command -v quota-axi >/dev/null 2>&1 \
+    || ! snapshot=$(fm_run_timed 15 quota-axi --json --full 2>/dev/null </dev/null) \
+    || ! rows=$(printf '%s' "$snapshot" | jq -r --arg names "$providers" '
+      ($names | split("\n") | map(select(. != ""))) as $named
+      | .providers[]
+      | select(.provider as $p | $named | index($p))
+      | select(.state.status == "auth_required" or .state.authStatus == "expired_refreshable")
+      | "  - \(.provider)\(if .accountKey then " (\(.accountKey))" else "" end): \(if .state.status == "auth_required" then "auth_required" else "expired_refreshable" end)\(if .state.remedyCommand then "; remedy: \(.state.remedyCommand)" else "" end)"' 2>/dev/null); then
+    printf '  sign-in state unknown: quota-axi read failed or timed out\n'
+    return 0
+  fi
+  if [ -n "$rows" ]; then
+    printf '%s\n' "$rows" | LC_ALL=C tr -d '\000-\011\013-\037\177'
+  else
+    printf '  (no provider the dispatch rules name is signed out)\n'
+  fi
 }
 
 return_reconcile() {
