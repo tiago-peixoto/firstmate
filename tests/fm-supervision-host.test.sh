@@ -1158,6 +1158,39 @@ test_incomplete_engine_result_hands_the_wake_to_main() {
   pass "host: an engine turn whose result is incomplete hands its wake to main"
 }
 
+# The engine keeps --safe-mode by default. With config/engine-pretool-checks it
+# isolates through explicit flags instead and passes one --settings hook that
+# runs this code root's cd-guard transport, which --safe-mode would drop.
+test_engine_pretool_checks_flag_swaps_safe_mode_for_one_engine_hook() {
+  local dir rc hook
+  dir=$(fm_test_tmproot engine-pretool-checks)
+  mkdir -p "$dir/home/state" "$dir/home/config"
+  printf '#!/usr/bin/env bash\nprintf "arg=%%s\\n" "$@" > "$ENGINE_ARGS"\nprintf "{}\\n"\n' > "$dir/engine"
+  chmod +x "$dir/engine"
+  printf 'prompt\n' > "$dir/prompt"; printf 'message\n' > "$dir/message"
+  engine_args_for() {  # <args-file>
+    ENGINE_ARGS=$1 FM_SUPERVISION_ENGINE_CLAUDE_BIN="$dir/engine" FM_HOME="$dir/home" STATE="$dir/home/state" FM_ROOT="$ROOT" FM_ROOT_OVERRIDE="$ROOT" \
+      bash -c '. "$1/bin/fm-timeout-lib.sh"; . "$1/bin/fm-wake-lib.sh"; . "$1/bin/fm-supervision-engine-lib.sh"
+        fm_supervision_engine_turn claude sonnet "$2/prompt" "$2/message" 00000000-0000-4000-8000-000000000001 new 30 "$2/result" "$2/errors"' \
+      _ "$ROOT" "$dir"
+  }
+  engine_args_for "$dir/default.args"; rc=$?
+  [ "$rc" -eq 0 ] || fail "the stub engine turn failed (rc=$rc): $(cat "$dir/errors")"
+  assert_re '^arg=--safe-mode$' "$dir/default.args" "the default engine must keep --safe-mode"
+  assert_no_re '^arg=--settings$' "$dir/default.args" "the default engine must pass no --settings hook"
+
+  touch "$dir/home/config/engine-pretool-checks"
+  engine_args_for "$dir/flag.args" || fail "the flagged stub engine turn failed: $(cat "$dir/errors")"
+  assert_no_re '^arg=--safe-mode$' "$dir/flag.args" "--safe-mode would drop the engine's own hook"
+  assert_re '^arg=--setting-sources$' "$dir/flag.args" "the flagged engine must load no user, project, or local settings"
+  assert_re '^arg=--strict-mcp-config$' "$dir/flag.args" "the flagged engine must load no MCP servers"
+  assert_re '^arg=--disable-slash-commands$' "$dir/flag.args" "the flagged engine must load no skills or commands"
+  assert_re '^arg=dontAsk$' "$dir/flag.args" "the flagged engine must still never prompt"
+  hook=$(sed -n '/^arg=--settings$/{n;s/^arg=//p;}' "$dir/flag.args" | jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[0].command')
+  [ "$hook" = "exec '$ROOT/bin/fm-cd-pretool-check.sh' --claude" ] || fail "the engine hook does not run this code root's cd-guard transport: $hook"
+  pass "engine: config/engine-pretool-checks swaps --safe-mode for explicit isolation plus one cd-guard hook"
+}
+
 # Manual mode, set by no CI lane: on a machine with stock Bash 3.2, run
 #   FM_TEST_STOCK_BASH=1 /bin/bash tests/fm-supervision-host.test.sh
 # to run just the await_close cases. The host starts through env, so the first
@@ -1173,6 +1206,7 @@ if [ -n "${FM_TEST_STOCK_BASH:-}" ]; then
 fi
 
 fm_test_run \
+  test_engine_pretool_checks_flag_swaps_safe_mode_for_one_engine_hook \
   test_grant_cleanup_is_bounded_under_contention \
   test_host_exits_on_term_while_the_queue_lock_is_held \
   test_mid_run_release_waits_for_the_lock \

@@ -476,6 +476,15 @@ The count is read before the section marks any outcome read, reads `unknown` whe
 The drain reads the file at every run, so enabling it needs no session restart.
 [Supervision host](supervision-host.md#captain-outcomes) owns the section.
 
+### Engine pre-tool checks (config/engine-pretool-checks)
+
+Create the empty, home-local `config/engine-pretool-checks` file to run the cd-guard pre-tool check inside the Claude engine's turns.
+The flag is off when absent, is not inherited, and is read at each engine turn.
+By default the engine runs with `--safe-mode`, which also drops every hook passed with `--settings`, so no pre-tool check sees the engine's commands, including a piped `bin/fm-wake-drain.sh`.
+With the flag present, the engine keeps the same isolation through explicit flags and passes one engine-only hook that runs this code root's `bin/fm-cd-pretool-check.sh`.
+No machine-wide managed hook is needed.
+[Supervision host](supervision-host.md#claude-print-mode-behavior) records the measured isolation, and [`bin/fm-supervision-engine-lib.sh`](../bin/fm-supervision-engine-lib.sh) owns the flags.
+
 ## Codex native Stop park (config/codex-stop-park)
 
 Create the empty, home-local `config/codex-stop-park` file to let a Codex primary wait for watcher wakes outside the model between turns.
