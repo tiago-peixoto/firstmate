@@ -43,6 +43,8 @@ install_runner() {  # <case-dir>
   cp "$ROOT/bin/fm-secondmate-parent-lib.sh" "$dir/bin/"
   # The merge-notification marker reader behind the brief's landed section.
   cp "$ROOT/bin/fm-pr-lib.sh" "$dir/bin/"
+  # The harness-to-provider map behind the opt-in sign-in section.
+  cp "$ROOT/bin/fm-quota-axi-lib.sh" "$dir/bin/"
   fm_test_tasks_toml "$dir/home/.tasks.toml"
   printf '## In flight\n\n## Queued\n\n## Done\n' > "$dir/home/data/backlog.md"
   # The fake stop mirrors the real one's ordering: the away flag goes, then the
@@ -1396,6 +1398,49 @@ test_return_holds_each_away_captain_outcome_for_the_captain() {
   pass "each away-time captain outcome becomes a task held for the captain once, and it outlives the processed outcome row"
 }
 
+# With config/return-signin-check, the brief lists each provider the dispatch
+# rules name whose quota-axi reading says it is signed out, with the remedy
+# quota-axi supplies; a failed read says the state is unknown and never gates.
+test_return_brief_lists_signed_out_dispatch_providers() {
+  local dir out fb section
+  dir="$TMP_ROOT/brief-signin"
+  install_runner "$dir"
+  contract_in "$dir" enter --words 'keep going' >/dev/null 2>&1 || fail "could not confirm the away-posture record"
+  touch "$dir/home/state/.last-watcher-beat"
+  : > "$dir/home/state/.fake-drain"
+  printf '{"rules":[{"when":"x","use":[{"harness":"claude","model":"opus"},{"harness":"pi","model":"openai-codex/m","provider":"codex"}]}]}\n' \
+    > "$dir/home/config/crew-dispatch.json"
+  fb="$dir/fakebin"; mkdir -p "$fb"
+  cat > "$fb/quota-axi" <<'SH'
+#!/usr/bin/env bash
+[ -e "$FM_HOME/quota-fail" ] && exit 1
+cat <<'JSON'
+{"schemaVersion":6,"providers":[
+ {"provider":"claude","accountKey":"profile:a","state":{"status":"fresh"}},
+ {"provider":"claude","accountKey":"profile:b","state":{"status":"unavailable","authStatus":"expired_refreshable","remedyCommand":"claude doctor"}},
+ {"provider":"codex","accountKey":"codex-home","state":{"status":"auth_required"}},
+ {"provider":"grok","accountKey":"default","state":{"status":"auth_required"}}]}
+JSON
+SH
+  chmod +x "$fb/quota-axi"
+
+  out=$(PATH="$fb:$PATH" run_return "$dir" begin) || fail "a return without the flag should clear: $out"
+  assert_not_contains "$out" 'Worker sign-ins:' "the sign-in section appeared without its flag"
+
+  touch "$dir/home/config/return-signin-check"
+  out=$(PATH="$fb:$PATH" run_return "$dir" check) || fail "a return with signed-out providers must not gate: $out"
+  section=$(printf '%s\n' "$out" | awk '/^Worker sign-ins:/{show=1; print; next} /^[A-Z]/{show=0} show')
+  assert_contains "$section" '  - claude (profile:b): expired_refreshable; remedy: claude doctor' "the soft expiry and its remedy were not listed"
+  assert_contains "$section" '  - codex (codex-home): auth_required' "the signed-out codex provider was not listed"
+  assert_not_contains "$section" 'profile:a' "a fresh account was listed"
+  assert_not_contains "$section" 'grok' "a provider the dispatch rules do not name was listed"
+
+  touch "$dir/home/quota-fail"
+  out=$(PATH="$fb:$PATH" run_return "$dir" check) || fail "a failed quota read must not gate: $out"
+  assert_contains "$out" $'Worker sign-ins:\n  sign-in state unknown: quota-axi read failed or timed out' "a failed read did not say the state is unknown"
+  pass "the return brief lists signed-out dispatch providers only under its flag, and a failed read never gates"
+}
+
 test_return_gate_owns_remediation_and_reports_catchup_to_bearings
 test_return_holds_each_away_captain_outcome_for_the_captain
 test_explicit_reclassification_requires_durable_reason
@@ -1430,3 +1475,4 @@ test_return_brief_keeps_trip_row_count_after_probe
 test_return_brief_ignores_previous_main_session
 test_return_brief_keeps_in_window_history_across_main_restart
 test_return_brief_without_a_record_reports_the_legacy_flag
+test_return_brief_lists_signed_out_dispatch_providers
