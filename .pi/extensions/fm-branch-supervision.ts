@@ -1321,6 +1321,7 @@ export default function (pi: ExtensionAPI) {
         }
         const appendArgs = ["append", "--task", task, "--verdict", verdict, "--summary", reported, "--silent", String(silent)];
         if (wake) appendArgs.push("--wake", wake);
+        if (mainAction) appendArgs.push("--main-action", mainAction);
         // Ownership, the durable append, and the delivery it authorizes are
         // ONE unit of the delivery queue: store-before-visible-delivery and
         // this report's place in sequence order are exactly what another
@@ -2435,6 +2436,9 @@ ${context.command}
     promptSnippet: "Acknowledge processed captain-facing supervision outcomes by sequence.",
     parameters: Type.Object({
       through: Type.Number({ description: "The highest outcome sequence number this conversation has processed" }),
+      done: Type.Optional(Type.String({
+        description: "Comma-separated sequences of acknowledged outcomes whose main action this conversation already took, such as 4,7; with config/queue-main-actions every other acknowledged main action is filed as a queued item",
+      })),
     }),
     renderShell: "self",
     renderCall: (args, theme, context) => {
@@ -2485,7 +2489,10 @@ ${context.command}
             isError: true,
           };
         }
-        const marked = await runOutcomeScript(["mark-processed", "--through", String(through)]);
+        const done = String((params as { done?: unknown }).done ?? "").replace(/\s+/g, "");
+        const markArgs = ["mark-processed", "--through", String(through)];
+        if (done) markArgs.push("--done", done);
+        const marked = await runOutcomeScript(markArgs);
         if (!marked.ok) {
           return {
             content: [{ type: "text", text: `acknowledgement refused: ${marked.detail}` }],
