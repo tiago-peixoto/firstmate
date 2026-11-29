@@ -1216,6 +1216,17 @@ A failed or timed-out read prints unknown and never fails or holds back the drai
 It is off by default: without the flag, the section prints only the recorded lines and makes no forge call.
 The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-wake-drain.sh`](../bin/fm-wake-drain.sh) and [`bin/fm-forge-state.sh`](../bin/fm-forge-state.sh) own the mechanics.
 
+## Decision-keyed away outcomes (config/decision-outcomes)
+
+The optional local, gitignored `config/decision-outcomes` presence flag lets the away-return brief tell a decision from a step main will take.
+Create it with `touch "$FM_HOME/config/decision-outcomes"`; remove it to restore the default.
+A supervision report that asks the captain a decision only they can make carries a decision key (`--decision <key>` on `bin/fm-branch-report.sh`, `decision` on the Pi tool), stored as the outcome row's own `decision` field.
+With the flag present, the brief's "Waiting on you" lists only away-time captain outcomes that carry a key, shown as `[key=<key>]`, and only those are held for the captain.
+A captain outcome without a key, such as one naming a step for main, still reaches main through the drain's BRANCH OUTCOMES section, and the brief counts it under "Handled while away".
+No script reads a summary to decide which rows are decisions.
+It is off by default: without the flag, every visible away-time captain outcome is listed and held, as before.
+The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-afk-return.sh`](../bin/fm-afk-return.sh) and [`bin/fm-branch-outcome.sh`](../bin/fm-branch-outcome.sh) own the mechanics.
+
 ## Queued main actions (config/queue-main-actions)
 
 The optional local, gitignored `config/queue-main-actions` presence flag keeps a step that a supervision outcome handed to main from being lost when main acknowledges the outcome.
