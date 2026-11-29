@@ -48,7 +48,9 @@
 # for the captain as its own backlog task (bin/fm-captain-hold.sh), so the call
 # stays listed after main marks its outcome row processed; a hold that cannot
 # be filed keeps catch-up gated.
-# Captain-verdict outcomes are listed under "waiting on you", but cannot exempt
+# Captain-verdict outcomes are listed under "waiting on you" (with the opt-in
+# config/decision-outcomes flag, only those carrying a decision key, which are
+# also the only ones held; the rest are counted as handed to main), but cannot exempt
 # a blocker: per-blocker decision-key provenance is deferred, with no owner,
 # because the gate fails safe by keeping every open blocker. Away-window
 # attribution uses second-resolution epochs; a durable sequence boundary and
@@ -183,7 +185,7 @@ store_rows_load() {  # <since-epoch>
   raw=$("$SCRIPT_DIR/fm-branch-outcome.sh" list --recent 1000000 2>/dev/null) \
     || return 1
   STORE_ROWS=$(printf '%s\n' "$raw" | jq -r --argjson since "$since" \
-    'select(.epoch >= $since) | [.seq, .task, .verdict, (.statusEndpoint // 0), (.summary // ""), (.silent // false)] | @tsv' 2>/dev/null) \
+    'select(.epoch >= $since) | [.seq, .task, .verdict, (.statusEndpoint // 0), (.summary // ""), (.silent // false), (.decision // "")] | @tsv' 2>/dev/null) \
     || { STORE_ROWS=; return 1; }
 }
 
@@ -193,12 +195,19 @@ store_rows_load() {  # <since-epoch>
 # until it is answered, deferred, or reconciled. The id comes from the row's seq,
 # so a repeated begin or check never files it twice, and a row that already
 # exists - even one the captain has closed - is left alone.
+# With config/decision-outcomes only a row carrying a decision key asks the
+# captain anything, so only those rows are held; the rest reach main through
+# the drain's BRANCH OUTCOMES section.
 HOLD_FAILED=
+decision_outcomes_only() {
+  [ -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/decision-outcomes" ]
+}
 hold_captain_outcomes() {
-  local seq task verdict endpoint summary silent id repo
+  local seq task verdict endpoint summary silent decision id repo
   HOLD_FAILED=
-  while IFS="$(printf '\t')" read -r seq task verdict endpoint summary silent; do
+  while IFS="$(printf '\t')" read -r seq task verdict endpoint summary silent decision; do
     [ "$verdict" = captain ] && [ "$silent" != true ] || continue
+    [ -n "$decision" ] || ! decision_outcomes_only || continue
     id="away-outcome-$seq"
     fm_backlog_row_probe "$DATA" "$id" && continue
     [ "$FM_BACKLOG_ROW_RESULT" = not_found ] || { HOLD_FAILED=$id; return 1; }
@@ -572,7 +581,7 @@ scan_landed_awaiting_cleanup() {  # -> <task>\t<url> rows
 
 render_return_brief() {  # <evidence-file> <blockers-file> <since-epoch> <drain-ok>
   local evidence=$1 blockers=$2 since=$3 drain_ok=$4 now record superseded superseded_at archive_dir stamp
-  local tag task key summary count routine routine_visible captain visible_outcomes live held_err last verb rows status url drained=0 pointer
+  local tag task key summary count routine routine_visible captain decisions visible_outcomes live held_err last verb rows status url drained=0 pointer
   now=$(date +%s)
   # Where main processes outcomes through the drain's BRANCH OUTCOMES section
   # (the supervision host off Pi, docs/supervision-host.md "Captain outcomes"),
@@ -660,7 +669,11 @@ render_return_brief() {  # <evidence-file> <blockers-file> <since-epoch> <drain-
 $(status_open_decisions "$status")
 EOF
   done
-  rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" { printf "  - %s: %s\n", $2, $5 }')
+  if decision_outcomes_only; then
+    rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" && $7 != "" { printf "  - %s [key=%s]: %s\n", $2, $7, $5 }')
+  else
+    rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" { printf "  - %s: %s\n", $2, $5 }')
+  fi
   if [ -n "$rows" ] && [ "$drained" -eq 1 ]; then
     count=$((count + 1))
     printf '  %s captain outcome(s) escalated by the away session, %s\n' \
@@ -722,7 +735,13 @@ EOF
   routine_visible=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "routine" && $6 != "true" { n++ } END { print n + 0 }')
   captain=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" { n++ } END { print n + 0 }')
   visible_outcomes=$((routine_visible + captain))
-  printf '  %s outcome(s) handled by the away session (%s routine, %s escalated above)\n' "$((routine + captain))" "$routine" "$captain"
+  if decision_outcomes_only; then
+    decisions=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $7 != "" { n++ } END { print n + 0 }')
+    printf '  %s outcome(s) handled by the away session (%s routine, %s decision(s) listed above, %s handed to main without a decision)\n' \
+      "$((routine + captain))" "$routine" "$decisions" "$((captain - decisions))"
+  else
+    printf '  %s outcome(s) handled by the away session (%s routine, %s escalated above)\n' "$((routine + captain))" "$routine" "$captain"
+  fi
   if [ "$drained" -eq 1 ] && [ "$visible_outcomes" -gt 0 ] && [ "$drain_ok" -eq 1 ]; then
     printf '  the drain'"'"'s BRANCH OUTCOMES section presents the visible outcomes: each task'"'"'s captain outcomes on one line until you acknowledge them, visible routine notes once, past its limit as a count\n'
   elif [ "$drained" -eq 1 ] && [ "$visible_outcomes" -gt 0 ]; then

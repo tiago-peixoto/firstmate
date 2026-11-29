@@ -17,7 +17,7 @@
 # Usage:
 #   fm-branch-report.sh --task <id|fleet> --verdict routine|captain \
 #       --summary <text> [--silent true|false] [--main-action <text>] \
-#       [--wake <text>]
+#       [--decision <key>] [--wake <text>]
 #
 # The verdict criteria are owned by bin/fm-branch-prompt.sh ("Verdict: routine
 # or captain"); --silent true is legal only for a routine outcome.
@@ -27,6 +27,10 @@
 # --verdict says, so it reaches MAIN through the captain hand-back instead of
 # resting in the routine store; it cannot be silent. The step is also stored
 # as the row's own mainAction field (bin/fm-branch-outcome.sh).
+# --decision names, with a decision-key slug, a decision only the captain can
+# make that this outcome asks for; it records the outcome as captain, cannot be
+# silent, and is stored as the row's decision field, which the away-return
+# brief reads under config/decision-outcomes (bin/fm-afk-return.sh).
 # --wake defaults to the wake reason the host recorded for the turn.
 #
 # Only the branch actor of a live host turn may report: FM_SUPERVISION_ACTOR
@@ -70,7 +74,7 @@ refuse() {
   exit 3
 }
 
-TASK='' VERDICT='' SUMMARY='' SILENT=false WAKE='' WAKE_SET=0 MAIN_ACTION=''
+TASK='' VERDICT='' SUMMARY='' SILENT=false WAKE='' WAKE_SET=0 MAIN_ACTION='' DECISION=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --task) TASK=${2:-}; shift 2 || usage ;;
@@ -79,6 +83,7 @@ while [ "$#" -gt 0 ]; do
     --silent) SILENT=${2:-}; shift 2 || usage ;;
     --wake) WAKE=${2:-}; WAKE_SET=1; shift 2 || usage ;;
     --main-action) MAIN_ACTION=${2:-}; shift 2 || usage ;;
+    --decision) DECISION=${2:-}; shift 2 || usage ;;
     -h|--help) usage ;;
     *) usage ;;
   esac
@@ -104,6 +109,17 @@ if [ -n "$MAIN_ACTION" ]; then
   fi
   VERDICT=captain
   SUMMARY="$SUMMARY Main action: $MAIN_ACTION"
+fi
+if [ -n "$DECISION" ]; then
+  case "$DECISION" in *[!A-Za-z0-9._-]*)
+    echo "invalid report: --decision must be a decision key (allowed: A-Z a-z 0-9 . _ -)" >&2
+    exit 2 ;;
+  esac
+  if [ "$SILENT" = true ]; then
+    echo "invalid report: an outcome with --decision cannot be silent" >&2
+    exit 2
+  fi
+  VERDICT=captain
 fi
 
 [ "${FM_SUPERVISION_ACTOR:-}" = branch ] \
@@ -137,6 +153,7 @@ fi
 set -- append --task "$TASK" --verdict "$VERDICT" --summary "$SUMMARY" --silent "$SILENT"
 [ -z "$WAKE" ] || set -- "$@" --wake "$WAKE"
 [ -z "$MAIN_ACTION" ] || set -- "$@" --main-action "$MAIN_ACTION"
+[ -z "$DECISION" ] || set -- "$@" --decision "$DECISION"
 if ! SEQ=$("$SCRIPT_DIR/fm-branch-outcome.sh" "$@"); then
   echo "outcome store append failed (nothing recorded)" >&2
   exit 1
