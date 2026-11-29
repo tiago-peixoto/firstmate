@@ -3,6 +3,8 @@
 # A paused event must name when its wait clears with `until <YYYY-MM-DDTHH:MMZ>`
 # (UTC) in its body, read by fm-classify-lib.sh's status_paused_until: an
 # undated wait was rechecked only every four hours, which hid a stalled CI wait.
+# The body is only the text: one that starts with an [at=...] stamp or carries
+# a [key=...] field is refused, because the writer writes both into the head.
 # Usage: fm-status-write.sh <status-file> <verb> [--key <slug>] [--corr <16-hex>] [--until <YYYY-MM-DD>] -- <body>
 set -eu
 
@@ -23,6 +25,14 @@ done
 shift
 body=$1
 [ -n "$body" ] || { echo 'error: status body must not be empty' >&2; exit 2; }
+# The writer owns the head: a stamp or key typed into the body lands after the
+# colon, where readers see a second stamp or a key the head does not carry.
+case "${body#"${body%%[![:space:]]*}"}" in
+  '[at='*) echo 'error: the body starts with an [at=...] stamp; the writer stamps the time itself, so pass only the text' >&2; exit 2 ;;
+esac
+case "$body" in
+  *'[key='*) echo 'error: the body carries a [key=...] field; pass the key with --key <slug> so it lands in the head' >&2; exit 2 ;;
+esac
 case "$verb" in
   working|needs-decision|blocked|done|failed|note|"${FM_CLASSIFY_PAUSED_VERB:-paused}"|"${FM_CLASSIFY_RESOLVE_VERB:-resolved}"|captain-held) ;;
   *) echo "error: invalid status verb '$verb'" >&2; exit 2 ;;

@@ -37,6 +37,15 @@ due_iso=$(date -u -r "$due" +%Y-%m-%dT%H:%MZ 2>/dev/null || date -u -d "@$due" +
 [ "$(status_paused_until "$(tail -n 1 "$undated")")" = "$due" ] || fail "dated pause is not rechecked at its until: $(tail -n 1 "$undated")"
 pass "status writer requires until on a pause and keeps its recheck time"
 
+head_fields="$TMP_ROOT/head-fields.status"
+"$WRITER" "$head_fields" needs-decision -- '[key=api-shape] pick REST or RPC' 2>"$TMP_ROOT/key.err" && fail "writer accepted a key typed into the body"
+grep -q -- '--key' "$TMP_ROOT/key.err" || fail "the key refusal did not name --key: $(cat "$TMP_ROOT/key.err")"
+"$WRITER" "$head_fields" working -- '[at=1795930000]: still working' >/dev/null 2>&1 && fail "writer accepted a body that starts with a stamp"
+"$WRITER" "$head_fields" working -- ' [at=1795930000] still working' >/dev/null 2>&1 && fail "writer accepted a stamp after leading space"
+[ ! -s "$head_fields" ] || fail "a refused body still reached the status log: $(cat "$head_fields")"
+"$WRITER" "$head_fields" working -- 'retried after [at=1795930000] failed' || fail "writer refused a stamp inside the text"
+pass "status writer refuses a stamp or key typed into the body"
+
 "$WRITER" "$f" definitely-not-a-verb -- 'invalid' >/dev/null 2>&1 && fail "writer accepted an invalid verb"
 pass "status writer rejects invalid verbs"
 
