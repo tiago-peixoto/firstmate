@@ -267,6 +267,7 @@ Two channels feed that one intake today, and both are ordinary callers rather th
 - For a key the status log still owns, that script's header owns the status-log close.
 - A key the status log no longer owns is resolved to a still-open captain-held task and fed as one keyed line.
   The script tries the key as a task id first, then the legacy derived identity.
+- With the opt-in `config/recorded-captain-answer` flag ([configuration](configuration.md#recorded-captain-answers-configrecorded-captain-answer)), it feeds nothing: a held call must first be answered with `answer`.
 
 `bin/fm-procevent.sh` is the captured-result channel:
 

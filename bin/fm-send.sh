@@ -211,6 +211,13 @@
 # This is what lets an answer reach a decision that has already been
 # transferred from the live status log to its durable captain-held task, which
 # the status ledger alone can no longer close.
+# With the opt-in config/recorded-captain-answer flag, this send never writes a
+# captain answer: a key naming a still-held captain call is refused before
+# sending, with the fm-captain-hold.sh answer command that records the
+# captain's own words, and a key naming a call already answered that way (no
+# longer held, newest resolution record answered, released, or repaired) is
+# accepted as a relay that feeds the intake nothing. The message text is never
+# inspected; status-log keys are unaffected.
 #
 # Each named key must therefore currently be open in ONE of the two ledgers: open
 # in this home's status log per status_open_decisions (bin/fm-classify-lib.sh), or
@@ -649,6 +656,28 @@ fm_send_hold_resolved_id() { # <task-id> <decision-key>
   return 1
 }
 
+# Resolve a key to a captain call that is no longer held and whose newest
+# resolution record is a captain answer (answered, released, or repaired), as
+# fm-captain-hold.sh `answer` writes it. Same identities as above.
+fm_send_hold_answered_id() { # <task-id> <decision-key>
+  local show id state hold_kind body mode
+  command -v tasks-axi >/dev/null 2>&1 || return 1
+  for id in "$2" "$1-decision-$2"; do
+    show=$(FM_HOME="$FM_HOME" FM_DATA_OVERRIDE='' "$SCRIPT_DIR/fm-tasks-axi.sh" show "$id" --full 2>/dev/null) || continue
+    state=$(printf '%s\n' "$show" | sed -n 's/^  state: //p' | head -1)
+    hold_kind=$(printf '%s\n' "$show" | sed -n 's/^  hold_kind: //p' | head -1)
+    body=$(printf '%s\n' "$show" | sed -n 's/^  body: //p' | head -1)
+    [ "$state" = "done" ] || [ "$hold_kind" != captain ] || continue
+    case "$body" in *"Resolution mode: "*) ;; *) continue ;; esac
+    mode=${body#*"Resolution mode: "}
+    mode=${mode%%\\n*}
+    case "$mode" in answered | released | repaired) ;; *) continue ;; esac
+    printf '%s\n' "$id"
+    return 0
+  done
+  return 1
+}
+
 # The still-open keys in a folded "<key>\t<verb>\t<note>" open set, one per line.
 fm_send_open_set_keys() {  # <open-set>
   [ -n "$1" ] || return 0
@@ -785,6 +814,13 @@ if [ -n "$RESOLVE_KEYS" ]; then
   resolve_open_set=$(status_open_decisions "$RESOLVE_STATUS_FILE")
   resolve_resend_args=
   resolve_refused_keys=
+  resolve_unanswered_holds=
+  resolve_answered_holds=0
+  # Opt-in: this send never writes a captain answer itself. A held call closes
+  # only through the captain's words recorded by fm-captain-hold.sh answer, and
+  # the relay of a call answered that way records nothing more.
+  RESOLVE_NEEDS_RECORDED_ANSWER=0
+  [ ! -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/recorded-captain-answer" ] || RESOLVE_NEEDS_RECORDED_ANSWER=1
   for k in $RESOLVE_KEYS; do
     case "$resolve_open_set" in
     "$k"$'\t'* | *$'\n'"$k"$'\t'*)
@@ -797,7 +833,16 @@ if [ -n "$RESOLVE_KEYS" ]; then
     # captain-held task is exactly this case, and it is answerable - just
     # through the other ledger - so check there before refusing.
     if resolved_hold_id=$(fm_send_hold_resolved_id "$RESOLVE_TASK_ID" "$k"); then
-      RESOLVE_HOLD_KEYS="${RESOLVE_HOLD_KEYS}${RESOLVE_HOLD_KEYS:+ }$resolved_hold_id"
+      if [ "$RESOLVE_NEEDS_RECORDED_ANSWER" = 1 ]; then
+        resolve_unanswered_holds="${resolve_unanswered_holds}${resolve_unanswered_holds:+ }$resolved_hold_id"
+      else
+        RESOLVE_HOLD_KEYS="${RESOLVE_HOLD_KEYS}${RESOLVE_HOLD_KEYS:+ }$resolved_hold_id"
+      fi
+      resolve_resend_args="$resolve_resend_args --resolve-key $k"
+      continue
+    fi
+    if [ "$RESOLVE_NEEDS_RECORDED_ANSWER" = 1 ] && fm_send_hold_answered_id "$RESOLVE_TASK_ID" "$k" >/dev/null; then
+      resolve_answered_holds=1
       resolve_resend_args="$resolve_resend_args --resolve-key $k"
       continue
     fi
@@ -835,6 +880,18 @@ if [ -n "$RESOLVE_KEYS" ]; then
     } >&2
     exit 1
   fi
+  if [ -n "$resolve_unanswered_holds" ]; then
+    {
+      for k in $resolve_unanswered_holds; do
+        echo "error: --resolve-key: captain call $k has no recorded captain answer, and config/recorded-captain-answer forbids this send from writing one; nothing was sent."
+        printf '  record the captain'"'"'s own words first:  %s%s answer %s --decision-file <file>   # add --release for held work\n' \
+          "$(fm_send_resend_env)" "$(printf '%q' "$SCRIPT_DIR/fm-captain-hold.sh")" "$k"
+      done
+      printf '  then resend, your message preserved:\n    %s %s%s %s\n' \
+        "$(fm_send_resend_env)$(fm_send_resend_exe)" "$RESOLVE_TASK_ID" "$resolve_resend_args" "$(fm_send_quoted_message "$@")"
+    } >&2
+    exit 1
+  fi
   # The decision-answer partition (the header's "Answering a decision"
   # contract): a key that is an open needs-decision, or already a captain-held
   # task, is a decision, and answering one is main-owned while attended. A
@@ -844,6 +901,7 @@ if [ -n "$RESOLVE_KEYS" ]; then
   # ask-user-authority's judgment, for either actor.
   RESOLVE_IS_DECISION=0
   [ -z "$RESOLVE_HOLD_KEYS" ] || RESOLVE_IS_DECISION=1
+  [ "$resolve_answered_holds" = 0 ] || RESOLVE_IS_DECISION=1
   for k in $RESOLVE_STATUS_KEYS; do
     [ "$(_fm_open_set_verb "$resolve_open_set" "$k")" = needs-decision ] && RESOLVE_IS_DECISION=1
   done

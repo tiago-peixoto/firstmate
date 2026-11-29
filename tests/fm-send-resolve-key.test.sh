@@ -1222,6 +1222,49 @@ test_relay_to_a_secondmate_declares_whether_it_answers_a_captain_call() {
   pass "fm-send: a relay to a second mate declares whether it answers an open captain call"
 }
 
+# With config/recorded-captain-answer, --resolve-key never writes a captain
+# answer itself: an open captain call is refused until the captain's words are
+# recorded with fm-captain-hold.sh answer, and a call already answered that way
+# is relayed without a second record. The message text is never inspected.
+test_recorded_captain_answer_flag_requires_the_recorded_answer() {
+  local dir fb log home err body
+  if ! command -v tasks-axi >/dev/null 2>&1; then
+    pass "fm-send recorded captain answer: skipped, tasks-axi is not installed"
+    return 0
+  fi
+  dir="$TMP_ROOT/recorded-answer"; mkdir -p "$dir"
+  fb=$(make_stubs "$dir"); log="$dir/send.log"; err="$dir/send.err"
+  home=$(setup_home recorded-answer)
+  mkdir -p "$home/data" "$home/config"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n- [ ] pick-region - which region, east or west (since 2026-11-20) (hold: east or west) (hold-kind: captain)\n\n## Done\n' \
+    > "$home/data/backlog.md"
+  fm_write_meta "$home/state/t1.meta" "window=sess:fm-t1" "kind=ship"
+  touch "$home/config/recorded-captain-answer"
+
+  : > "$log"
+  env PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_SEND_LOG="$log" FM_SEND_SETTLE=0 \
+    "$SEND" t1 --resolve-key pick-region "the captain says: use the east region" >/dev/null 2>"$err" \
+    && fail "an open captain call with no recorded answer must be refused under the flag"
+  [ ! -d "$home/state/t1.inbox" ] || fail "a refused answer still enqueued a record"
+  [ "$(cd "$home" && tasks-axi show pick-region | sed -n 's/^  state: //p')" != "done" ] \
+    || fail "a refused answer closed the captain call"
+  assert_contains "$(cat "$err")" "fm-captain-hold.sh answer pick-region" "the refusal must name the command that records the captain's words"
+  assert_contains "$(cat "$err")" "the\\ captain\\ says:\\ use\\ the\\ east\\ region" "the refusal must hand the message back"
+
+  printf 'east\n' > "$dir/decision.txt"
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" "$ROOT/bin/fm-captain-hold.sh" answer pick-region \
+    --decision-file "$dir/decision.txt" >/dev/null || fail "recording the captain's answer failed"
+  run_send "$fb" "$home" "$log" t1 --resolve-key pick-region "use the east region" \
+    || fail "a relay of a recorded captain answer must be delivered"
+  body=$(cd "$home" && tasks-axi show pick-region --full | sed -n 's/^  body: //p')
+  assert_contains "$body" 'Captain decision:\neast' "the recorded captain words must stay the answer"
+  case "$body" in
+    *"use the east region"*) fail "the relay text was recorded as a second captain answer: $body" ;;
+  esac
+  pass "fm-send: config/recorded-captain-answer closes a captain call only through its recorded answer"
+}
+
 test_answer_send_closes_open_decision
 test_answer_close_is_self_announced
 test_separate_resolve_key_answers_do_not_rewake
@@ -1252,3 +1295,4 @@ test_failed_close_recovery_command_is_shell_safe
 test_remote_reserved_pending_reply_key_closes_locally
 test_decision_answer_partition_relocates_under_the_record
 test_relay_to_a_secondmate_declares_whether_it_answers_a_captain_call
+test_recorded_captain_answer_flag_requires_the_recorded_answer
