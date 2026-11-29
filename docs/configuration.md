@@ -1229,6 +1229,18 @@ A failed or timed-out read prints unknown and never fails or holds back the drai
 It is off by default: without the flag, the section prints only the recorded lines and makes no forge call.
 The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-wake-drain.sh`](../bin/fm-wake-drain.sh) and [`bin/fm-forge-state.sh`](../bin/fm-forge-state.sh) own the mechanics.
 
+## Recorded captain answers (config/recorded-captain-answer)
+
+The optional local, gitignored `config/recorded-captain-answer` presence flag stops `bin/fm-send.sh --resolve-key` from writing a captain answer itself.
+Create it with `touch "$FM_HOME/config/recorded-captain-answer"`; remove it to restore the default.
+With the flag present, a key that names a call still held for the captain is refused before anything is sent.
+The refusal prints the `bin/fm-captain-hold.sh answer` command that records the captain's own words, and the resend command with the message preserved.
+Once that answer is recorded, the same `--resolve-key` relays the message and records nothing more.
+The check reads only the call's recorded answer, never the message text, so a recorded answer still does not prove the captain typed it.
+It is off by default: without the flag, the relayed message is recorded as the answer, as before.
+Keys open in a worker's status log are unaffected.
+The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-send.sh`](../bin/fm-send.sh) owns the mechanics.
+
 ## Task status archive (config/status-archive)
 
 The optional local, gitignored `config/status-archive` presence flag opts this home into retaining task status history during teardown.
