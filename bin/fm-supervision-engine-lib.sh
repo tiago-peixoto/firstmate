@@ -329,6 +329,14 @@ _fm_engine_reap() {
   done
 }
 
+# The --settings JSON carrying the engine's one PreToolUse hook: this code
+# root's cd-guard transport, its path single-quoted for the hook's shell.
+fm_supervision_engine_claude_checks() {
+  jq -cn --arg check "$FM_ROOT/bin/fm-cd-pretool-check.sh" --arg q "'" \
+    '{hooks: {PreToolUse: [{matcher: "Bash", hooks: [{type: "command",
+      command: ("exec " + $q + ($check | gsub($q; $q + "\\" + $q + $q)) + $q + " --claude")}]}]}}'
+}
+
 # fm_supervision_engine_turn <engine> <model> <prompt-file> <message-file>
 #     <session-id> <new|resume> <timeout-seconds> <result-file> <error-file>
 #     [<pid-file>]
@@ -350,8 +358,18 @@ fm_supervision_engine_turn() {
     claude)
       # The prompt is the first positional argument, ahead of the variadic
       # tool and directory options that would otherwise absorb it.
+      args=(-p "$(cat "$message")")
+      # Opt-in: --safe-mode also drops a --settings hook, so these flags keep
+      # the same isolation while one engine-only hook runs the cd-guard policy
+      # (docs/supervision-host.md "Engines" records the measurement).
+      if [ -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/engine-pretool-checks" ]; then
+        args+=(--setting-sources '' --strict-mcp-config --disable-slash-commands
+          --settings "$(fm_supervision_engine_claude_checks)")
+      else
+        args+=(--safe-mode)
+      fi
       # shellcheck disable=SC2054 # Bash,Read is one --tools value.
-      args=(-p "$(cat "$message")" --safe-mode --system-prompt-file "$prompt"
+      args+=(--system-prompt-file "$prompt"
         --tools Bash,Read --permission-mode dontAsk --allowedTools Bash Read
         --model "$model" --output-format json)
       root_phys=$(cd "$FM_ROOT" 2>/dev/null && pwd -P) || root_phys=$FM_ROOT

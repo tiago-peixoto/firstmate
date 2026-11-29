@@ -411,6 +411,9 @@ Today the only verified engine is Claude's print mode, measured on Claude Code 2
 - `--safe-mode` loads none of the home's hooks, `CLAUDE.md`, skills, plugins, or MCP servers.
   So the engine can never fire the home's own Stop or SessionStart hooks.
   A home's own rules reach the engine only through the optional `config/branch-prompt-include.md` ([configuration](configuration.md#home-branch-prompt-include-configbranch-prompt-includemd)).
+- `--safe-mode` also drops a hook passed with `--settings`, so no pre-tool check can see the engine's commands.
+  With the opt-in `config/engine-pretool-checks` ([configuration](configuration.md#engine-pre-tool-checks-configengine-pretool-checks)), the engine uses `--setting-sources '' --strict-mcp-config --disable-slash-commands` instead, plus one `--settings` hook that runs the cd-guard.
+  Measured on Claude Code 2.1.332 (2026-11-29), that flag set loads neither the user's nor the project's `CLAUDE.md` and none of the project's hooks, while the `--settings` hook runs ([verification](verification/supervision.md#engine-pre-tool-checks)).
 - `--bare` is unusable because it never reads claude.ai OAuth.
 - From inside the engine's shell the primary is not in the harness ancestry, so the engine can never act as the session-lock owner.
 
