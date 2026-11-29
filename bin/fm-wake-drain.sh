@@ -733,6 +733,8 @@ ROWS
 "
     text="${text}BRANCH OUTCOMES: after processing them run bin/fm-branch-outcome.sh mark-processed --through $target; until then every drain presents them again
 "
+    [ ! -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/queue-main-actions" ] || text="${text}BRANCH OUTCOMES: each acknowledged main action is filed as a queued item; add --done <seq>[,<seq>...] for the rows whose main action you already took
+"
   fi
 
   used=0
