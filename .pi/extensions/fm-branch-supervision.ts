@@ -1236,6 +1236,10 @@ export default function (pi: ExtensionAPI) {
           description:
             "The step this outcome leaves for main to take, as the \"Verdict: routine or captain\" section of your system prompt defines it; a non-empty value records the outcome as captain with the step appended to its summary, and cannot be silent",
         })),
+        decision: Type.Optional(Type.String({
+          description:
+            "A short decision key (letters, digits, dot, underscore, dash) when this outcome asks the captain a decision only they can make; it records the outcome as captain and cannot be silent",
+        })),
       }),
       execute: async (_toolCallId, params) => {
         const task = String((params as { task: unknown }).task || "").trim();
@@ -1244,6 +1248,14 @@ export default function (pi: ExtensionAPI) {
         const wake = String((params as { wake?: unknown }).wake ?? "").trim();
         const silent = (params as { silent?: unknown }).silent === true;
         const mainAction = String((params as { mainAction?: unknown }).mainAction ?? "").trim();
+        const decision = String((params as { decision?: unknown }).decision ?? "").trim();
+        if (decision && (!/^[A-Za-z0-9._-]+$/.test(decision) || silent)) {
+          return {
+            content: [{ type: "text", text: "invalid report: decision must be a decision key and cannot be silent" }],
+            details: undefined,
+            isError: true,
+          };
+        }
         if (!task || !summary || (verdictRaw !== "routine" && verdictRaw !== "captain")) {
           return {
             content: [{ type: "text", text: "invalid report: task, verdict (routine|captain), and summary are required" }],
@@ -1266,7 +1278,7 @@ export default function (pi: ExtensionAPI) {
           };
         }
         // bin/fm-branch-report.sh owns this promotion for the host; both surfaces must agree.
-        const verdict: Verdict = mainAction ? "captain" : (verdictRaw as Verdict);
+        const verdict: Verdict = mainAction || decision ? "captain" : (verdictRaw as Verdict);
         const reported = mainAction ? `${summary} Main action: ${mainAction}` : summary;
         const scopeRefusal = wakeScopeRefusal(task);
         if (scopeRefusal) {
@@ -1275,6 +1287,7 @@ export default function (pi: ExtensionAPI) {
         const appendArgs = ["append", "--task", task, "--verdict", verdict, "--summary", reported, "--silent", String(silent)];
         if (wake) appendArgs.push("--wake", wake);
         if (mainAction) appendArgs.push("--main-action", mainAction);
+        if (decision) appendArgs.push("--decision", decision);
         // Ownership, the durable append, and the delivery it authorizes are
         // ONE unit of the delivery queue: store-before-visible-delivery and
         // this report's place in sequence order are exactly what another

@@ -6,11 +6,13 @@
 #   - Store: $STATE/branch-outcomes.jsonl, strictly APPEND-ONLY. One JSON
 #     object per line: {"seq":N,"epoch":N,"task":"...","wake":"...",
 #     "verdict":"routine"|"captain","summary":"...","silent":true|false,
-#     "statusEndpoint":N,"statusIdent":"..."[,"mainAction":"..."]}. Legacy
+#     "statusEndpoint":N,"statusIdent":"..."[,"mainAction":"..."][,"decision":"..."]}. Legacy
 #     rows without `silent` or status provenance remain valid and are treated
 #     as visible. `mainAction`, present only on a captain row, is the step the
 #     branch left for main, stored as given (bin/fm-branch-report.sh
-#     --main-action); its summary also carries it for display. A silent
+#     --main-action); its summary also carries it for display. `decision`,
+#     also only on a captain row, is the decision-key slug of a decision only
+#     the captain can make (bin/fm-branch-report.sh --decision). A silent
 #     row must have verdict `routine`; the branch prompt and delivery consumers
 #     own the additional no-change eligibility rule.
 #     Every read and append validates the complete log as a gap-free sequence;
@@ -81,7 +83,7 @@
 # Usage:
 #   fm-branch-outcome.sh append --task <id> --verdict routine|captain \
 #       --summary <text> [--wake <text>] [--silent true|false] \
-#       [--main-action <text>]
+#       [--main-action <text>] [--decision <key>]
 #     Append one outcome record; prints the assigned seq.
 #   fm-branch-outcome.sh unread
 #     Print every unread record (raw JSONL). Exit 0 with no output when none.
@@ -173,7 +175,7 @@ RECORDED_AGO_JQ='def recorded_ago: ([$now - .epoch, 0] | max) as $s
     else "\($s / 86400 | floor)d" end;'
 
 usage() {
-  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain --summary <text> [--wake <text>] [--silent true|false] [--main-action <text>] | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> [--done <seq>[,<seq>...]] | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
+  echo "usage: fm-branch-outcome.sh append --task <id> --verdict routine|captain --summary <text> [--wake <text>] [--silent true|false] [--main-action <text>] [--decision <key>] | unread | mark-read --through <seq> | unprocessed | mark-processed --through <seq> [--done <seq>[,<seq>...]] | present | processed-init [--held-lock] | list [--recent <n>] | lookup --seqs <n,...> | startup-replay | seed-tail" >&2
   exit 2
 }
 
@@ -250,9 +252,9 @@ last_seq() { # [<file> [<first expected seq, or null for a bounded suffix>]]
         keys == ["epoch", "seq", "summary", "task", "verdict", "wake"]
         or (keys == ["epoch", "seq", "silent", "summary", "task", "verdict", "wake"] and (.silent | type) == "boolean")
         or (
-          (keys == ["epoch", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
-            or (keys == ["epoch", "mainAction", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
-              and (.mainAction | type) == "string" and (.mainAction | length) > 0 and .verdict == "captain"))
+          (keys - ["decision", "mainAction"]) == ["epoch", "seq", "silent", "statusEndpoint", "statusIdent", "summary", "task", "verdict", "wake"]
+          and ((has("mainAction") | not) or ((.mainAction | type) == "string" and (.mainAction | length) > 0 and .verdict == "captain"))
+          and ((has("decision") | not) or ((.decision | type) == "string" and (.decision | test("^[A-Za-z0-9._-]+$")) and .verdict == "captain"))
           and (.silent | type) == "boolean"
           and ((.statusEndpoint | type) == "number" and .statusEndpoint >= 0 and .statusEndpoint <= 9007199254740991 and .statusEndpoint == (.statusEndpoint | floor))
           and ((.statusIdent | type) == "string" and (.statusIdent | test("[\\t\\n]") | not))
@@ -535,6 +537,7 @@ case "$CMD" in
     WAKE=''
     SILENT=false
     MAIN_ACTION=''
+    DECISION=''
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --task) TASK=${2:-}; shift 2 || usage ;;
@@ -543,6 +546,7 @@ case "$CMD" in
         --wake) WAKE=${2:-}; shift 2 || usage ;;
         --silent) SILENT=${2:-}; shift 2 || usage ;;
         --main-action) MAIN_ACTION=${2:-}; shift 2 || usage ;;
+        --decision) DECISION=${2:-}; shift 2 || usage ;;
         *) usage ;;
       esac
     done
@@ -559,8 +563,14 @@ case "$CMD" in
       echo "error: an outcome with a main action must have the captain verdict" >&2
       exit 2
     fi
+    case "$DECISION" in *[!A-Za-z0-9._-]*) usage ;; esac
+    if [ -n "$DECISION" ] && [ "$VERDICT" != captain ]; then
+      echo "error: an outcome with a decision key must have the captain verdict" >&2
+      exit 2
+    fi
     MAIN_ACTION_FIELD=''
     [ -z "$MAIN_ACTION" ] || MAIN_ACTION_FIELD=",\"mainAction\":\"$(json_escape "$MAIN_ACTION")\""
+    [ -z "$DECISION" ] || MAIN_ACTION_FIELD="$MAIN_ACTION_FIELD,\"decision\":\"$DECISION\""
     fm_lock_acquire_wait "$LOCK"
     if ! LAST_SEQ=$(last_seq); then
       fm_lock_release "$LOCK"
