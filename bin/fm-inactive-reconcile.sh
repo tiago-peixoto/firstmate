@@ -94,7 +94,14 @@
 # through bin/fm-parent-channel-lib.sh; the ledger-first path and the inactive
 # path share the same receipt store.
 # In a main home, a presentation-stage record is acknowledged by fm-wake-drain
-# only after its corresponding inactive-outcome wake is handled.
+# only after its corresponding inactive-outcome wake is handled. A status-log
+# terminal line that a branch outcome already put in front of main (a read
+# routine row, or a captain row main marked processed, whose recorded status
+# position reaches past that line: bin/fm-branch-outcome.sh `covers`) is
+# acknowledged at once instead, with no wake. A terminal line whose PR does not
+# read as a ready signal (trailing prose after the URL) files no receipt when
+# the same incarnation already has a presented receipt for that state with a
+# PR, since it is the same delivery seen again.
 # A receipt is intentionally independent of .hb-surfaced-* bookkeeping.
 #
 # New fm-terminal-outcome.v1 receipts contain schema, fingerprint, task_id,
@@ -296,6 +303,38 @@ queue_notice_once() { # <record> <key> <payload>
     record_field_set "$record" notice_emitted 1 || return 2
   fi
   return "$rc"
+}
+
+# 0 when this incarnation already has a presented receipt for <state> that
+# carries a PR. A later terminal line of the same incarnation whose prose keeps
+# its PR from reading as a ready signal is then the same delivery, not a new
+# one with an empty PR.
+presented_with_pr() { # <task> <incarnation> <state>
+  local record
+  for record in "$OUTCOME_DIR"/*.presented; do
+    [ -f "$record" ] && [ ! -L "$record" ] || continue
+    [ "$(record_value "$record" task_id)" = "$1" ] || continue
+    [ "$(record_value "$record" incarnation)" = "$2" ] || continue
+    [ "$(record_value "$record" state)" = "$3" ] || continue
+    [ -n "$(record_value "$record" pr)" ] && return 0
+  done
+  return 1
+}
+
+# 0 when a branch outcome main already has in front of it (a read routine row
+# or a processed captain row) was recorded with this status log's identity at
+# or past the end of its newest <state> line, so the drain already presented
+# that line through BRANCH OUTCOMES.
+terminal_line_presented_by_outcome() { # <task> <status> <state>
+  local endpoint ident
+  [ -f "$2" ] && [ ! -L "$2" ] || return 1
+  endpoint=$(LC_ALL=C awk -v verb="$3" '
+    { n += length($0) + 1 }
+    index($0, verb) == 1 && substr($0, length(verb) + 1, 1) ~ /[ :[]/ { end = n }
+    END { print end + 0 }' "$2") || return 1
+  [ "$endpoint" -gt 0 ] || return 1
+  ident=$(_fm_open_decisions_file_ident "$2") || return 1
+  "$SCRIPT_DIR/fm-branch-outcome.sh" covers --task "$1" --endpoint "$endpoint" --ident "$ident" >/dev/null 2>&1
 }
 
 queue_presentation() { # <record> <fingerprint> <payload>
@@ -679,6 +718,9 @@ reconcile_direct_child_locked() { # <id> <meta> <secondmate-id-or-empty> <timeou
   else
     outcome_key="inactive-outcome-main-$id-$state"
   fi
+  if [ -z "$pr" ] && presented_with_pr "$id" "$incarnation" "$state"; then
+    return 0
+  fi
   ensure_record "$fingerprint" "$id" "$incarnation" "$state" "$outcome_key" direct "upstream" "$pr" "$(sha256_text "$last")" || return 1
   [ -n "$RECORD_PENDING" ] || return 0
   if [ -n "$self" ]; then
@@ -691,6 +733,11 @@ reconcile_direct_child_locked() { # <id> <meta> <secondmate-id-or-empty> <timeou
     return 0
   fi
   record_phase_set "$RECORD_PENDING" presentation || return 1
+  if [ "$(state_line_source "$state_line")" != run-step ] \
+    && terminal_line_presented_by_outcome "$id" "$status" "$state"; then
+    acknowledge "$fingerprint"
+    return
+  fi
   payload="inactive terminal outcome awaiting captain presentation: child=$id state=$state"
   [ -z "$pr" ] || payload="$payload pr=$pr"
   queue_presentation "$RECORD_PENDING" "$fingerprint" "$payload" || true
