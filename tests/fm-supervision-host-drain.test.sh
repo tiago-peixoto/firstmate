@@ -153,6 +153,59 @@ test_report_with_a_main_action_is_handed_back_never_routine() {
 }
 
 
+# The main action is stored as the row's own field. With config/queue-main-actions,
+# marking rows processed files each passed row's main action as a queued item,
+# except rows named done; a failed filing marks nothing, a retry files once,
+# and without the flag nothing is filed. The summary is never read for it.
+test_mark_processed_queues_each_main_action_under_its_flag() {
+  local home state out rc drained ids
+  home="$TMP_ROOT/queue-main-actions"
+  state="$home/state"
+  mkdir -p "$state" "$home/config" "$home/data"
+  : > "$home/config/supervision-host"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
+  printf 'turn=t1\nrows=4 5\ntasks=alpha beta\nunscoped=0\nwake=signal: alpha.status\nposture=attended\n' > "$state/.supervision-host-turn"
+  report() { FM_HOME="$home" FM_SUPERVISION_ACTOR=branch FM_BRANCH_REPORT_TURN=t1 "$REPORT" "$@" >/dev/null 2>&1; }
+  outcome() { FM_HOME="$home" "$ROOT/bin/fm-branch-outcome.sh" "$@"; }
+  report --task alpha --verdict captain --summary 'Main action: this summary text must never be filed' --main-action 'dispatch an independent check of PR 5' \
+    || fail "the first main action was not recorded"
+  report --task beta --verdict routine --summary 'cleanup done; a place is free' --main-action 'dispatch the next queued item' \
+    || fail "the second main action was not recorded"
+  report --task alpha --verdict captain --summary 'Main action: no field, so nothing is filed' || fail "the plain captain row was not recorded"
+  assert_re '"seq":1,.*"mainAction":"dispatch an independent check of PR 5"' "$state/branch-outcomes.jsonl" "the main action must be stored as its own field"
+  assert_no_re '"seq":3,.*"mainAction"' "$state/branch-outcomes.jsonl" "a row without a main action must carry no field"
+  drained=$(FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" 2>&1' "$ROOT/bin/fm-wake-drain.sh")
+  assert_contains "$drained" "mark-processed --through 3" "fixture: the drain did not present all three rows"
+
+  assert_not_contains "$drained" "add --done" "the --done hint appeared without its flag"
+  touch "$home/config/queue-main-actions"
+  drained=$(FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" 2>&1' "$ROOT/bin/fm-wake-drain.sh")
+  assert_contains "$drained" "add --done <seq>" "the drain must say how to name done rows under the flag"
+  chmod 000 "$home/data/backlog.md"
+  outcome mark-processed --through 2 --done 1 >/dev/null 2>&1; rc=$?
+  chmod 600 "$home/data/backlog.md"
+  [ "$rc" -ne 0 ] || fail "a failed filing must refuse the acknowledgement"
+  out=$(outcome unprocessed)
+  assert_contains "$out" '"seq":1' "a failed filing must leave the rows unprocessed"
+
+  outcome mark-processed --through 2 --done 1 || fail "mark-processed with the flag failed"
+  ids=$(cd "$home" && tasks-axi list --state queued)
+  assert_contains "$ids" 'main-action-2' "the passed row's main action was not filed"
+  assert_contains "$ids" 'dispatch the next queued item' "the item must carry the stored main action"
+  assert_not_contains "$ids" 'main-action-1' "a row named done must not be filed"
+  assert_not_contains "$ids" 'summary text' "the summary must never be filed"
+
+  rm -f "$home/config/queue-main-actions"
+  report --task beta --verdict captain --summary 'another step' --main-action 'merge PR 9' || fail "the fourth main action was not recorded"
+  FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh"
+  outcome mark-processed --through 4 || fail "mark-processed without the flag failed"
+  ids=$(cd "$home" && tasks-axi list --state queued)
+  assert_not_contains "$ids" 'main-action-3' "a row with no main action field was filed"
+  assert_not_contains "$ids" 'main-action-4' "a main action was filed without the flag"
+  pass "mark-processed: config/queue-main-actions files each passed row's stored main action once, except rows named done"
+}
+
 # --- dispatch entry -----------------------------------------------------------
 
 test_dispatch_entry_scopes_rows_and_renders_the_away_tail() {
@@ -732,6 +785,7 @@ fm_test_run \
   test_report_surface_enforces_actor_turn_and_scope \
   test_report_after_the_return_is_queued_for_main \
   test_report_with_a_main_action_is_handed_back_never_routine \
+  test_mark_processed_queues_each_main_action_under_its_flag \
   test_dispatch_entry_scopes_rows_and_renders_the_away_tail \
   test_branch_outcomes_only_on_a_host_home_off_pi \
   test_branch_outcomes_put_captain_first_and_collapse_routine_overflow \
