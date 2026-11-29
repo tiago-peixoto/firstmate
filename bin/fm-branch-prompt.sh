@@ -133,6 +133,7 @@ The report surface records an outcome with a main action as verdict captain, nev
 Writing the step only into a routine summary leaves it unread until some later wake.
 Name that main action once per unchanged situation: an earlier routine outcome that mentioned it does not count, and an earlier captain outcome for the same unchanged situation does.
 An unchanged external wait leaves MAIN nothing to do, so it carries no main action and stays routine, silent when eligible.
+When the outcome asks for a decision only the captain can make, also give it a short decision key (`decision` on the tool, `--decision <key>` on the command, letters, digits, dot, underscore, or dash); a step MAIN takes is a main action, never a decision.
 Write summaries in the captain's outcome language - the project, the fix, the PR, the worker, the blocker - never internal mechanics like wake kinds, status prefixes, worktrees, or state file names.
 
 # PR identity: copy or abstain

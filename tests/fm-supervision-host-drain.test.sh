@@ -153,6 +153,27 @@ test_report_with_a_main_action_is_handed_back_never_routine() {
 }
 
 
+# A report's --decision key is validated, promotes the outcome to captain,
+# cannot be silent, and is stored as the row's own decision field.
+test_report_decision_key_is_stored_on_a_captain_row() {
+  local home state out rc
+  home="$TMP_ROOT/report-decision"
+  state="$home/state"
+  mkdir -p "$state" "$home/config"
+  : > "$home/config/supervision-host"
+  printf 'turn=t1\nrows=4 5\ntasks=alpha\nunscoped=0\nwake=signal: alpha.status\nposture=attended\n' > "$state/.supervision-host-turn"
+  report() { FM_HOME="$home" FM_SUPERVISION_ACTOR=branch FM_BRANCH_REPORT_TURN=t1 "$REPORT" "$@" 2>&1; }
+  out=$(report --task alpha --verdict captain --summary 'pick one' --decision 'pick api'); rc=$?
+  expect_code 2 "$rc" "a malformed decision key must be refused"
+  out=$(report --task alpha --verdict routine --summary 'pick one' --decision pick-api --silent true); rc=$?
+  expect_code 2 "$rc" "a decision outcome must not be silent"
+  [ ! -e "$state/branch-outcomes.jsonl" ] || fail "a refused decision report touched the outcome store"
+  out=$(report --task alpha --verdict routine --summary 'choose REST or RPC for the widget API' --decision pick-api); rc=$?
+  expect_code 0 "$rc" "a decision report must be recorded"
+  assert_re '"seq":1,.*"verdict":"captain",.*"decision":"pick-api"' "$state/branch-outcomes.jsonl" "the decision key must be stored on a captain row"
+  pass "report surface: a decision key is validated, never silent, and stored on a captain row"
+}
+
 # The main action is stored as the row's own field. With config/queue-main-actions,
 # marking rows processed files each passed row's main action as a queued item,
 # except rows named done; a failed filing marks nothing, a retry files once,
@@ -786,6 +807,7 @@ fm_test_run \
   test_report_after_the_return_is_queued_for_main \
   test_report_with_a_main_action_is_handed_back_never_routine \
   test_mark_processed_queues_each_main_action_under_its_flag \
+  test_report_decision_key_is_stored_on_a_captain_row \
   test_dispatch_entry_scopes_rows_and_renders_the_away_tail \
   test_branch_outcomes_only_on_a_host_home_off_pi \
   test_branch_outcomes_put_captain_first_and_collapse_routine_overflow \
