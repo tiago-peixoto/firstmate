@@ -227,6 +227,40 @@ test_mark_processed_queues_each_main_action_under_its_flag() {
   pass "mark-processed: config/queue-main-actions files each passed row's stored main action once, except rows named done"
 }
 
+# A main action on a row that also carries a decision waits on the captain, so
+# under config/queue-main-actions it becomes a captain hold on the row's task,
+# or on a new main-action-<seq> item when that task has no backlog item.
+test_mark_processed_holds_a_decision_main_action_for_the_captain() {
+  local home state ids rc
+  home="$TMP_ROOT/hold-main-actions"
+  state="$home/state"
+  mkdir -p "$state" "$home/config" "$home/data"
+  : > "$home/config/supervision-host"
+  : > "$home/config/queue-main-actions"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
+  (cd "$home" && tasks-axi add alpha 'alpha work' --queue >/dev/null) || fail "fixture: the worker's task was not filed"
+  printf 'turn=t1\nrows=4 5\ntasks=alpha beta\nunscoped=0\nwake=signal: alpha.status\nposture=attended\n' > "$state/.supervision-host-turn"
+  report() { FM_HOME="$home" FM_SUPERVISION_ACTOR=branch FM_BRANCH_REPORT_TURN=t1 "$REPORT" "$@" >/dev/null 2>&1; }
+  report --task alpha --verdict captain --summary 'REST or RPC?' --main-action 'bring the API shape choice to the captain' --decision api-shape \
+    || fail "the alpha decision row was not recorded"
+  report --task beta --verdict captain --summary 'retired task asks' --main-action 'bring the rollback choice to the captain' --decision rollback \
+    || fail "the beta decision row was not recorded"
+  FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh"
+  FM_HOME="$home" "$ROOT/bin/fm-branch-outcome.sh" mark-processed --through 2 || fail "mark-processed failed"
+
+  ids=$(cd "$home" && tasks-axi list --state queued)
+  assert_not_contains "$ids" 'main-action-1' "a decision main action must not be filed as a plain queued row"
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" open alpha; rc=$?
+  expect_code 0 "$rc" "the worker's task must be held for the captain"
+  assert_contains "$(FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" present alpha)" 'bring the API shape choice to the captain' \
+    "the hold must carry the stored main action"
+  assert_grep 'Captain hold key: api-shape' "$home/data/backlog.md" "the hold must carry the row's decision key"
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" open main-action-2; rc=$?
+  expect_code 0 "$rc" "a row whose task has no backlog item must be held on a new main-action item"
+  pass "mark-processed: a main action with a decision becomes a captain hold, never a queued row"
+}
+
 # --- dispatch entry -----------------------------------------------------------
 
 test_dispatch_entry_scopes_rows_and_renders_the_away_tail() {
@@ -807,6 +841,7 @@ fm_test_run \
   test_report_after_the_return_is_queued_for_main \
   test_report_with_a_main_action_is_handed_back_never_routine \
   test_mark_processed_queues_each_main_action_under_its_flag \
+  test_mark_processed_holds_a_decision_main_action_for_the_captain \
   test_report_decision_key_is_stored_on_a_captain_row \
   test_dispatch_entry_scopes_rows_and_renders_the_away_tail \
   test_branch_outcomes_only_on_a_host_home_off_pi \
