@@ -1277,7 +1277,8 @@ Create it with `touch "$FM_HOME/config/queue-main-actions"`; remove it to restor
 A supervision report's main action (`--main-action` on `bin/fm-branch-report.sh`, `mainAction` on the Pi tool) is stored as the outcome row's own `mainAction` field.
 With the flag present, `bin/fm-branch-outcome.sh mark-processed` files the main action of every captain row it passes as a queued backlog item `main-action-<seq>`, titled with that step.
 Main names the rows whose step it already took with `--done <seq>[,<seq>...]` (`done` on the Pi acknowledgement tool), and those rows file nothing.
-Only the stored field is read, never the summary, so a row without the field files nothing.
+A row that also carries a decision key waits on the captain, so its step is held for the captain through `bin/fm-captain-hold.sh` instead: on the row's task when that task has a backlog item, and otherwise on a new `main-action-<seq>` item.
+Only the stored fields are read, never the summary, so a row without a main action files nothing.
 Filing is idempotent per row, and a failed filing refuses the acknowledgement, so the rows stay unprocessed and are presented again.
 It is off by default: without the flag, acknowledging a row files nothing.
 The flag is a home-local preference and is not inherited by secondmate homes; [`bin/fm-branch-outcome.sh`](../bin/fm-branch-outcome.sh) owns the mechanics.
