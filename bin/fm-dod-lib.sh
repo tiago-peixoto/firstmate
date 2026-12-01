@@ -483,7 +483,7 @@ fm_ask_user_escalation_block() {  # <data-dir> <task-id>
   local data=$1 id=$2
   cat <<EOF
    For a no-mistakes ask-user gate specifically, escalate all ask-user findings as one event plus one snapshot file, using that same shape even when the gate holds only a single ask-user finding: write only the ask-user findings, verbatim and unparaphrased (id, severity, file, line, description, authority), to \`$data/$id/nm-<run>-findings.txt\`, then report the gate with
-   \`needs-decision [at=<epoch>] [key=nm-<run>-<step>]: ask-user findings=<id1>,<id2>,... file=$data/$id/nm-<run>-findings.txt\`
+   \`needs-decision --key nm-<run>-<step> -- "ask-user findings=<id1>,<id2>,... file=$data/$id/nm-<run>-findings.txt"\`
    naming every ask-user finding id from that gate. The status line only points at the file; it never restates or summarizes a finding's content.
 EOF
 }
@@ -557,9 +557,9 @@ Publish from this copy with \`gerrit-axi\`, never with \`git push\`:
    Never pass \`--stack\`: a stack of changes is not published from this fleet until it can be watched by its membership pinned when its watch is armed, and the watch follows exactly one change.
 3. Read the record it prints: \`ok\` must be \`true\`, and the one row of its \`changes\` table is your change. Its \`url\` is the change URL; when \`url\` is null, write \`https://<host>/c/<project>/+/<change>\` from your \`origin\` remote's host and that row's \`project\` and \`change\`.
    A failure prints a typed error record instead; fix what it names and publish again, which updates the same change rather than creating another.
-Then append \`done [at=<epoch>]: PR {change url} published for review\` to the status file and stop. You are finished.
-That \`done:\` is accepted only when the change's current patch set on the server carries this copy's HEAD tree, so commit nothing after publishing; if you must change the work, commit it and publish again before reporting done.
-A \`done:\` whose URL is not the canonical \`https://<host>/c/<project>/+/<number>\` change URL is refused.
+Then append \`done -- "PR {change url} published for review"\` to the status file and stop. You are finished.
+That \`done\` is accepted only when the change's current patch set on the server carries this copy's HEAD tree, so commit nothing after publishing; if you must change the work, commit it and publish again before reporting done.
+A \`done\` whose URL is not the canonical \`https://<host>/c/<project>/+/<number>\` change URL is refused.
 There is no pull request, no \`gh-axi\` call, and no forge CI result to report: a human reviewer approves and submits the change on the server, and firstmate relays that outcome.
 EOF
 }
@@ -580,9 +580,9 @@ Ship branch: $branch
 This project's pull-request text is written by hand: the pipeline's \`pr\` step would rewrite the title and body you write on every validated push, so **no-mistakes runs here as a validation pass that pushes the branch**, and you then open the PR yourself.
 Pass \`--skip pr,ci\` on every \`no-mistakes axi run\` for this task, and skip nothing else: \`review\`, \`test\`, \`document\`, \`lint\`, and \`push\` still run, and \`ci\` has no pipeline-opened PR to watch.
 The task is complete only when committed on your branch.
-When you believe it is complete, append \`done [at=<epoch>]: {summary}\` to the status file and stop.
+When you believe it is complete, append \`done -- "{summary}"\` to the status file and stop.
 Firstmate will then instruct you to run /no-mistakes to validate and push.
-That first \`done:\` is the handoff that starts the pipeline, which owns the push; it is not a request to push from this copy.
+That first \`done\` is the handoff that starts the pipeline, which owns the push; it is not a request to push from this copy.
 ${nm_base}
 EOF
   fm_nm_driving_block no-ci
@@ -595,9 +595,9 @@ When the run's outcome is passed, passed-with-skips, or passed-with-override, wr
 4. Wait for the PR's checks with \`$forge_cli pr checks <number> --watch\`, under the ten-minute command limit as the driving block bounds its waits, and run the same command again whenever it returns with checks still pending. \`$forge_cli pr checks\` exits 1 when the project reports no checks at all: that is not a failed check and needs no fix. If a check fails, commit the fix, drive a new run with the same \`--skip pr,ci\`, and update the PR text if the change affects it.
 Then read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
-Then append \`done [at=<epoch>]: PR {url} checks green\` and stop. You are finished.
-That CI-ready \`done:\` is accepted only when this copy's HEAD - your latest commit - is one the /no-mistakes run pushed, so commit nothing after the last run; the check tests that commit, not merely that a branch moved.
-If you deliberately keep the PR a draft, append \`paused [at=<epoch>]: {why the draft is held} until <YYYY-MM-DDTHH:MMZ>\` instead of done, naming when to recheck the hold.
+Then append \`done -- "PR {url} checks green"\` and stop. You are finished.
+That CI-ready \`done\` is accepted only when this copy's HEAD - your latest commit - is one the /no-mistakes run pushed, so commit nothing after the last run; the check tests that commit, not merely that a branch moved.
+If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-paused} -- "{why the draft is held} until <YYYY-MM-DDTHH:MMZ>"\` instead of done, naming when to recheck the hold.
 EOF
 }
 
@@ -659,7 +659,7 @@ This project's review server is Gerrit: it has no pull requests and no forge CI 
 Pass \`--skip push,pr,ci\` on every \`no-mistakes axi run\` for this task, and skip nothing else: \`review\`, \`test\`, \`document\`, and \`lint\` are the whole point of the run.
 Those three are the only steps that reach a forge, and skipping them is a supported outcome, not a degraded one.
 The task is complete only when committed on your branch.
-When you believe it is complete, append \`done [at=<epoch>]: $FM_DOD_VALIDATION_HANDOFF_NOTE - {summary}\` to the status file and stop.
+When you believe it is complete, append \`done -- "$FM_DOD_VALIDATION_HANDOFF_NOTE - {summary}"\` to the status file and stop.
 That line is the validation handoff, not your finished report: it says the work is committed in this copy and nothing is published.
 Firstmate reads it and sends you the instruction to run /no-mistakes.
 Start the run only when that instruction arrives, and do not publish before the run has passed.
@@ -679,7 +679,7 @@ Your ready report is refused while the run still holds your branch, while its ou
 
 When the run's outcome is passed, passed-with-skips, or passed-with-override and step 3 holds, publish.
 The squashed change carries only the oldest commit's message, so the pipeline's own fix commits never reach the reviewer's description; your report is how they reach the captain.
-After publishing and immediately before your ready report, append one line \`note [at=<epoch>]: pipeline changes: {finding} - {fix it made}; {finding} - {fix it made}\` to the status file, one short clause per finding the run fixed, taken from the run's \`fixes\` table and the gate findings its drive calls returned (\`no-mistakes axi logs --step <step> --full\` has the detail); write \`note [at=<epoch>]: pipeline changes: none\` when it fixed nothing.
+After publishing and immediately before your ready report, append one line \`note -- "pipeline changes: {finding} - {fix it made}; {finding} - {fix it made}"\` to the status file, one short clause per finding the run fixed, taken from the run's \`fixes\` table and the gate findings its drive calls returned (\`no-mistakes axi logs --step <step> --full\` has the detail); write \`note -- "pipeline changes: none"\` when it fixed nothing.
 EOF
       fm_gerrit_publish_block
       ;;
@@ -699,7 +699,7 @@ EOF
       cat <<EOF
 Follow the review tool instructions below to validate, upload, and bring the review to the stopping point they name.
 Write the review title and description in plain English for a reviewer who lacks your context, with no direct address.
-Then append \`done [at=<epoch>]: review {url} uploaded for review\` to the status file and stop, with the review's full URL exactly as the tool printed it.
+Then append \`done -- "review {url} uploaded for review"\` to the status file and stop, with the review's full URL exactly as the tool printed it.
 EOF
       if [ -n "$FM_REVIEW_BACKUP_REMOTE" ]; then
         printf '%s\n' "Commit nothing after uploading; if you must change the work, commit it, refresh the backup copy, and upload again before reporting done."
@@ -723,9 +723,9 @@ The task is complete only when committed on your branch.
 When it is implemented and committed, push your branch and open a PR with \`$forge_cli\` that is ready for review, not a draft$pr_base.
 Before you report done, read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
-Then append \`done [at=<epoch>]: PR {url}\` to the status file and stop.
-That \`done:\` is accepted only when this copy's HEAD - your latest commit - is pushed to your PR branch; the check tests that commit, not merely that a branch moved.
-If you deliberately keep the PR a draft, append \`paused [at=<epoch>]: {why the draft is held} until <YYYY-MM-DDTHH:MMZ>\` instead of done, naming when to recheck the hold.
+Then append \`done -- "PR {url}"\` to the status file and stop.
+That \`done\` is accepted only when this copy's HEAD - your latest commit - is pushed to your PR branch; the check tests that commit, not merely that a branch moved.
+If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-paused} -- "{why the draft is held} until <YYYY-MM-DDTHH:MMZ>"\` instead of done, naming when to recheck the hold.
 Do NOT run /no-mistakes. The configured merge authority decides whether to merge the PR; firstmate relays the outcome.
 EOF
       ;;
@@ -736,9 +736,9 @@ Delivery contract: mode=local-only
 Ship branch: $branch
 This task ships **local-only**: no remote, no PR, no pipeline.
 The task is complete only when committed on your branch \`$branch\`. Do NOT push, do NOT open a PR, do NOT merge.
-A \`done:\` is accepted when the named head is on this project's shared local branch, not only on a detached copy; the check tests that head, not merely that a branch moved.
+A \`done\` is accepted when the named head is on this project's shared local branch, not only on a detached copy; the check tests that head, not merely that a branch moved.
 Keep your branch a clean fast-forward onto the current default branch - if \`main\` has advanced, rebase onto it so the eventual merge stays a fast-forward.
-When it is implemented and committed, append \`done [at=<epoch>]: ready in branch $branch\` to the status file and stop.
+When it is implemented and committed, append \`done -- "ready in branch $branch"\` to the status file and stop.
 The configured merge authority approves the ready branch, then firstmate merges it into local \`main\` through the guarded fast-forward path.
 EOF
       ;;
@@ -754,7 +754,7 @@ EOF
 Delivery contract: mode=no-mistakes$contract_forge$contract_consent$contract_closes
 Ship branch: $branch
 The task is complete only when committed on your branch.
-When you believe it is complete, append \`done [at=<epoch>]: $FM_DOD_VALIDATION_HANDOFF_NOTE - {summary}\` to the status file and stop.
+When you believe it is complete, append \`done -- "$FM_DOD_VALIDATION_HANDOFF_NOTE - {summary}"\` to the status file and stop.
 That line is the validation handoff, not your finished report: it says the work is committed in this copy and nothing is pushed.
 Firstmate reads it and sends you the instruction to run /no-mistakes, which validates the work and ships a PR.
 Start the run only when that instruction arrives, and never push from this copy: the run owns the push.
@@ -765,9 +765,9 @@ EOF
 
 After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
-Then append \`done [at=<epoch>]: PR {url} checks green\` and stop. You are finished.
-That CI-ready \`done:\` is accepted only when this copy's HEAD - your latest commit - is one the /no-mistakes run pushed, so commit nothing after the run; the check tests that commit, not merely that a branch moved.
-If you deliberately keep the PR a draft, append \`paused [at=<epoch>]: {why the draft is held} until <YYYY-MM-DDTHH:MMZ>\` instead of done, naming when to recheck the hold.
+Then append \`done -- "PR {url} checks green"\` and stop. You are finished.
+That CI-ready \`done\` is accepted only when this copy's HEAD - your latest commit - is one the /no-mistakes run pushed, so commit nothing after the run; the check tests that commit, not merely that a branch moved.
+If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-paused} -- "{why the draft is held} until <YYYY-MM-DDTHH:MMZ>"\` instead of done, naming when to recheck the hold.
 EOF
       ;;
     *)
