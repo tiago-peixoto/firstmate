@@ -145,9 +145,11 @@
 # the worker's own background work, pipeline or long command; blocked when
 # firstmate must act. The first-sight alert remains; repeats use the long cadence.
 # Emission-time syntax and legacy unknown-time handling are owned by
-# bin/fm-classify-lib.sh; each scaffold renders the stamp as a literal <epoch>
-# placeholder the worker replaces with a numeric Unix time as it appends, so a
-# scaffold never emits a substitution a file-write tool would copy through.
+# bin/fm-classify-lib.sh. Each scaffold writes a status example as the
+# writer's own arguments (`blocked -- "{why}"`, `--key <slug>` before `--`),
+# never as a stored line with an [at=<epoch>] stamp: a worker that copied a
+# whole stored line into the body wrote a second verb and stamp after the
+# colon, which bin/fm-status-write.sh now refuses.
 # Every scaffold also carries the steering-inbox receive-and-ack section:
 # process state/<id>.inbox/*.msg in order and acknowledge each by moving it to
 # handled/ (record, doorbell, and ladder owned by bin/fm-task-inbox-lib.sh).
@@ -199,19 +201,19 @@ esac
 PAUSED_VERB=${FM_CLASSIFY_PAUSED_VERB:-$FM_CLASSIFY_PAUSED_VERB_DEFAULT}
 RESOLVE_VERB=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
 IFS= read -r -d '' CREWMATE_PAUSE_INSTRUCTIONS <<EOF || true
-   Use \`$PAUSED_VERB: {why} until <YYYY-MM-DDTHH:MMZ>\` - distinct from \`blocked:\` - when deliberately waiting for work or an external condition expected to clear on its own.
-   Before ending your turn with your own background shell or monitor still running, or before waiting on your own pipeline run, a long foreground command, or your own validation round, append \`$PAUSED_VERB [wait=job] [at=<epoch>]: {job and completion condition} until <YYYY-MM-DDTHH:MMZ>\` to the status file.
+   Use \`$PAUSED_VERB -- "{why} until <YYYY-MM-DDTHH:MMZ>"\` - distinct from \`blocked\` - when deliberately waiting for work or an external condition expected to clear on its own.
+   Before ending your turn with your own background shell or monitor still running, or before waiting on your own pipeline run, a long foreground command, or your own validation round, append \`$PAUSED_VERB -- "[wait=job] {job and completion condition} until <YYYY-MM-DDTHH:MMZ>"\` to the status file.
    Name what you are waiting for and what will let you resume; do not repeat the declaration on every poll.
    Do not declare active implementation or reasoning as a wait.
    Firstmate may still raise one first-sight alert; the declared wait then uses the existing long recheck cadence instead of repeated possible-wedge alarms.
    Every \`$PAUSED_VERB\` line names when the wait should clear with \`until <YYYY-MM-DDTHH:MMZ>\` (UTC), and the status writer refuses one without it; firstmate rechecks the wait at that time.
    For your own background job or command with a timeout, that time is its start plus its timeout, rounded up to the minute; for CI or another external wait, it is the expected finish plus some slack.
-   That declaration STANDS until you retract it with \`$RESOLVE_VERB: {how it cleared}\` (or end the task with
-   \`done:\`/\`failed:\`/\`blocked:\`/\`needs-decision:\`), so a later \`working:\` line - yours or one from
+   That declaration STANDS until you retract it with \`$RESOLVE_VERB -- "{how it cleared}"\` (or end the task with
+   \`done\`/\`failed\`/\`blocked\`/\`needs-decision\`), so a later \`working\` line - yours or one from
    a reporter you armed - neither cancels it nor needs you to re-issue it.
-   Append that \`$RESOLVE_VERB:\` line when the wait clears and you resume, following the resolution rule below,
+   Append that \`$RESOLVE_VERB\` line when the wait clears and you resume, following the resolution rule below,
    or firstmate keeps treating your idle pane as an expected wait.
-   Use \`blocked:\` when you are stuck and need help.
+   Use \`blocked\` when you are stuck and need help.
 EOF
 
 resolve_directory_input() {
@@ -551,7 +553,7 @@ STATUS_FILE=$(shell_quote "$STATE/$ID.status")
 # the opt-in fleet ledger (docs/fleet-ledger.md) records it at once, costing one
 # file test when the flag is absent. A host without that flag, such as a remote
 # second mate's, runs only the append; the watcher capture is the backstop.
-STATUS_APPEND="FM_CLASSIFY_PAUSED_VERB=$(shell_quote "$PAUSED_VERB") FM_CLASSIFY_RESOLVE_VERB=$(shell_quote "$RESOLVE_VERB") $(shell_quote "$FM_ROOT/bin/fm-status-write.sh") $STATUS_FILE \"{state}\" -- \"{one short line}\" && { [ ! -e $(shell_quote "$CONFIG/fleet-ledger") ] || $(shell_quote "$FM_ROOT/bin/fm-fleet-ledger.sh") appended $(shell_quote "$CONFIG") $STATUS_FILE >/dev/null 2>&1 || true; }"
+STATUS_APPEND="FM_CLASSIFY_PAUSED_VERB=$(shell_quote "$PAUSED_VERB") FM_CLASSIFY_RESOLVE_VERB=$(shell_quote "$RESOLVE_VERB") $(shell_quote "$FM_ROOT/bin/fm-status-write.sh") $STATUS_FILE {state} -- \"{one short line}\" && { [ ! -e $(shell_quote "$CONFIG/fleet-ledger") ] || $(shell_quote "$FM_ROOT/bin/fm-fleet-ledger.sh") appended $(shell_quote "$CONFIG") $STATUS_FILE >/dev/null 2>&1 || true; }"
 INBOX_DIR=$(shell_quote "$STATE/$ID.inbox")
 
 # The receive-and-ack half of the steering-inbox contract, included in every
@@ -583,7 +585,7 @@ INBOX_SECTION=${INBOX_SECTION%$'\n'}
 IFS= read -r -d '' WAIT_SECTION <<'EOF' || true
 # Waiting
 Every turn you take resends your whole context, so a wait must cost no turns.
-After you append `needs-decision:` or `blocked:`, end your turn at once: do not check the inbox, the status file, or anything else, because the answer arrives as a terminal message that starts your next turn.
+After you append `needs-decision` or `blocked`, end your turn at once: do not check the inbox, the status file, or anything else, because the answer arrives as a terminal message that starts your next turn.
 Wait on anything external - a pipeline gate, PR checks - with ONE blocking shell command that returns when the state changes: `no-mistakes axi run` or `respond` with `--wait`, `gh pr checks <pr> --watch`, or `until <condition>; do sleep 30; done` for anything else.
 Never spend turns on `sleep` followed by a status check, and never background a command in order to poll it.
 In Claude Code that `until` loop in a single Bash call is the sanctioned foreground wait: when the harness refuses a sleep-then-check command and points you at backgrounding instead, reissue the wait as the loop rather than accepting the background.
@@ -591,7 +593,7 @@ Bound that command by what your harness lets one command run: in Pi pass the bas
 Give any `--wait` a duration a little under that bound.
 When the bound passes with nothing changed, run the same blocking command again, with no status check in between.
 The one exception is `respond`: it sent its answer before it began waiting, so reattach with `no-mistakes axi run --wait` instead, and never send the same `respond` again, because it would answer whichever gate parks next without you reading it.
-A wait your shell can watch this way needs no `paused:` line, except your own pipeline run, a long foreground command, or your own validation round, which you declare once just before its blocking hold: append `paused [wait=job] [at=<epoch>]: {job and completion condition} until <YYYY-MM-DDTHH:MMZ>` once just before its first blocking command, then stay in the command, and never append it again as you reissue that command.
+A wait your shell can watch this way needs no `paused` line, except your own pipeline run, a long foreground command, or your own validation round, which you declare once just before its blocking hold: append `paused -- "[wait=job] {job and completion condition} until <YYYY-MM-DDTHH:MMZ>"` once just before its first blocking command, then stay in the command, and never append it again as you reissue that command.
 EOF
 WAIT_SECTION=${WAIT_SECTION%$'\n'}
 WAIT_BLOCK=
@@ -674,18 +676,18 @@ Handle routine work yourself.
 Report only true captain-relevant outcomes or a declared external wait by appending one line:
    \`$STATUS_APPEND\`
 States: working, needs-decision, blocked, $PAUSED_VERB, done, failed.
-Substitute \`<epoch>\` with the current Unix time in seconds - run \`date +%s\` and write the number it printed; a stamp that is not plain digits records no time at all.
-Use \`$PAUSED_VERB: {why}\` (distinct from \`blocked:\`) only when your domain is deliberately idling on a known external wait you expect to clear on its own, naming when it should clear with \`until <YYYY-MM-DDTHH:MMZ>\` (UTC), its expected finish plus some slack, because the status writer refuses a wait without it; that declaration stands until you retract it with \`$RESOLVE_VERB: {how it cleared}\` (or end the task with \`done:\`/\`failed:\`/\`blocked:\`/\`needs-decision:\`); a later \`working:\` line does not cancel it. Use \`blocked:\` when you are stuck and need firstmate to act.
+Each status example in these instructions, such as \`blocked -- "{why}"\`, replaces \`{state} -- "{one short line}"\` in that command: the verb alone, then \`--key <slug>\` before \`--\` when the event is keyed; the writer adds the time stamp itself.
+Use \`$PAUSED_VERB -- "{why} until <YYYY-MM-DDTHH:MMZ>"\` (distinct from \`blocked\`) only when your domain is deliberately idling on a known external wait you expect to clear on its own, naming when it should clear with \`until <YYYY-MM-DDTHH:MMZ>\` (UTC), its expected finish plus some slack, because the status writer refuses a wait without it; that declaration stands until you retract it with \`$RESOLVE_VERB -- "{how it cleared}"\` (or end the task with \`done\`/\`failed\`/\`blocked\`/\`needs-decision\`); a later \`working\` line does not cancel it. Use \`blocked\` when you are stuck and need firstmate to act.
 Use this only for material phase changes, a captain decision, a real blocker, a failure, work ready for review, or work you landed.
 Work you landed includes a merge you performed yourself under standing merge authority and one the captain merged on the forge: under that authority nothing is ever \"ready for review\", so a landed merge that goes unreported reaches the captain as silence.
 This is also how you return the answer to a marked from-firstmate request above.
 A marked request requires one correlated answer after the work; it does not require a separate receipt or start acknowledgement.
-Never append \`working:\` merely to acknowledge receipt or announce that a marked request has started.
+Never append \`working\` merely to acknowledge receipt or announce that a marked request has started.
 When a routed-work phase has a supervisor-actionable material change worth reporting under the rule above, give that reported phase a stable key.
-If its first reportable event is \`working [key=<work-slug>]: {material phase}\`, use the same key on its later \`$PAUSED_VERB\`, \`done\`, \`failed\`, \`needs-decision\`, or \`blocked\` event so the earlier working phase is superseded.
-When a keyed phase ends without another reportable state, append \`resolved [key=<work-slug>] [at=<epoch>]: {why it is no longer active}\`.
+If its first reportable event is \`working --key <work-slug> -- "{material phase}"\`, use the same key on its later \`$PAUSED_VERB\`, \`done\`, \`failed\`, \`needs-decision\`, or \`blocked\` event so the earlier working phase is superseded.
+When a keyed phase ends without another reportable state, append \`resolved --key <work-slug> -- "{why it is no longer active}"\`.
 \`resolved\` separately closes an escalated decision or blocker, and only a \`resolved\` line carrying that decision's exact key closes it: a later \`done\` or \`working\` event never does, even when the answer is what started that work.
-The main firstmate's answer normally writes that closing line at answer time; when a blocker or wait clears WITHOUT an answer from the main firstmate, append \`resolved [at=<epoch>]: {how it cleared}\` yourself (keyed with \`[key=<slug>]\` if you opened it with one) as your domain resumes.
+The main firstmate's answer normally writes that closing line at answer time; when a blocker or wait clears WITHOUT an answer from the main firstmate, append \`resolved -- "{how it cleared}"\` yourself (with \`--key <slug>\` if you opened it with one) as your domain resumes.
 Routine internal supervision, heartbeats, retries, and crewmate churn stay inside your own home and must not touch that status file.
 
 # Definition of done
@@ -758,9 +760,9 @@ IFS= read -r -d '' SHARED_INFRA_RULE <<'EOF' || true
 7. Never administer infrastructure that every lane shares. Two things are shared:
    - The `no-mistakes` daemon - one instance serving every lane/home, so stopping, restarting, or
      updating it kills other lanes' in-flight pipeline runs; only firstmate manages the daemon.
-     Before you append `blocked:` about the pipeline, run `no-mistakes daemon status` and
+     Before you append `blocked` about the pipeline, run `no-mistakes daemon status` and
      `no-mistakes axi status`. If the daemon socket refuses connections or is missing, append
-     `blocked [at=<epoch>]: {the daemon error}` and stop even when the local run record still says running or
+     `blocked -- "{the daemon error}"` and stop even when the local run record still says running or
      fixing, because that record can be stale after the daemon exits. A run record failed with a
      daemon error is also a real block.
      Only after ruling out socket refusal, if the run is still running or fixing, reattach and keep
@@ -776,7 +778,7 @@ IFS= read -r -d '' SHARED_INFRA_RULE <<'EOF' || true
      backend, and `git worktree add|remove|move|prune`. A slot that looks unused is not evidence
      that it is free, and returning your own worktree is firstmate's job at cleanup, not yours.
    If you genuinely need a second checkout, another slot, or the daemon touched, append
-   `blocked [at=<epoch>]: {what you need}` and stop; firstmate arranges it.
+   `blocked -- "{what you need}"` and stop; firstmate arranges it.
 EOF
 SHARED_INFRA_RULE=${SHARED_INFRA_RULE%$'\n'}
 
@@ -831,7 +833,7 @@ To see what holds capacity, list every slot with \`ls -d ${HEAVY_SLOT_BASE%.lock
 Never test a single path instead: a lock under another spelling is invisible to that test and looks exactly like a free slot.
 If the helper is still waiting when your wait bound passes, run \`$HEAVY_HELPER status$HEAVY_SLOT_ARGS\`.
 A holder it reads \`working\` or \`between commands\` is honest queuing, so keep waiting.
-A holder it reads \`idle\` (no command run for 10 minutes), \`stale\` (no heartbeat for 2 minutes), or anything else is not shown to be working: append \`blocked [at=<epoch>]: heavy slot <full path> held by <owner task>, <reading>\` and stop.
+A holder it reads \`idle\` (no command run for 10 minutes), \`stale\` (no heartbeat for 2 minutes), or anything else is not shown to be working: append \`blocked -- "heavy slot <full path> held by <owner task>, <reading>"\` and stop.
 Never delete, move, or rewrite a slot you did not claim, even one that looks abandoned, and never clear one yourself.
 Only firstmate clears a slot, through the helper's \`clear\`, which refuses unless it finds positive evidence that nothing of that claim still runs; a dead pid alone is never that evidence.
 EOF
@@ -841,7 +843,7 @@ if [ "$KIND" = scout ]; then
 if "$SCRIPT_DIR/fm-bootstrap.sh" lavish-compatible >/dev/null 2>&1; then
   SCOUT_KEPT="Only the report and a review board under \`$DATA/$ID/board/\` survive, so anything worth keeping must be in one of them."
   SCOUT_OUTSIDE_WRITES="the report, a review board under \`$DATA/$ID/board/\`, and the status file below"
-  LAVISH_LINE="If your deliverable is a visual artifact the captain will review and iterate on, use the lavish-axi rule: write the artifact and its assets under \`$DATA/$ID/board/\`, because the arm refuses a scout's board anywhere else; arm your board with bin/fm-procevent-lavish.sh arm <artifact.html> --for <task-id>; never run lavish-axi poll yourself. When a round asks the captain to choose, key each choice card by a new task id that no earlier round used, because an answer closes the call it names. Before you arm or re-arm with that round, write needs-decision [key=board-review] with the live board URL, the source id that bin/fm-procevent-lavish.sh source-id <artifact.html> prints, and each card id with its question and options, then wait: firstmate holds each call for your task and binds the board so the answer records itself. Re-arm with the reply after each nonterminal round to acknowledge it, route the board feedback through your steering inbox, and stop at session_ended or an empty End without re-arming - acknowledge that final round with bin/fm-procevent.sh handled <source-id> <sequence> to conclude and retire your board."
+  LAVISH_LINE="If your deliverable is a visual artifact the captain will review and iterate on, use the lavish-axi rule: write the artifact and its assets under \`$DATA/$ID/board/\`, because the arm refuses a scout's board anywhere else; arm your board with bin/fm-procevent-lavish.sh arm <artifact.html> --for <task-id>; never run lavish-axi poll yourself. When a round asks the captain to choose, key each choice card by a new task id that no earlier round used, because an answer closes the call it names. Before you arm or re-arm with that round, write \`needs-decision --key board-review\` with the live board URL, the source id that bin/fm-procevent-lavish.sh source-id <artifact.html> prints, and each card id with its question and options, then wait: firstmate holds each call for your task and binds the board so the answer records itself. Re-arm with the reply after each nonterminal round to acknowledge it, route the board feedback through your steering inbox, and stop at session_ended or an empty End without re-arming - acknowledge that final round with bin/fm-procevent.sh handled <source-id> <sequence> to conclude and retire your board."
 else
   SCOUT_KEPT='The report is the only thing that survives, so anything worth keeping must be in it.'
   SCOUT_OUTSIDE_WRITES='the report and status file below'
@@ -867,7 +869,7 @@ $SCOUT_KEPT
 4. Report status by appending one line:
    \`$STATUS_APPEND\`
    States: working, needs-decision, blocked, $PAUSED_VERB, done, failed.
-   Substitute \`<epoch>\` with the current Unix time in seconds - run \`date +%s\` and write the number it printed; a stamp that is not plain digits records no time at all.
+   Each status example in these instructions, such as \`blocked -- "{why}"\`, replaces \`{state} -- "{one short line}"\` in that command: the verb alone, then \`--key <slug>\` before \`--\` when the event is keyed; the writer adds the time stamp itself.
    Each append wakes firstmate, so report sparingly: only phase changes a supervisor
    would act on and the needs-decision/blocked/paused/done/failed states. No step-by-step
    FYI progress lines; firstmate reads your pane for that.
@@ -875,14 +877,14 @@ $SCOUT_KEPT
    https:// URL exactly as the forge printed it, never a bare number such as "PR 108"; firstmate
    copies that URL from your line rather than assembling one.
 $CREWMATE_PAUSE_INSTRUCTIONS
-5. If you hit the same obstacle twice, append \`blocked [at=<epoch>]: {why}\` and stop; firstmate will help.
+5. If you hit the same obstacle twice, append \`blocked -- "{why}"\` and stop; firstmate will help.
 6. If a decision belongs to a human (product choices, destructive actions),
-   append \`needs-decision [at=<epoch>]: {summary of options}\` and stop. Firstmate will reply with the decision.
+   append \`needs-decision -- "{summary of options}"\` and stop. Firstmate will reply with the decision.
    Before either append, check every other prerequisite of the investigation that you can check read-only under this task's existing authority, so one intervention clears them all.
    Never start, stop, or restart anything, answer a permission prompt, or read a credential to check one.
    Name every blocker in that one line: each check that failed, and each prerequisite you could not check safely.
-   A decision or blocker you opened stays open until a \`resolved\` line carrying its exact key lands; a later \`done:\` or \`working:\` line never closes it, even when the answer is what started that work.
-   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append \`resolved [at=<epoch>]: {how it cleared}\` yourself (same \`[key=<slug>]\` if you opened it with one) as you resume.
+   A decision or blocker you opened stays open until a \`resolved\` line carrying its exact key lands; a later \`done\` or \`working\` line never closes it, even when the answer is what started that work.
+   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append \`resolved -- "{how it cleared}"\` yourself (with the same \`--key <slug>\` if you opened it with one) as you resume.
 $SHARED_INFRA_RULE
 $SHARED_NO_CD_RULE
 
@@ -899,7 +901,7 @@ Only when there are no captain calls and no recommended work to file, run \`FM_H
 This exception permits only that command, not direct metadata edits, another task, or any backlog write.
 If any captain call or recommended work remains, ask firstmate to register the inventory and attest completion before you report done.
 If the command refuses, report the refusal to firstmate and stop rather than bypassing the completion gate.
-When the report is complete, append \`done [at=<epoch>]: {one-line conclusion}\` to the status file and stop.
+When the report is complete, append \`done -- "{one-line conclusion}"\` to the status file and stop.
 If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.
 EOF
 append_brief_include
@@ -940,7 +942,7 @@ $SETUP_BASE
 
 **Verify isolation before anything else.** Run \`pwd -P\` and \`git rev-parse --show-toplevel\`; both must resolve to the disposable task worktree you were launched in, such as a treehouse pool path or an Orca-managed worktree, not the primary checkout firstmate operates from.
 The path check is authoritative: \`git rev-parse --git-dir\` and \`git rev-parse --git-common-dir\` can help inspect the repo, but they do not prove you are outside the primary checkout.
-If the top-level path is the primary checkout or not the worktree you were launched in, STOP - do not branch or commit here - append \`blocked [at=<epoch>]: launched in primary checkout, not an isolated worktree\` to the status file and stop.
+If the top-level path is the primary checkout or not the worktree you were launched in, STOP - do not branch or commit here - append \`blocked -- "launched in primary checkout, not an isolated worktree"\` to the status file and stop.
 
 1. First action: create your branch: \`git checkout -b $BRANCH_Q --\`$SETUP2
 
@@ -953,7 +955,7 @@ $RULE1
 4. Report status by appending one line:
    \`$STATUS_APPEND\`
    States: working, needs-decision, blocked, $PAUSED_VERB, done, failed.
-   Substitute \`<epoch>\` with the current Unix time in seconds - run \`date +%s\` and write the number it printed; a stamp that is not plain digits records no time at all.
+   Each status example in these instructions, such as \`blocked -- "{why}"\`, replaces \`{state} -- "{one short line}"\` in that command: the verb alone, then \`--key <slug>\` before \`--\` when the event is keyed; the writer adds the time stamp itself.
    Each append wakes firstmate, so report sparingly: only phase changes a supervisor
    would act on (setup done, bug reproduced, fix implemented, validation passed) and the
    needs-decision/blocked/paused/done/failed states. No step-by-step FYI progress lines;
@@ -961,15 +963,15 @@ $RULE1
    Whenever you mention a PR anywhere - a status line, your terminal, a summary - write its full
    https:// URL exactly as the forge printed it, never a bare number such as "PR 108"; firstmate
    copies that URL from your line rather than assembling one.
-   A mid-task \`working:\` line (including setup complete) is nonterminal: do not end the
-   turn after it; continue the same stage until a defined \`done:\` gate under Definition of done.
+   A mid-task \`working\` line (including setup complete) is nonterminal: do not end the
+   turn after it; continue the same stage until a defined \`done\` gate under Definition of done.
 $CREWMATE_PAUSE_INSTRUCTIONS
-5. If you hit the same obstacle twice, append \`blocked [at=<epoch>]: {why}\` and stop; firstmate will help.
+5. If you hit the same obstacle twice, append \`blocked -- "{why}"\` and stop; firstmate will help.
 6. If a decision belongs above the implementation worker (product choices, destructive actions),
-   append \`needs-decision [at=<epoch>]: {summary of options}\` and stop. Firstmate will reply with the decision.
+   append \`needs-decision -- "{summary of options}"\` and stop. Firstmate will reply with the decision.
 $ASK_USER_BLOCK
-   A decision or blocker you opened stays open until a \`resolved\` line carrying its exact key lands; a later \`done:\` or \`working:\` line never closes it, even when the answer is what started that work.
-   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append \`resolved [at=<epoch>]: {how it cleared}\` yourself (same \`[key=<slug>]\` if you opened it with one) as you resume.
+   A decision or blocker you opened stays open until a \`resolved\` line carrying its exact key lands; a later \`done\` or \`working\` line never closes it, even when the answer is what started that work.
+   Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append \`resolved -- "{how it cleared}"\` yourself (with the same \`--key <slug>\` if you opened it with one) as you resume.
 $SHARED_INFRA_RULE
 $SHARED_NO_CD_RULE
 
