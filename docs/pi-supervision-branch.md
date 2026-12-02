@@ -393,7 +393,7 @@ Stage two is the branch's verdict on each handled event, reported through its `f
 | `captain` | Appends a versioned `fm-branch-visible-outcome` custom session entry. |
 
 A report that names a `mainAction` is recorded as `captain` whatever verdict it carries, with the step appended to its summary and stored as the row's own `mainAction` field, and cannot be silent (`bin/fm-branch-prompt.sh` "Verdict: routine or captain").
-With `config/queue-main-actions` ([configuration](configuration.md#queued-main-actions-configqueue-main-actions)), acknowledging such a row files its step as a queued item, or as a captain hold when the row carries a decision key, unless the acknowledgement names that row as done.
+With `config/queue-main-actions` ([configuration](configuration.md#queued-main-actions-configqueue-main-actions)), acknowledging such a row files its step as a queued item, even when the row carries a decision key, unless the acknowledgement names that row as done.
 A report that asks the captain a decision only they can make also carries a `decision` key, which records it as `captain`, cannot be silent, and is stored as the row's own `decision` field; with `config/decision-outcomes` ([configuration](configuration.md#decision-keyed-away-outcomes-configdecision-outcomes)) the away-return brief lists and holds only rows that carry one.
 
 ### The visible captain entry

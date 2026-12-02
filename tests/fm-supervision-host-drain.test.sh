@@ -227,12 +227,12 @@ test_mark_processed_queues_each_main_action_under_its_flag() {
   pass "mark-processed: config/queue-main-actions files each passed row's stored main action once, except rows named done"
 }
 
-# A main action on a row that also carries a decision waits on the captain, so
-# under config/queue-main-actions it becomes a captain hold on the row's task,
-# or on a new main-action-<seq> item when that task has no backlog item.
-test_mark_processed_holds_a_decision_main_action_for_the_captain() {
-  local home state ids rc
-  home="$TMP_ROOT/hold-main-actions"
+# A main action is firstmate's own step, so under config/queue-main-actions it
+# is filed as a queued main-action-<seq> item even when the row also names a
+# decision, and mark-processed never holds anything for the captain.
+test_mark_processed_queues_a_decision_main_action_as_firstmate_work() {
+  local home state ids held rc
+  home="$TMP_ROOT/decision-main-actions"
   state="$home/state"
   mkdir -p "$state" "$home/config" "$home/data"
   : > "$home/config/supervision-host"
@@ -250,15 +250,13 @@ test_mark_processed_holds_a_decision_main_action_for_the_captain() {
   FM_HOME="$home" "$ROOT/bin/fm-branch-outcome.sh" mark-processed --through 2 || fail "mark-processed failed"
 
   ids=$(cd "$home" && tasks-axi list --state queued)
-  assert_not_contains "$ids" 'main-action-1' "a decision main action must not be filed as a plain queued row"
-  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" open alpha; rc=$?
-  expect_code 0 "$rc" "the worker's task must be held for the captain"
-  assert_contains "$(FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" present alpha)" 'bring the API shape choice to the captain' \
-    "the hold must carry the stored main action"
-  assert_grep 'Captain hold key: api-shape' "$home/data/backlog.md" "the hold must carry the row's decision key"
-  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" open main-action-2; rc=$?
-  expect_code 0 "$rc" "a row whose task has no backlog item must be held on a new main-action item"
-  pass "mark-processed: a main action with a decision becomes a captain hold, never a queued row"
+  assert_contains "$ids" 'main-action-1' "a decision row's main action must be filed as a queued item"
+  assert_contains "$ids" 'main-action-2' "a decision row's main action must be filed even when its task has no backlog item"
+  held=$(cd "$home" && tasks-axi list --state held)
+  assert_contains "$held" 'count: 0' "mark-processed must never hold a main action for the captain"
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" open alpha >/dev/null 2>&1; rc=$?
+  expect_code 1 "$rc" "the worker's task must not become a captain hold"
+  pass "mark-processed: a main action on a decision row is queued as firstmate's own work, never a captain hold"
 }
 
 # --- dispatch entry -----------------------------------------------------------
@@ -841,7 +839,7 @@ fm_test_run \
   test_report_after_the_return_is_queued_for_main \
   test_report_with_a_main_action_is_handed_back_never_routine \
   test_mark_processed_queues_each_main_action_under_its_flag \
-  test_mark_processed_holds_a_decision_main_action_for_the_captain \
+  test_mark_processed_queues_a_decision_main_action_as_firstmate_work \
   test_report_decision_key_is_stored_on_a_captain_row \
   test_dispatch_entry_scopes_rows_and_renders_the_away_tail \
   test_branch_outcomes_only_on_a_host_home_off_pi \
