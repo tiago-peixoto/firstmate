@@ -103,12 +103,10 @@
 #     as a queued backlog item main-action-<seq> titled with that step; an
 #     item that already exists is kept, so a retry files nothing twice, and a
 #     failed filing leaves the marker where it was. A row that also carries a
-#     decision field is instead held for the captain through
-#     bin/fm-captain-hold.sh hold --key <decision>, on the row's task when it
-#     has a backlog item and otherwise on a new main-action-<seq> item, with
-#     the step as the hold reason, unless the away return already held that
-#     row as away-outcome-<seq>. Only the mainAction and decision fields are
-#     read, never the summary. Without the flag --done is ignored.
+#     decision field is filed the same way: the step is firstmate's own work,
+#     and mark-processed never holds anything for the captain. Only the
+#     mainAction field is read, never the summary. Without the flag --done is
+#     ignored.
 #   fm-branch-outcome.sh covers --task <id> --endpoint <bytes> --ident <identity>
 #     Read-only: exit 0 when a captain row for <id> that main marked processed
 #     was recorded with status identity <identity> and a status endpoint at or
@@ -464,28 +462,14 @@ print_unprocessed() {
 # File the mainAction of each captain row in (after, through] as a queued
 # backlog item, skipping the rows the comma list names as done. The id is
 # keyed by the row's seq, so an existing item means an earlier call filed it.
-# A row with a decision field waits on the captain, so a queued item would
-# invite main to act on it alone: it becomes a captain hold on the row's task
-# instead, or on a new main-action-<seq> item when that task has no backlog
-# item (a fleet outcome). Re-holding an actively held task changes nothing.
+# A row that names a decision is filed the same way: the step is firstmate's
+# own, and holding it would put firstmate's work before the captain as a call.
 queue_main_actions() { # <after-seq> <through-seq> <done-seqs>
-  local seq task action decision id
-  while IFS=$(printf '\t') read -r seq task action decision; do
+  local seq task action id
+  while IFS=$(printf '\t') read -r seq task action; do
     [ -n "$seq" ] || continue
     case ",$3," in *",$seq,"*) continue ;; esac
     id="main-action-$seq"
-    if [ -n "$decision" ]; then
-      # The away return already held this row's call; a second hold would ask twice.
-      FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "away-outcome-$seq" >/dev/null 2>&1 && continue
-      if FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "$task" >/dev/null 2>&1; then
-        FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-captain-hold.sh" hold "$task" --reason "$action" --key "$decision" \
-          >/dev/null || return 1
-      else
-        FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-captain-hold.sh" hold "$id" --title "$action" --reason "$action" --key "$decision" \
-          >/dev/null || return 1
-      fi
-      continue
-    fi
     FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "$id" >/dev/null 2>&1 && continue
     FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" add "$id" "$action" --queue \
       --body "Main action that supervision outcome $seq for $task handed back to main, filed when that outcome was marked processed." \
@@ -493,7 +477,7 @@ queue_main_actions() { # <after-seq> <through-seq> <done-seqs>
   done < <(jq -r --argjson after "$1" --argjson through "$2" '
     select(.seq > $after and .seq <= $through and .verdict == "captain"
       and ((.mainAction // "") | type == "string" and length > 0))
-    | [(.seq | tostring), .task, (.mainAction | gsub("[\\t\\n\\r]"; " ")), (.decision // "")] | @tsv' "$STORE")
+    | [(.seq | tostring), .task, (.mainAction | gsub("[\\t\\n\\r]"; " "))] | @tsv' "$STORE")
 }
 
 processed_init_locked() {
