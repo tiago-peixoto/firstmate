@@ -106,7 +106,8 @@
 #     decision field is instead held for the captain through
 #     bin/fm-captain-hold.sh hold --key <decision>, on the row's task when it
 #     has a backlog item and otherwise on a new main-action-<seq> item, with
-#     the step as the hold reason. Only the mainAction and decision fields are
+#     the step as the hold reason, unless the away return already held that
+#     row as away-outcome-<seq>. Only the mainAction and decision fields are
 #     read, never the summary. Without the flag --done is ignored.
 #   fm-branch-outcome.sh covers --task <id> --endpoint <bytes> --ident <identity>
 #     Read-only: exit 0 when a captain row for <id> that main marked processed
@@ -474,6 +475,8 @@ queue_main_actions() { # <after-seq> <through-seq> <done-seqs>
     case ",$3," in *",$seq,"*) continue ;; esac
     id="main-action-$seq"
     if [ -n "$decision" ]; then
+      # The away return already held this row's call; a second hold would ask twice.
+      FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "away-outcome-$seq" >/dev/null 2>&1 && continue
       if FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "$task" >/dev/null 2>&1; then
         FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-captain-hold.sh" hold "$task" --reason "$action" --key "$decision" \
           >/dev/null || return 1
