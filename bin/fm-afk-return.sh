@@ -581,7 +581,7 @@ scan_landed_awaiting_cleanup() {  # -> <task>\t<url> rows
 
 render_return_brief() {  # <evidence-file> <blockers-file> <since-epoch> <drain-ok>
   local evidence=$1 blockers=$2 since=$3 drain_ok=$4 now record superseded superseded_at archive_dir stamp
-  local tag task key summary count routine routine_visible captain decisions visible_outcomes live held_err last verb rows status url drained=0 pointer
+  local tag task key summary count routine routine_visible captain decisions visible_outcomes live held_err last verb rows status url drained=0 pointer calls
   now=$(date +%s)
   # Where main processes outcomes through the drain's BRANCH OUTCOMES section
   # (the supervision host off Pi, docs/supervision-host.md "Captain outcomes"),
@@ -649,6 +649,8 @@ render_return_brief() {  # <evidence-file> <blockers-file> <since-epoch> <drain-
       count=$((count + 1))
       printf '  held in the backlog:\n'
       printf '%s\n' "$rows" | fm_hold_reason_decode_stream | sed 's/^/    /'
+      calls=$("$SCRIPT_DIR/fm-captain-hold.sh" calls 2>/dev/null) || calls=
+      [ -z "$calls" ] || { printf '  captain calls, where each came from and what the captain said since:\n'; printf '%s\n' "$calls" | sed 's/^/    /'; }
     fi
   else
     held_err=$(printf '%s' "$held" | head -1 | clean_field)

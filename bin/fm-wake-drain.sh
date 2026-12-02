@@ -582,6 +582,40 @@ EOF
   printf 'OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.\n' || return 1
 }
 
+# Print the open captain calls held in the backlog under OPEN DECISIONS, one
+# line each from bin/fm-captain-hold.sh `calls`, so a supervisor sees where
+# each call came from and whether the captain has spoken since it opened
+# before it asks again. Bounded and silent on failure, like RECORD DIVERGENCE
+# below: a backlog tool having a bad day never blocks the wakes.
+print_held_calls_section() {
+  local calls line output='' used=0 shown=0 omitted=0 bytes bound item_bytes=320 global_bytes=3000
+  bound=${FM_DIVERGENCE_TIMEOUT:-20}
+  case "$bound" in ''|*[!0-9]*|0) bound=20 ;; esac
+  calls=$(fm_run_timed "$bound" "$SCRIPT_DIR/fm-captain-hold.sh" calls 2>/dev/null) || return 0
+  [ -n "$calls" ] || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    fm_cap_line_var "$line" $((item_bytes - 1))
+    line=$FM_LINE_CAP_LINE
+    bytes=$(( ${#line} + 1 ))
+    if [ $((used + bytes)) -gt "$global_bytes" ]; then
+      omitted=$((omitted + 1))
+      continue
+    fi
+    output="$output$line
+"
+    used=$((used + bytes))
+    shown=$((shown + 1))
+  done <<EOF
+$calls
+EOF
+  [ "$shown" -gt 0 ] || [ "$omitted" -gt 0 ] || return 0
+  printf 'OPEN DECISIONS, HELD FOR THE CAPTAIN (backlog):\n' || return 1
+  printf '%s' "$output" || return 1
+  [ "$omitted" -eq 0 ] \
+    || printf 'OPEN DECISIONS: %d more held call(s) omitted (byte cap); list them with bin/fm-captain-hold.sh calls\n' "$omitted" || return 1
+}
+
 # Print the RECORD DIVERGENCE section: every captain call whose two records
 # contradict each other - the status log says a key was resolved outright while
 # the task held for the captain is still open. Nothing here closes anything; the
@@ -874,6 +908,7 @@ print_status_sections() {
     print_unread_status_section "$snapshot" \
       && print_status_outcome_backstop_section "$snapshot" \
       && print_open_decisions_section "$snapshot" \
+      && print_held_calls_section \
       && print_record_divergence_section
   } > "$prepared"; then
     rm -f -- "$prepared"
