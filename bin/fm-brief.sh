@@ -202,8 +202,9 @@ PAUSED_VERB=${FM_CLASSIFY_PAUSED_VERB:-$FM_CLASSIFY_PAUSED_VERB_DEFAULT}
 RESOLVE_VERB=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
 IFS= read -r -d '' CREWMATE_PAUSE_INSTRUCTIONS <<EOF || true
    Use \`$PAUSED_VERB -- "{why} until <YYYY-MM-DDTHH:MMZ>"\` - distinct from \`blocked\` - when deliberately waiting for work or an external condition expected to clear on its own, including your own validation round.
-   Before ending your turn with your own background shell or monitor still running, or before waiting on your own pipeline run or a long foreground command, append \`$PAUSED_VERB -- "{job and completion condition} until <YYYY-MM-DDTHH:MMZ>"\` to the status file.
+   Before ending your turn with your own background shell or monitor still running, or before waiting on your own pipeline run or a long foreground command (one you expect to run over 30 minutes), append \`$PAUSED_VERB -- "{job and completion condition} until <YYYY-MM-DDTHH:MMZ>"\` to the status file.
    Name what you are waiting for and what will let you resume; do not repeat the declaration on every poll.
+   A new \`$PAUSED_VERB\` line replaces the one before it, so append another only when the job or its \`until\` time changes.
    Do not declare active implementation or reasoning as a wait.
    Firstmate may still raise one first-sight alert; the declared wait then uses the existing long recheck cadence instead of repeated possible-wedge alarms.
    Every \`$PAUSED_VERB\` line names when the wait should clear with \`until <YYYY-MM-DDTHH:MMZ>\` (UTC), and the status writer refuses one without it; firstmate rechecks the wait at that time.
