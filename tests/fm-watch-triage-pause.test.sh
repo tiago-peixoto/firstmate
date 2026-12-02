@@ -1102,7 +1102,7 @@ hold_key() {
   watch_window_key test:fm-held-merge
 }
 
-make_hold_home() {  # <name> <status-line> <hold|nohold>
+make_hold_home() {  # <name> <status-line> <hold|origin|nohold>
   local name=$1 line=$2 hold=$3 dir state
   dir=$(make_case "$name"); state="$dir/state"
   mkdir -p "$dir/data" "$dir/config"
@@ -1112,6 +1112,9 @@ make_hold_home() {  # <name> <status-line> <hold|nohold>
     || return 1
   if [ "$hold" = hold ]; then
     run_hold "$dir" hold held-merge --reason 'awaiting the captain on the merge' || return 1
+  elif [ "$hold" = origin ]; then
+    run_hold "$dir" hold held-merge-call --title 'the call held-merge raised' \
+      --reason 'awaiting the captain on the call' --origin held-merge || return 1
   fi
   printf 'window=test:fm-held-merge\nkind=ship\nharness=grok\nbackend=tmux\n' \
     > "$state/held-merge.meta"
@@ -1221,6 +1224,29 @@ test_open_captain_call_bounds_stale_churn() {
   pass "work under an open captain call surfaces once, absorbs pane churn, then re-surfaces when the window elapses"
 }
 
+
+# A scout or review often gets its captain call held on a separate task that
+# records it as origin, so the task's own row is never held. That open call is
+# the same wait and bounds the same churn.
+test_open_captain_call_naming_the_task_as_origin_bounds_stale_churn() {
+  local dir state out capture wakes
+  command -v tasks-axi >/dev/null 2>&1 \
+    || fail "tasks-axi is required (origin captain-hold stale bound)"
+  dir=$(make_hold_home origin-held 'done: report complete' origin) \
+    || fail "could not build a backlog fixture whose call names the task as origin"
+  state="$dir/state"; out="$dir/watch.out"; capture="$dir/pane.txt"
+  hold_watch_surface "$dir" "$out" "$capture" 'idle, elapsed 1s' \
+    || fail "first sight of work with an origin call did not surface"
+  wakes=$(hold_stale_wakes "$state")
+  [ "$wakes" -eq 1 ] || fail "first sight produced $wakes wakes instead of one"
+  ack_stopped_cycle "$state" || fail "could not acknowledge the first surface"
+  hold_watch_churn "$dir" "$out" "$capture" 'idle, tick' 2 \
+    || fail "watcher exited during pane churn instead of supervising through it: $(cat "$out")"
+  wakes=$(hold_stale_wakes "$state")
+  [ "$wakes" -eq 0 ] \
+    || fail "pane churn re-alarmed $wakes time(s) while a call naming the task as origin stood open"
+  pass "an open captain call whose origin names the task bounds its stale churn"
+}
 
 # The other half of the same bound, and the one that decides whether widening the
 # wait was safe: the identical fixtures with NO hold must keep alarming on every
@@ -2373,6 +2399,7 @@ test_required_captain_hold_tests_fail_without_tasks_axi() {
   out="$TMP_ROOT/missing-tasks-axi.out"
   for name in \
     test_open_captain_call_bounds_stale_churn \
+    test_open_captain_call_naming_the_task_as_origin_bounds_stale_churn \
     test_stale_churn_without_a_captain_call_still_alarms \
     test_failed_wake_append_does_not_arm_the_captain_hold_throttle \
     test_reheld_captain_call_starts_its_own_resurface_window
@@ -2592,6 +2619,7 @@ fm_test_run \
   test_live_declared_wait_churn_honors_the_resurface_throttle \
   test_live_paused_until_controls_recheck_time \
   test_open_captain_call_bounds_stale_churn \
+  test_open_captain_call_naming_the_task_as_origin_bounds_stale_churn \
   test_stale_churn_without_a_captain_call_still_alarms \
   test_failed_wake_append_does_not_arm_the_captain_hold_throttle \
   test_reheld_captain_call_starts_its_own_resurface_window \
