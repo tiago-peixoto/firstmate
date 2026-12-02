@@ -17,7 +17,8 @@
 # all pages of its discussions), never a cached verdict. It prints "clean head=<sha>" and
 # exits 0, or prints one "unclean: <reason>" line per failing condition and
 # exits 3; an unreadable forge, an unsupported provider, or a missing pr= exits 1
-# and is never clean. Clean means waiting only on human review or the narrowly
+# and is never clean. A missing pr= line is named, with the bin/fm-pr-check.sh
+# command that registers it, by gate and park alike. Clean means waiting only on human review or the narrowly
 # proven maintainer-label wait below, not permission to merge:
 #   - open and not a draft;
 #   - no conflict, not behind its base, mergeability computed (GitHub mergeable
@@ -562,6 +563,10 @@ TRIGGER_PROGRAM="$JQ_TIME"'
       ]
     }'
 
+missing_pr_line() {  # <id>
+  echo "no pr= line in the task record for $1; register its PR with bin/fm-pr-check.sh $1 <pr-url>"
+}
+
 # gate_eval <id> <expect-head> prints the gate result JSON; returns 1 when the
 # forge cannot be read.
 gate_eval() {  # <id> <expect-head>
@@ -593,6 +598,7 @@ cmd_gate() {
     fm_pr_head_valid "$expect" || die "--expect-head needs a full commit sha" 2
   fi
   [ -f "$STATE/$id.meta" ] || die "no task record for $id"
+  [ -n "$(fm_meta_get "$STATE/$id.meta" pr)" ] || die "$(missing_pr_line "$id")"
   result=$(gate_eval "$id" "$expect") || die "could not read the PR for $id from its forge"
   gate_print "$result"
 }
@@ -615,7 +621,7 @@ park_preflight() {  # <id>
   kind=$(fm_meta_get "$meta" kind)
   [ "${kind:-ship}" = ship ] || { echo "only a ship lane can park (kind=$kind)"; return 1; }
   pr=$(fm_meta_get "$meta" pr)
-  [ -n "$pr" ] || { echo "no PR is recorded (pr=)"; return 1; }
+  [ -n "$pr" ] || { missing_pr_line "$id"; return 1; }
   if ! fm_pr_url_parse "$pr" || { [ "$FM_PR_PROVIDER" != github ] && [ "$FM_PR_PROVIDER" != gitlab ]; }; then
     echo "parking supports GitHub pull requests and GitLab merge requests only"; return 1
   fi
