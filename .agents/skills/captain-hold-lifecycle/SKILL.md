@@ -22,6 +22,7 @@ The originating investigation or review is never its own inventory entry, so hol
 Put the question and its options in the hold reason, and keep one held task per genuine gate: a multi-question review is one held task pointing at its report, not a row per question. Represent that task with exactly one board card that consolidates its questions and options; never fan one task id into duplicate same-key cards.
 Register or re-hold through `bin/fm-captain-hold.sh hold`, which is idempotent per task id and refuses a second open hold for one origin unless `--separate-gate` declares it a genuinely separate gate.
 After inventorying the whole report and review surface, firstmate files every recommended piece of work, reusing existing backlog tasks when they already cover it.
+Each filed work row must stay open and link the origin's report through `--report data/<origin-id>/report.md`, or `complete` refuses it.
 Recommended work does not need a captain hold unless it actually waits on a captain decision.
 Firstmate then runs `bin/fm-captain-hold.sh complete` with both inventories under the script's completion contract.
 An empty question inventory never implies an empty recommended-work inventory.

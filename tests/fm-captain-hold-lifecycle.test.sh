@@ -1233,8 +1233,30 @@ test_completion_requires_recommended_work_account() {
       fail "completion accepted invalid work account: $option"
     fi
   done
-  tasks_in "$home" add export-fix "Fix export" --kind ship --repo sample >/dev/null
-  tasks_in "$home" add validation-fix "Fix validation" --kind ship --repo sample >/dev/null
+  tasks_in "$home" add export-fix "Fix export" --kind ship --repo sample \
+    --report "data/$id/report.md" >/dev/null
+  tasks_in "$home" add validation-fix "Fix validation" --kind ship --repo sample \
+    --report "data/$id/report.md" >/dev/null
+  # A row that links no report, links another origin's report, or is already
+  # done is not this review's filed work.
+  tasks_in "$home" add unlinked-fix "Fix something unrelated" --kind ship --repo sample >/dev/null
+  tasks_in "$home" add other-report-fix "Fix another review's finding" --kind ship --repo sample \
+    --report data/other-review/report.md >/dev/null
+  tasks_in "$home" add finished-fix "Fix already shipped" --kind ship --repo sample \
+    --report "data/$id/report.md" >/dev/null
+  tasks_in "$home" "done" finished-fix >/dev/null
+  for option in unlinked-fix other-report-fix finished-fix; do
+    if run_captain_raw "$home" complete "$id" --none --work export-fix "$option" \
+      > "$home/out" 2> "$home/err"; then
+      fail "completion accepted work row $option that is not this review's open filed work"
+    fi
+    assert_grep "$option" "$home/err" "the refusal must name the rejected work row $option"
+    [ ! -e "$home/data/$id/recommended-work" ] || fail "refused work row $option was recorded"
+    case "$option" in
+      finished-fix) assert_grep 'already done' "$home/err" "the refusal must say the row is done" ;;
+      *) assert_grep "data/$id/report.md" "$home/err" "the refusal must name the report the row must link" ;;
+    esac
+  done
   run_captain_raw "$home" complete "$id" --none --work export-fix validation-fix >/dev/null \
     || fail "filed recommended work was refused"
   assert_grep 'work_ids=export-fix,validation-fix' "$home/data/$id/recommended-work" "filed work not recorded"
