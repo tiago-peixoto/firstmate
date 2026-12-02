@@ -35,6 +35,7 @@
 #   fm-captain-hold.sh verify <origin-id>
 #   fm-captain-hold.sh open <task-id> [--identity] [--distinguish-absent]
 #   fm-captain-hold.sh present <task-id>
+#   fm-captain-hold.sh calls
 #   fm-captain-hold.sh diverged
 #   fm-captain-hold.sh reconcile list
 #   fm-captain-hold.sh reconcile close <task-id> --evidence-file <path>
@@ -235,6 +236,16 @@
 # or not held for the captain, naming an already-recorded answer, so an
 # answered call is never asked again.
 #
+# `calls` is the read-only one-line-per-call index the wake drain's OPEN
+# DECISIONS and the away-return brief print: for every open captain call in
+# this home, its source (the row's report link, else its origin's
+# data/<origin>/report.md when that file exists, as an absolute path), how many
+# captain messages the dialog mirror holds since the hold-set stamp ("unknown"
+# when that cannot be read), and the `present` command to read before asking
+# again. A secondmate's `hold` also copies that source into the
+# needs-decision line it relays to the parent channel, because the parent
+# cannot read this home's backlog.
+#
 # `diverged` is the read-only guard over the seam between the two records of
 # one captain call. See "record divergence" beside command_diverged below.
 #
@@ -324,8 +335,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 . "$SCRIPT_DIR/fm-afk-contract.sh"
 
 PARENT_HOLD_PUBLISHED=0
-publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date]
-  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} head key shown rc=0
+publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date] [origin]
+  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} origin=${6:-} head key shown source='' rc=0
   PARENT_HOLD_PUBLISHED=0
   fm_parent_channel_home_id "$FM_HOME" >/dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 1 ]; then
@@ -342,8 +353,11 @@ publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date]
   [ -n "$key" ] || key="captain-hold-$id-$occurrence"
   head="$verb [key=$key]"
   [ -z "$until" ] || head="$head [until=$until]"
+  # The parent cannot read this home's backlog, so the call carries its source.
+  # A new origin is passed in because its annotation is written after this line.
+  [ "$verb" != needs-decision ] || source=$(call_source_path "$shown" "$origin")
   fm_parent_channel_report "$FM_HOME" "$STATE" \
-    "$head: captain hold $id: $(fm_parent_channel_clean_note "$note")" \
+    "$head: captain hold $id${source:+ (source $source)}: $(fm_parent_channel_clean_note "$note")" \
     "$key" || rc=$?
   case "$rc" in
     0|1) PARENT_HOLD_PUBLISHED=1 ;;
@@ -1314,7 +1328,7 @@ command_hold() {
     write_hold_annotation "$id" "$(show_field "$show" body)" key "$key (occurrence $occurrence)" || exit $?
     task_show_or_fail "$id" "task $id disappeared while recording its decision key"
   fi
-  publish_parent_hold "$id" "$occurrence" needs-decision "$reason" "$until"
+  publish_parent_hold "$id" "$occurrence" needs-decision "$reason" "$until" "$origin"
   if [ -n "$origin" ]; then
     write_hold_annotation "$id" "$(show_field "$show" body)" origin "$origin" || exit $?
   fi
@@ -2566,7 +2580,7 @@ command_open() {  # <task-id> [--identity] [--distinguish-absent]
 # the captain again (see the header). Exit 1 refuses a call that is answered or
 # not open; a read failure stops through fail or task_show.
 command_present() {  # <task-id>
-  local id=${1:-} show body title reason opened since urls mirror="$STATE/.host-mirror.jsonl" oldest messages
+  local id=${1:-} show body title reason opened urls
   [ "$#" -eq 1 ] || { usage >&2; exit 2; }
   case "$id" in
     ''|*[!A-Za-z0-9._-]*) fail "task id must be a non-empty privacy-safe slug: $id" ;;
@@ -2599,29 +2613,96 @@ command_present() {  # <task-id>
     (set -f; "$SCRIPT_DIR/fm-forge-state.sh" $urls) | sed 's/^/  /'
   fi
   printf 'Captain messages since it opened:\n'
+  if ! captain_messages_since "$opened"; then
+    printf '  unavailable: %s\n' "$CAPTAIN_MESSAGES_UNAVAILABLE"
+  else
+    printf '%s\n' "${CAPTAIN_MESSAGES:-  none recorded}"
+    [ "$CAPTAIN_MESSAGES_PARTIAL" = 0 ] \
+      || printf '  (the dialog record starts after the call opened, so earlier captain messages are not shown)\n'
+  fi
+}
+
+# The captain's own lines in this home's dialog record since <opened>, one
+# "  [time] text" line each, in CAPTAIN_MESSAGES. Returns 1 with the reason in
+# CAPTAIN_MESSAGES_UNAVAILABLE when they cannot be read, so a caller never shows
+# an unreadable record as "no messages". CAPTAIN_MESSAGES_PARTIAL is 1 when the
+# record starts after the call opened.
+CAPTAIN_MESSAGES=
+CAPTAIN_MESSAGES_UNAVAILABLE=
+CAPTAIN_MESSAGES_PARTIAL=0
+captain_messages_since() {  # <hold-set-stamp>
+  local opened=$1 mirror="$STATE/.host-mirror.jsonl" since oldest
+  CAPTAIN_MESSAGES=
+  CAPTAIN_MESSAGES_UNAVAILABLE=
+  CAPTAIN_MESSAGES_PARTIAL=0
   case "$opened" in
     ????-??-??) opened="${opened}T00:00:00Z" ;;
   esac
   if [ -z "$opened" ]; then
-    printf '  unavailable: the call has no hold-set stamp to read from\n'
+    CAPTAIN_MESSAGES_UNAVAILABLE='the call has no hold-set stamp to read from'
   elif [ ! -e "$mirror" ]; then
-    printf '  unavailable: this home keeps no captain dialog record (%s)\n' "$mirror"
+    CAPTAIN_MESSAGES_UNAVAILABLE="this home keeps no captain dialog record ($mirror)"
   elif ! since=$(jq -rn --arg t "$opened" '$t | fromdateiso8601' 2>/dev/null); then
-    printf '  unavailable: the hold-set stamp %s could not be read as a time\n' "$opened"
-  elif ! messages=$(jq -r --argjson since "$since" \
+    CAPTAIN_MESSAGES_UNAVAILABLE="the hold-set stamp $opened could not be read as a time"
+  elif ! CAPTAIN_MESSAGES=$(jq -r --argjson since "$since" \
       'select(.tag == "captain" and .epoch >= $since) | "  [\(.epoch | todateiso8601)] \(.text)"' "$mirror" 2>/dev/null) \
     || ! oldest=$(jq -rs 'map(.epoch) | min // 0' "$mirror" 2>/dev/null); then
-    printf '  unavailable: the captain dialog record %s could not be read\n' "$mirror"
+    CAPTAIN_MESSAGES=
+    CAPTAIN_MESSAGES_UNAVAILABLE="the captain dialog record $mirror could not be read"
   else
-    printf '%s\n' "${messages:-  none recorded}"
-    [ "$oldest" -le "$since" ] \
-      || printf '  (the dialog record starts after the call opened, so earlier captain messages are not shown)\n'
+    [ "$oldest" -le "$since" ] || CAPTAIN_MESSAGES_PARTIAL=1
+    return 0
   fi
+  return 1
+}
+
+# The file a captain call came from, as an absolute path: the row's own report
+# link, else its recorded origin's report when that file exists. Prints nothing
+# when neither is known.
+call_source_path() {  # <show-output> [origin, when not yet recorded in the body]
+  local data word origin=${2:-} words
+  data=$(fm_backlog_data_absolute "$DATA") || return 0
+  IFS=, read -r -a words <<< "$(show_field_value "$1" links)"
+  for word in ${words[@]+"${words[@]}"}; do
+    case "$word" in
+      report:data/?*) printf '%s/%s\n' "$data" "${word#report:data/}"; return 0 ;;
+    esac
+  done
+  [ -n "$origin" ] || origin=$(body_hold_origin "$(show_field_value "$1" body)")
+  [ -n "$origin" ] && [ -f "$data/$origin/report.md" ] || return 0
+  printf '%s/%s/report.md\n' "$data" "$origin"
+}
+
+# One line per open captain call in this home (see the header).
+command_calls() {
+  local data ids id show source count
+  [ "$#" -eq 0 ] || { usage >&2; exit 2; }
+  data=$(fm_backlog_data_absolute "$DATA") || fail "data directory cannot be resolved: $DATA"
+  ids=$(fm_backlog_row_list "$data" --state held --fields hold_kind 2>/dev/null | awk -F, '
+    /^  [A-Za-z0-9._-]+,/ && $NF == "captain" && $2 != "done" { id = $1; sub(/^ +/, "", id); print id }
+  ') || fail "the held rows of this home's backlog could not be listed"
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    task_show "$id" || continue
+    show=$TASK_SHOW_OUTPUT
+    source=$(call_source_path "$show")
+    if captain_messages_since "$(body_hold_set_timestamp "$(show_field_value "$show" body)")"; then
+      count=$(printf '%s' "$CAPTAIN_MESSAGES" | grep -c . || true)
+      [ "$CAPTAIN_MESSAGES_PARTIAL" = 0 ] || count="at least $count"
+    else
+      count=unknown
+    fi
+    printf '%s: source %s; %s captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present %s\n' \
+      "$id" "${source:-none recorded}" "$count" "$id"
+  done <<EOF
+$ids
+EOF
 }
 
 case "${1:-}" in
   hold) shift; command_hold "$@" ;;
   present) shift; command_present "$@" ;;
+  calls) shift; command_calls "$@" ;;
   answer) shift; command_answer "$@" ;;
   answers) shift; command_answers "$@" ;;
   reconcile-requests) shift; command_reconcile_requests "$@" ;;
