@@ -158,6 +158,8 @@
 # `complete` is the shared scout, investigation and visual-review completion gate.
 # Every invocation also requires --work with existing backlog task ids, or
 # --no-work attesting that this review has no recommended work to file.
+# Each --work row must be open and link data/<origin>/report.md as its
+# structured report link, so an unrelated or finished row cannot stand in.
 # Question ids precede the work option. Work ids are not captain-held calls.
 # The reviewed work inventory is unioned into data/<origin>/recommended-work
 # atomically, including after teardown; --no-work never erases earlier ids.
@@ -2205,7 +2207,7 @@ reconcile_note() {
 command_complete() {
   local origin=${1:-} meta previous='' supplied='' keys='' entry key status_file open has_meta=0 transfer_rc transfers=() resolved
   local resolved_how attested_by_prefix='' origin_state unrecorded_origin='' tmp
-  local work_mode='' work_ids='' work_record none=0
+  local work_mode='' work_ids='' work_record none=0 show
   [ "$#" -ge 2 ] || { usage >&2; exit 2; }
   validate_slug origin-id "$origin"
   shift
@@ -2235,7 +2237,13 @@ command_complete() {
         validate_slug task-id "$1"
         case "$work_mode" in
           --work)
-            task_show "$1" || fail "recommended work task $1 does not exist in this home's backlog"
+            task_show_or_fail "$1" "recommended work task $1 does not exist in this home's backlog"
+            [ "$(show_field "$show" state)" != "done" ] \
+              || fail "recommended work task $1 is already done; file the review's open work"
+            case ",$(show_field_value "$show" links)," in
+              *",report:data/$origin/report.md,"*) ;;
+              *) fail "recommended work task $1 does not link data/$origin/report.md; add it with tasks-axi update $1 --report data/$origin/report.md" ;;
+            esac
             work_ids="${work_ids}${work_ids:+ }$1"
             ;;
           --no-work) fail "--no-work cannot be combined with task ids" ;;
