@@ -842,6 +842,23 @@ test_park_still_parks_a_done_pr_lane_and_a_paused_review_wait() {
   pass "park still stops a done PR lane and an untagged paused review wait"
 }
 
+# A lane whose task record lost its pr= line cannot be read from any forge, so
+# gate and park both name the missing line and print the registering command.
+test_missing_pr_line_names_the_registering_command() {
+  local w out rc
+  w=$(make_world park-no-pr "$GH_URL")
+  gh_fixture "$w/gh.1.json"
+  grep -v '^pr=' "$w/state/lane.meta" > "$w/lane.meta.tmp" && mv "$w/lane.meta.tmp" "$w/state/lane.meta"
+  for action in gate park; do
+    rc=0; out=$(run_park "$w" "$action" lane 2>&1) || rc=$?
+    [ "$rc" = 1 ] || fail "$action without pr=: expected exit 1, got $rc: $out"
+    assert_contains "$out" "no pr= line" "$action must name the missing pr= line"
+    assert_contains "$out" "bin/fm-pr-check.sh lane <pr-url>" "$action must print the registering command"
+  done
+  [ ! -e "$w/control.log" ] || fail "a lane without pr= was acted on: $(cat "$w/control.log")"
+  pass "gate and park name a missing pr= line and print the command that registers it"
+}
+
 test_repark_reuses_its_own_lease_and_refuses_a_foreign_one() {
   local w wt out rc=0
   w=$(make_world repark-lease "$GH_URL")
@@ -1405,6 +1422,7 @@ fm_test_run \
   test_park_refuses_a_job_wait_behind_supervisor_lines \
   test_job_wait_tag_positions \
   test_park_still_parks_a_done_pr_lane_and_a_paused_review_wait \
+  test_missing_pr_line_names_the_registering_command \
   test_repark_reuses_its_own_lease_and_refuses_a_foreign_one \
   test_each_relaunch_trigger_relaunches_a_fresh_worker \
   test_edited_comment_beyond_first_hundred_triggers_relaunch \
