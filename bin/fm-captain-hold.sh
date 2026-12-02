@@ -33,7 +33,7 @@
 #   fm-captain-hold.sh binding <source-id>
 #   fm-captain-hold.sh complete <origin-id> (--none | <task-id>...) (--work <task-id>... | --no-work)
 #   fm-captain-hold.sh verify <origin-id>
-#   fm-captain-hold.sh open <task-id> [--identity] [--distinguish-absent]
+#   fm-captain-hold.sh open <task-id> [--identity] [--distinguish-absent] [--or-origin]
 #   fm-captain-hold.sh present <task-id>
 #   fm-captain-hold.sh calls
 #   fm-captain-hold.sh diverged
@@ -224,7 +224,10 @@
 # bin/fm-watch.sh asks it when an ordinary
 # crew task reaches a due stale alarm - its open backlog hold need not appear in
 # the task's last status line - and on a 0 bounds repeated alarms from new pane
-# hashes for the decision.
+# hashes for the decision. The watcher passes `--or-origin`, which also answers 0
+# when another open captain call records the task as its hold origin (with
+# `--identity`, that call's identity), because a review's call is usually held on
+# its own task. Teardown never passes it: retaining a row is for the row's own hold.
 #
 # `present` is the read-only view a supervisor reads before it puts an open
 # captain call to the captain again: the recorded title, question and task
@@ -2510,12 +2513,13 @@ EOF
 # exist holds nothing. Every read failure over a record that DOES exist is a 2,
 # printed to stderr, because a mechanical closer must never read "cannot tell"
 # as permission to close.
-command_open() {  # <task-id> [--identity] [--distinguish-absent]
-  local id='' identity=0 distinguish_absent=0 data state root file backend show shown_body
+command_open() {  # <task-id> [--identity] [--distinguish-absent] [--or-origin]
+  local id='' identity=0 distinguish_absent=0 or_origin=0 data state root file backend rc origin call
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --identity) identity=1 ;;
       --distinguish-absent) distinguish_absent=1 ;;
+      --or-origin) or_origin=1 ;;
       -*) usage >&2; exit 2 ;;
       *)
         [ -z "$id" ] || { usage >&2; exit 2; }
@@ -2553,27 +2557,35 @@ command_open() {  # <task-id> [--identity] [--distinguish-absent]
   if fm_backlog_row_probe "$data" "$id"; then
     state=${FM_BACKLOG_ROW_STATE%% *}
     if [ "$state" != "done" ] && [ "$FM_BACKLOG_ROW_HOLD_KIND" = captain ]; then
-      if [ "$identity" -eq 1 ]; then
-        task_show "$id" || {
-          printf 'fm-captain-hold: captain call %s is open but its record could not be read\n' "$id" >&2
-          exit 2
-        }
-        show=$TASK_SHOW_OUTPUT
-        shown_body=$(show_field "$show" body)
-        printf '%s#%s\n' \
-          "$(body_hold_set_timestamp "$(decode_shown_value "$shown_body")")" \
-          "$(resolution_record_count "$shown_body")"
-      fi
+      [ "$identity" -eq 0 ] || print_call_identity "$id"
       return 0
     fi
-    return 1
+    rc=1
+  elif [ "$FM_BACKLOG_ROW_RESULT" = not_found ]; then
+    rc=1
+    [ "$distinguish_absent" = 0 ] || rc=3
+  else
+    printf 'fm-captain-hold: %s\n' "$FM_BACKLOG_ROW_ERROR" >&2
+    exit 2
   fi
-  if [ "$FM_BACKLOG_ROW_RESULT" = not_found ]; then
-    [ "$distinguish_absent" = 0 ] || return 3
-    return 1
-  fi
-  printf 'fm-captain-hold: %s\n' "$FM_BACKLOG_ROW_ERROR" >&2
-  exit 2
+  [ "$or_origin" = 1 ] || return "$rc"
+  origin=$(task_identity "$id" 2>/dev/null) || exit 2
+  call=$(open_hold_for_origin "$origin" "$origin" 2>/dev/null) || exit 2
+  [ -n "$call" ] || return "$rc"
+  [ "$identity" -eq 0 ] || print_call_identity "$call"
+  return 0
+}
+
+print_call_identity() {  # <task-id>
+  local shown_body
+  task_show "$1" || {
+    printf 'fm-captain-hold: captain call %s is open but its record could not be read\n' "$1" >&2
+    exit 2
+  }
+  shown_body=$(show_field "$TASK_SHOW_OUTPUT" body)
+  printf '%s#%s\n' \
+    "$(body_hold_set_timestamp "$(decode_shown_value "$shown_body")")" \
+    "$(resolution_record_count "$shown_body")"
 }
 
 # The current context a supervisor reads before putting an open captain call to
