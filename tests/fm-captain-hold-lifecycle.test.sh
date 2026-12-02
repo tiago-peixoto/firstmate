@@ -1509,6 +1509,13 @@ EOF
   assert_grep 'needs-decision [key=captain-hold-quoted-record-call-1]: captain hold quoted-record-call: quoted record choice pending' \
     <(sed -E 's/ \[at=[0-9]+\]//' "$channel") "body prose was incorrectly counted as a resolution record"
 
+  mkdir -p "$mate/data/sourced-origin"
+  printf 'report\n' > "$mate/data/sourced-origin/report.md"
+  run_captain "$mate" hold sourced-call --title "Choose the sourced option" --repo sample \
+    --reason "sourced choice pending" --origin sourced-origin >/dev/null || fail "sourced mate hold failed"
+  assert_grep "needs-decision [key=captain-hold-sourced-call-1]: captain hold sourced-call (source $(cd "$mate/data" && pwd -P)/sourced-origin/report.md): sourced choice pending" \
+    <(sed -E 's/ \[at=[0-9]+\]//' "$channel") "a relayed hold must carry its source path into the parent row: $(cat "$channel")"
+
   run_captain "$mate" hold dated-call --title "Choose the dated release" \
     --reason "dated choice pending" --repo sample --until 2099-01-01 >/dev/null \
     || fail "dated mate hold failed"
@@ -3161,6 +3168,47 @@ GH
   pass "present shows a captain call verbatim beside its current forge state and the captain's words, and refuses an answered call"
 }
 
+# Each open captain call is listed with the file it came from, how many
+# captain messages arrived since it opened, and the present command, both by
+# `calls` and under the drain's OPEN DECISIONS.
+test_calls_lists_each_call_with_source_messages_and_present() {
+  local home out drain now data
+  home=$(make_home held-calls)
+  mkdir -p "$home/data/review-x"
+  printf 'report\n' > "$home/data/review-x/report.md"
+  write_origin_meta "$home" review-x
+  run_captain "$home" hold origin-call --title "Pick the review's option" --repo sample \
+    --reason "option a or b" --origin review-x >/dev/null || fail "fixture: could not hold the origin call"
+  tasks_in "$home" add linked-call "Choose the linked rollout" --kind ship --repo sample \
+    --report data/linked-call/report.md >/dev/null || fail "fixture: could not add the linked row"
+  run_captain "$home" hold linked-call --reason "now or later" >/dev/null || fail "fixture: could not hold the linked call"
+  run_captain "$home" hold bare-call --title "Choose the bare option" --repo sample \
+    --reason "yes or no" >/dev/null || fail "fixture: could not hold the bare call"
+  tasks_in "$home" add queued-work "Ordinary work" --kind ship --repo sample >/dev/null
+  data=$(cd "$home/data" && pwd -P)
+  now=$(date +%s)
+  printf '{"seq":1,"epoch":%s,"key":"k","id":"o","tag":"captain","text":"before"}\n{"seq":2,"epoch":%s,"key":"k","id":"a","tag":"captain","text":"one"}\n{"seq":3,"epoch":%s,"key":"k","id":"b","tag":"captain","text":"two"}\n{"seq":4,"epoch":%s,"key":"k","id":"c","tag":"main","text":"noted"}\n' \
+    "$((now - 600))" "$((now + 5))" "$((now + 6))" "$((now + 7))" > "$home/state/.host-mirror.jsonl"
+
+  out=$(run_captain "$home" calls) || fail "calls failed: $out"
+  assert_contains "$out" "origin-call: source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
+    "an origin call must name its origin's report, the captain's message count and the present command"
+  assert_contains "$out" "linked-call: source $data/linked-call/report.md;" "a row's own report link must be its source"
+  assert_contains "$out" "bare-call: source none recorded; 2 captain message(s)" "a call with no known source must say so"
+  assert_not_contains "$out" 'queued-work' "a row not held for the captain is not a captain call"
+
+  printf 'working: reviewing\n' > "$home/state/review-x.status"
+  drain=$(run_drain "$home") || fail "the drain failed while listing held calls"
+  assert_contains "$drain" 'OPEN DECISIONS, HELD FOR THE CAPTAIN (backlog):' "the drain must list held calls under OPEN DECISIONS"
+  assert_contains "$drain" "origin-call: source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
+    "the drain must show each held call's source, message count and present command"
+
+  rm "$home/state/.host-mirror.jsonl"
+  out=$(run_captain "$home" calls) || fail "calls failed without a dialog record"
+  assert_contains "$out" 'bare-call: source none recorded; unknown captain message(s)' "an unreadable dialog record must read unknown, not zero"
+  pass "calls and the drain name each held call's source, the captain's messages since it opened, and the present command"
+}
+
 # One origin's questions belong on one held task, so a second open hold for the
 # same origin is refused unless it is declared a separate gate. Different
 # origins, re-holding the same task, and one task completed for its origin
@@ -3205,3 +3253,4 @@ test_captain_hold_mutations_address_the_beads_backend
 test_hold_creates_a_captain_row_when_beads_requires_due_without_custom_type
 test_present_shows_a_call_beside_its_current_context
 test_hold_refuses_a_second_open_hold_for_one_origin
+test_calls_lists_each_call_with_source_messages_and_present
