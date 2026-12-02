@@ -1429,6 +1429,33 @@ test_return_holds_only_decision_outcomes_under_its_flag() {
   pass "config/decision-outcomes lists and holds only away-time outcomes with a decision key"
 }
 
+# Both writers can reach one decision-keyed row with a main action: the away
+# return holds it as away-outcome-<seq>, and mark-processed under
+# config/queue-main-actions files its main action. The row must end with one
+# captain hold, never a second one for the same call.
+test_one_hold_per_outcome_row_across_both_writers() {
+  local dir out held seq
+  dir="$TMP_ROOT/away-one-hold-per-row"
+  install_runner "$dir"
+  cp "$ROOT/bin/fm-tasks-axi.sh" "$dir/bin/"
+  touch "$dir/home/config/queue-main-actions"
+  contract_in "$dir" enter --words 'keep the fleet moving' >/dev/null 2>&1 || fail "could not confirm the away-posture record"
+  printf 'window=synthetic:fm-widget\nbackend=tmux\nkind=ship\nproject=/srv/projects/widget\n' > "$dir/home/state/widget-fix.meta"
+  printf 'working: building\n' > "$dir/home/state/widget-fix.status"
+  seq=$(outcome_in "$dir" append --task widget-fix --verdict captain --decision pick-api \
+    --main-action 'bring the API choice to the captain' \
+    --summary 'choose whether the widget keeps the legacy API') || fail "could not seed the decision row"
+  touch "$dir/home/state/.last-watcher-beat"
+
+  out=$(run_return "$dir" begin) || fail "the return did not clear: $out"
+  outcome_in "$dir" mark-read --through "$seq" >/dev/null || fail "could not mark the outcome row read"
+  outcome_in "$dir" mark-processed --through "$seq" >/dev/null || fail "could not mark the decision row processed"
+  held=$(cd "$dir/home" && tasks-axi list --state held --fields hold_kind --file data/backlog.md)
+  assert_contains "$held" 'count: 1' "one outcome row must end with exactly one captain hold"
+  assert_contains "$held" "away-outcome-$seq," "the away return's hold must be the row's one hold"
+  pass "one decision row reached by the away return and mark-processed ends with one captain hold"
+}
+
 # With config/return-signin-check, the brief lists each provider the dispatch
 # rules name whose quota-axi reading says it is signed out, with the remedy
 # quota-axi supplies; a failed read says the state is unknown and never gates.
@@ -1508,3 +1535,4 @@ test_return_brief_keeps_in_window_history_across_main_restart
 test_return_brief_without_a_record_reports_the_legacy_flag
 test_return_brief_lists_signed_out_dispatch_providers
 test_return_holds_only_decision_outcomes_under_its_flag
+test_one_hold_per_outcome_row_across_both_writers
