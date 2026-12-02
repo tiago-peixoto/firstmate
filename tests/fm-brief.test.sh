@@ -1154,6 +1154,10 @@ test_ship_and_scout_teach_validation_round_pause() {
       "$kind brief did not require declaring a background-work wait"
     assert_grep 'before waiting on your own pipeline run, a long foreground command, or your own validation round' "$brief" \
       "$kind brief did not require declaring a pipeline or foreground wait"
+    assert_grep 'a long foreground command (one you expect to run over 30 minutes)' "$brief" \
+      "$kind brief did not define a long foreground command"
+    assert_grep "A new \`paused\` line replaces the one before it" "$brief" \
+      "$kind brief did not say a new paused line replaces the old one"
     assert_grep 'Firstmate may still raise one first-sight alert' "$brief" \
       "$kind brief incorrectly promised to suppress the first alert"
     assert_grep 'Do not declare active implementation or reasoning as a wait' "$brief" \
