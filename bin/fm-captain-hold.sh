@@ -22,8 +22,8 @@
 # Usage:
 #   fm-captain-hold.sh hold <task-id> --reason <reason> \
 #     [--title <title>] [--repo <repo>] [--origin <origin-id> [--separate-gate]] \
-#     [--until YYYY-MM-DD] [--key <decision-key>]
-#   fm-captain-hold.sh answer <task-id> --decision-file <path> [--release]
+#     [--until YYYY-MM-DD] [--key <decision-key>] [--options <option-mapping>]
+#   fm-captain-hold.sh answer <task-id> --decision-file <path> [--release] [--options <option-mapping>]
 #   fm-captain-hold.sh pr-policy <task-id> <PR-url> <merged|closed|terminal> <close|release>
 #   fm-captain-hold.sh settle-pr <task-id> <PR-url>
 #   fm-captain-hold.sh answers [<legacy-origin> | --any-origin] [--for <task-id>] --source <provenance>   (keyed answers on stdin)
@@ -64,6 +64,12 @@
 # `--until` records the captain's own deferral date through `tasks-axi hold
 # --until`, so a "revisit later" answer is stored as a date instead of a live
 # card.
+# `--options` records the call's one option mapping (for example
+# `A=keep; B=scale; C=generate`) as the last line of the stored reason,
+# `Option mapping: <mapping>`, so the parent relay, `present`, and every board
+# that shows the reason show the same letters. A bare-letter answer is only
+# unambiguous against one mapping: a re-hold of the active call keeps the
+# recorded mapping, and one naming a different mapping is refused with both.
 #
 # `answer` records the captain's exact words and resolves the call in the same
 # act. It requires a non-empty captain decision file of at most 8192 bytes and
@@ -81,7 +87,9 @@
 # unfinished ordering normalization and
 # is idempotent only when its requested close mode
 # matches the newest record; a changed decision or a mode mismatch is rejected.
-# A re-held task may record a new answer on top. On a task already closed outside this script,
+# A re-held task may record a new answer on top. `answer --options` states the
+# mapping the answer was given against; one that differs from the call's
+# recorded mapping is refused with both, before anything is written. On a task already closed outside this script,
 # `answer` records the missing resolution block (the old `repair` path) only
 # when the task still carries the captain-hold provenance tasks-axi preserves
 # through a close, so an ordinary finished task cannot be dressed up as an
@@ -92,12 +100,14 @@
 # ONE KEYED-ANSWER INTAKE, FED BY EVERY CHANNEL.
 # "A keyed answer resolves its matching captain-held task" is a single
 # capability, owned here and nowhere else. `answers` reads
-# `<task-id>\t<answer>\t<label>[\t<mode>]` lines on stdin and resolves each named
+# `<task-id>\t<answer>\t<label>[\t<mode>[\t<option-mapping>]]` lines on stdin and resolves each named
 # task through the very same `answer` path above, so every guard applies
 # identically no matter which channel the answer arrived on. The key IS the
 # task id - no identity arithmetic. The optional fourth field selects the close:
 # empty or `done` completes the task, `release` lifts the hold so held work
-# resumes; anything else is skipped. A `release` line while the away-posture
+# resumes; anything else is skipped. The optional fifth field reaches `answer
+# --options`, so a channel that showed its own lettering is checked against the
+# recorded mapping. A `release` line while the away-posture
 # record exists is reported as `refused:` under the same attended-only rule as
 # `answer --release` and feeds nothing. A key that names no task, a task that is
 # not held for the captain, or a task already closed is reported as `skipped:`
@@ -301,8 +311,10 @@
 # `Captain hold key: <slug> (occurrence <n>)` body line, so every later
 # publication of that occurrence reads it from the task; a re-hold without
 # --key keeps an active occurrence's key, and a new occurrence falls back to
-# the derived key. Nothing records which key a held task stands for unless
-# --key says so, so the script never guesses one.
+# the mate's own open `needs-decision [key=<task-id>]` when its key is exactly
+# this task id, else to the derived key. Two keys for one question would let
+# the parent present and answer them with different lettering, and an equal key
+# is the mate naming this task, not a guess; any other key needs --key.
 # The hold or answer is already durable in the backlog, so a channel that
 # cannot be written is reported as `actionable:` on stderr rather than undoing
 # the record; bin/fm-inactive-reconcile.sh's diagnostics name a broken binding.
@@ -952,6 +964,31 @@ body_hold_key() {  # <decoded-task-body> <occurrence>
   printf '%s\n' "$1" | sed -n "s/^Captain hold key: \\([A-Za-z0-9._-]*\\) (occurrence $2)\$/\\1/p" | head -1
 }
 
+reason_option_mapping() {  # <decoded-reason>
+  printf '%s\n' "$1" | sed -n 's/^Option mapping: //p' | tail -1
+}
+
+recorded_option_mapping() {  # <show-output>
+  local decoded
+  decoded=$(printf '%s\n' "$1" | fm_hold_reason_decode_stream toon) \
+    || fail "the hold reason could not be decoded to read its option mapping"
+  reason_option_mapping "$(show_field_value "$decoded" hold_reason)"
+}
+
+refuse_conflicting_mapping() {  # <task-id> <recorded> <given>
+  [ -z "$2" ] || [ -z "$3" ] || [ "$2" = "$3" ] \
+    || fail "task $1 records option mapping '$2'; refusing the conflicting mapping '$3'"
+}
+
+# The mate's own open `needs-decision [key=<task-id>]` on its parent channel,
+# printed when present: that question and this hold are one call.
+open_parent_key_named() {  # <task-id>
+  local destination
+  destination=$(fm_parent_channel_destination "$FM_HOME" "$STATE" 2>/dev/null) || return 0
+  status_open_decisions "$destination" \
+    | awk -F '\t' -v k="$1" '$1 == k && $2 == "needs-decision" { print k; exit }'
+}
+
 task_identity() {
   local id=$1
   if task_show "$id"; then
@@ -1213,7 +1250,7 @@ EOF
 command_hold() {
   local id=${1:-} title='' reason='' repo='' origin='' until='' key='' show state existing_title body='' hold_kind hold_set occurrence
   local existing_hold_kind='' existing_held='' preserve_hold_set=0 stored_reason original_body='' hold_status=0
-  local separate_gate=0 duplicate
+  local separate_gate=0 duplicate options='' reason_mapping
   [ "$#" -ge 1 ] || { usage >&2; exit 2; }
   shift
   while [ "$#" -gt 0 ]; do
@@ -1224,6 +1261,7 @@ command_hold() {
       --origin) shift; origin=${1:-} ;;
       --until) shift; until=${1:-} ;;
       --key) shift; key=${1:-}; validate_slug key "$key" ;;
+      --options) shift; options=${1:-}; validate_one_line options "$options" ;;
       --separate-gate) separate_gate=1 ;;
       *) usage >&2; exit 2 ;;
     esac
@@ -1232,8 +1270,9 @@ command_hold() {
   validate_slug task-id "$id"
   [ "$separate_gate" -eq 0 ] || [ -n "$origin" ] || fail "--separate-gate needs --origin"
   [ -n "$reason" ] || fail "reason must not be empty"
-  # bin/fm-hold-reason-lib.sh owns the storage constraint and reversible encoding.
-  stored_reason=$(fm_hold_reason_encode "$reason") || fail "could not encode the hold reason"
+  reason_mapping=$(reason_option_mapping "$reason")
+  refuse_conflicting_mapping "$id" "$reason_mapping" "$options"
+  options=${options:-$reason_mapping}
   if [ -n "$origin" ]; then
     validate_slug origin-id "$origin"
   fi
@@ -1264,6 +1303,9 @@ command_hold() {
     existing_held=$(show_field_value "$show" held)
     if [ "$existing_hold_kind" = captain ] && [ "$existing_held" = yes ]; then
       preserve_hold_set=1
+      reason_mapping=$(recorded_option_mapping "$show")
+      refuse_conflicting_mapping "$id" "$reason_mapping" "$options"
+      options=${options:-$reason_mapping}
     fi
     if [ -n "$title" ]; then
       existing_title=$(show_field_value "$show" title)
@@ -1291,6 +1333,12 @@ command_hold() {
         || fail "could not create task $id"
     fi
   fi
+  if [ -n "$options" ]; then
+    reason=$(printf '%s\n' "$reason" | sed '/^Option mapping: /d')
+    reason=$(printf '%s\nOption mapping: %s' "$reason" "$options")
+  fi
+  # bin/fm-hold-reason-lib.sh owns the storage constraint and reversible encoding.
+  stored_reason=$(fm_hold_reason_encode "$reason") || fail "could not encode the hold reason"
   # A repeated hold may ask a different question even if it keeps its timestamp.
   rm -f -- "$DATA/$id/hold-pr-policy.json"
   # Publish the timestamp before the captain-hold annotation. A concurrent
@@ -1327,6 +1375,9 @@ command_hold() {
   [ -n "$(body_hold_set_timestamp "$(show_field_value "$show" body)")" ] \
     || fail "task $id lost its hold-set stamp while being held"
   occurrence=$(( $(resolution_record_count "$(show_field "$show" body)") + 1 ))
+  if [ -z "$key" ] && [ -z "$(body_hold_key "$(decode_shown_value "$(show_field "$show" body)")" "$occurrence")" ]; then
+    key=$(open_parent_key_named "$id")
+  fi
   if [ -n "$key" ]; then
     write_hold_annotation "$id" "$(show_field "$show" body)" key "$key (occurrence $occurrence)" || exit $?
     task_show_or_fail "$id" "task $id disappeared while recording its decision key"
@@ -1445,13 +1496,14 @@ remove_interrupted_answer_stamp() {  # <task-id>
 }
 
 command_answer() {
-  local id=${1:-} decision_file='' release=0 show state hold_kind body outcome recorded_mode occurrence
+  local id=${1:-} decision_file='' release=0 show state hold_kind body outcome recorded_mode occurrence options=''
   [ "$#" -ge 1 ] || { usage >&2; exit 2; }
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --decision-file) shift; decision_file=${1:-} ;;
       --release) release=1 ;;
+      --options) shift; options=${1:-}; validate_one_line options "$options" ;;
       *) usage >&2; exit 2 ;;
     esac
     shift
@@ -1515,6 +1567,7 @@ command_answer() {
   fi
 
   if [ "$hold_kind" = captain ]; then
+    refuse_conflicting_mapping "$id" "$(recorded_option_mapping "$show")" "$options"
     # Actively the captain's item (a date-expired hold keeps its annotations
     # and stays answerable). A matching record means an interrupted close to
     # finish; a different digest is a NEW answer on a re-held task and gets
@@ -1666,7 +1719,8 @@ sanitize_reconcile_provenance() {
 command_answers() {
   local origin='' source='' row rest key answer label mode id show state hold_kind body digest legacy_digest legacy_key
   local recorded_digest recorded_mode occurrence tmp err closed=0 skipped=0 reason release_flag tab=$'\t'
-  local resolve_rc for_task='' held_for
+  local resolve_rc for_task='' held_for options
+  local -a options_flag
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --source) shift; source=${1:-} ;;
@@ -1696,7 +1750,11 @@ command_answers() {
     answer=${rest%%"$tab"*}
     case "$rest" in *"$tab"*) rest=${rest#*"$tab"} ;; *) rest='' ;; esac
     label=${rest%%"$tab"*}
-    case "$rest" in *"$tab"*) mode=${rest#*"$tab"} ;; *) mode='' ;; esac
+    case "$rest" in *"$tab"*) rest=${rest#*"$tab"} ;; *) rest='' ;; esac
+    mode=${rest%%"$tab"*}
+    case "$rest" in *"$tab"*) options=${rest#*"$tab"} ;; *) options='' ;; esac
+    options_flag=()
+    [ -z "$options" ] || options_flag=(--options "$(sanitize_field "$options")")
     [ -n "${key:-}" ] || continue
     case "$key" in *[!A-Za-z0-9._-]*) continue ;; esac
     [ "${#key}" -le 128 ] || continue
@@ -1803,7 +1861,7 @@ command_answers() {
       continue
     fi
     # shellcheck disable=SC2086  # release_flag is empty or a single literal flag.
-    if "$0" answer "$id" --decision-file "$tmp" $release_flag </dev/null >/dev/null 2>"$err"; then
+    if "$0" answer "$id" --decision-file "$tmp" $release_flag ${options_flag[@]+"${options_flag[@]}"} </dev/null >/dev/null 2>"$err"; then
       # A parent-channel delivery problem is reported on stderr by the answer
       # path even when the close succeeded; keep it visible.
       [ ! -s "$err" ] || cat "$err" >&2
