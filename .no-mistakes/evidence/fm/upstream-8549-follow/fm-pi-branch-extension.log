@@ -1,6 +1,6 @@
 ok - fm_branch_outcomes and fm_branch_processed call headers match stock on Pi before and from 0.99
-ok - fm_branch_outcomes hides through ToolExecutionComponent while Calm-off and HTML export stay stock
-ok - the installed Pi still bounds the picker's list and ranks its search
+skip: installed @earendil-works/pi-coding-agent package not found
+skip: installed @earendil-works/pi-coding-agent package not found
 ok - branch owns accepted wakes with a stable prefix and deterministic verdict-driven delivery
 ok - a captain outcome reaches main's model as one typed, sequence-keyed processing request while routine notes stay plain
 ok - requested and unsolicited healthy outcomes keep distinct delivery and event ownership

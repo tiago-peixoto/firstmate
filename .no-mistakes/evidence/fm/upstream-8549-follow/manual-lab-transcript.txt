@@ -1,0 +1,105 @@
+### A. default (no config/result-replay): one-shot
+
+$ bin/fm-wake-drain.sh
+1796322543	1	signal	alpha.status	signal: alpha.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 219714.1796322543.JLNmpS
+wake annotation: latest wake-EVENT observed at drain, not current state: alpha.status: done: LAB_RESULT_ONE
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+alpha done: LAB_RESULT_ONE
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+1796322543	1	signal	alpha.status	signal: alpha.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 219714.1796322543.JLNmpS
+[exit 0]
+
+### B. opt in: touch config/result-replay, new completed result
+
+$ bin/fm-wake-drain.sh
+1796322543	1	signal	alpha.status	signal: alpha.status
+1796322548	2	signal	beta.status	signal: beta.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 219714.1796322543.JLNmpS
+wake annotation: unread wake-EVENT since last drain, not current state: beta.status: done: LAB_RESULT_TWO
+wake annotation: latest wake-EVENT observed at drain, not current state: beta.status: note: LAB_NOTE
+UNREAD STATUS (new since last drain, not re-printed after this presentation):
+beta note: LAB_NOTE
+[exit 0]
+
+### B2. second and third drain without acknowledgement
+
+$ bin/fm-wake-drain.sh
+1796322543	1	signal	alpha.status	signal: alpha.status
+1796322548	2	signal	beta.status	signal: beta.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 219714.1796322543.JLNmpS
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+beta done: LAB_RESULT_TWO
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+1796322543	1	signal	alpha.status	signal: alpha.status
+1796322548	2	signal	beta.status	signal: beta.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 219714.1796322543.JLNmpS
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+beta done: LAB_RESULT_TWO
+[exit 0]
+
+### C. adversarial: acknowledgement from a wrong generation
+
+$ bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 1.1.bogus
+wake drain: acknowledged wakes through 2 (2 row(s) consumed), but a newer recovery episode is pending; re-run bin/fm-wake-drain.sh and use the new WAKE_ACK_REQUIRED command
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+beta done: LAB_RESULT_TWO
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 219714.1796322543.JLNmpS
+[exit 0]
+
+### D. adversarial: partial acknowledgement (stops below presented row 2)
+
+$ bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 219714.1796322543.JLNmpS
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+[exit 0]
+
+### E. matching acknowledgement covering every presented row, then drain
+
+$ bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 219714.1796322543.JLNmpS
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+[exit 0]
+
+### F. removing the flag drops a held result at the next drain
+
+$ bin/fm-wake-drain.sh
+1796322575	3	signal	gamma.status	signal: gamma.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 309429.1796322575.TppWuW
+wake annotation: latest wake-EVENT observed at drain, not current state: gamma.status: done: LAB_RESULT_THREE
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+gamma done: LAB_RESULT_THREE
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+1796322575	3	signal	gamma.status	signal: gamma.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 309429.1796322575.TppWuW
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+gamma done: LAB_RESULT_THREE
+[exit 0]
+
+$ rm config/result-replay
+
+$ bin/fm-wake-drain.sh
+1796322575	3	signal	gamma.status	signal: gamma.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 309429.1796322575.TppWuW
+[exit 0]
+
+$ touch config/result-replay
+
+$ bin/fm-wake-drain.sh
+1796322575	3	signal	gamma.status	signal: gamma.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 309429.1796322575.TppWuW
+[exit 0]
+
+### NOTE on sections D and E above: the wrong-generation acknowledgement in section C had already consumed rows 1-2, so the drain then asked for --ack-through 0. The "--ack-through 1" call in section D therefore covered every presented row and correctly retired the result; it is not a partial acknowledgement. The true partial-acknowledgement case is in manual-lab-partial-ack.txt.

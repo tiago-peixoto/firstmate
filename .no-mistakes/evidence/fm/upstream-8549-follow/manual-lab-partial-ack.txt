@@ -1,0 +1,31 @@
+### D (fresh lab home, config/result-replay present): partial acknowledgement stops below presented row 2
+
+$ bin/fm-wake-drain.sh
+1796322620	1	signal	one.status	signal: one.status
+1796322620	2	signal	two.status	signal: two.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 377701.1796322620.OsiMAk
+wake annotation: latest wake-EVENT observed at drain, not current state: one.status: done: FIRST_ROW_RESULT
+wake annotation: latest wake-EVENT observed at drain, not current state: two.status: done: SECOND_ROW_RESULT
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+one done: FIRST_ROW_RESULT
+two done: SECOND_ROW_RESULT
+[exit 0]
+
+$ bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 377701.1796322620.OsiMAk
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+1796322620	2	signal	two.status	signal: two.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 377701.1796322620.OsiMAk
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+one done: FIRST_ROW_RESULT
+two done: SECOND_ROW_RESULT
+[exit 0]
+
+### then the full matching acknowledgement
+
+$ bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 377701.1796322620.OsiMAk
+[exit 0]
+
+$ bin/fm-wake-drain.sh
+[exit 0]
