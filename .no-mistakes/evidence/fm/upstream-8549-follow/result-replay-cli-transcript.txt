@@ -1,0 +1,92 @@
+=== A. gate OFF (default): one-shot presentation ===
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331158	1	signal	alpha.status	signal: alpha.status
+  stdout| wake annotation: latest wake-EVENT observed at drain, not current state: alpha.status: done: shipped PR 101
+  stdout| STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+  stdout| alpha done: shipped PR 101
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2532349.1796331158.Ow0NcI
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331158	1	signal	alpha.status	signal: alpha.status
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2532349.1796331158.Ow0NcI
+  rc=0
+
+$ bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2532349.1796331158.Ow0NcI
+  rc=0
+
+=== B. gate ON: result repeats until acknowledged ===
+$ touch $FM_HOME/config/result-replay
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331163	2	signal	beta.status	signal: beta.status
+  stdout| wake annotation: latest wake-EVENT observed at drain, not current state: beta.status: done: shipped PR 202
+  stdout| STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+  stdout| beta done: shipped PR 202
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331163	2	signal	beta.status	signal: beta.status
+  stdout| UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+  stdout| beta done: shipped PR 202
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331163	2	signal	beta.status	signal: beta.status
+  stdout| UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+  stdout| beta done: shipped PR 202
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO
+  rc=0
+--- adversarial: stale-generation acknowledgement must retire nothing ---
+
+$ bin/fm-wake-drain.sh --ack-through 0 --recovery-generation bogus-generation
+  stderr| wake drain: nothing was acknowledged through 0 (none of your presented wake rows is at or below it); the current wake is row 2: run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO after handling it
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331163	2	signal	beta.status	signal: beta.status
+  stdout| UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+  stdout| beta done: shipped PR 202
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO
+  rc=0
+--- matching acknowledgement ---
+
+$ bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 2540743.1796331163.DBBdJO
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  rc=0
+
+=== C. gate ON: a note stays one-shot, only done: repeats ===
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331175	3	signal	gamma.status	signal: gamma.status
+  stdout| wake annotation: unread wake-EVENT since last drain, not current state: gamma.status: done: built the report
+  stdout| wake annotation: latest wake-EVENT observed at drain, not current state: gamma.status: note: extra detail
+  stdout| UNREAD STATUS (new since last drain, not re-printed after this presentation):
+  stdout| gamma note: extra detail
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2551912.1796331175.CX2lAV
+  rc=0
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331175	3	signal	gamma.status	signal: gamma.status
+  stdout| UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+  stdout| gamma done: built the report
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2551912.1796331175.CX2lAV
+  rc=0
+--- removing the flag drops held results at the next drain ---
+$ rm $FM_HOME/config/result-replay
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331175	3	signal	gamma.status	signal: gamma.status
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2551912.1796331175.CX2lAV
+  rc=0
+$ touch $FM_HOME/config/result-replay
+
+$ bin/fm-wake-drain.sh
+  stdout| 1796331175	3	signal	gamma.status	signal: gamma.status
+  stderr| WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 2551912.1796331175.CX2lAV
+  rc=0
