@@ -1632,6 +1632,64 @@ test_secondmate_hold_key_closes_the_mates_own_decision() {
   pass "a keyed hold and its answer reopen and close the mate's own parent decision"
 }
 
+# A mate that asked `needs-decision [key=<task-id>]` and then holds that task
+# without --key must leave one relayed question, not a second
+# captain-hold-<task>-1 key the parent can present with its own lettering. The
+# hold records one option mapping with the question; every relayed line carries
+# it, and an answer or re-hold naming a different mapping is refused with both.
+test_secondmate_hold_keeps_one_question_and_one_option_mapping() {
+  local parent mate channel decision open out rc
+  parent=$(make_home options-parent)
+  mate="$TMP_ROOT/options-mate-home"
+  mkdir -p "$mate/data" "$mate/state" "$mate/config" "$mate/projects"
+  fm_test_tasks_toml "$mate/.tasks.toml"
+  printf 'options-mate\n' > "$mate/.fm-secondmate-home"
+  printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' "$parent" \
+    > "$mate/.fm-secondmate-parent"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$mate/data/backlog.md"
+  fm_fake_exit0 "$(fm_fakebin "$mate")" tmux treehouse no-mistakes gh gh-axi
+  channel="$parent/state/options-mate.status"
+  decision="$mate/decision.txt"
+
+  printf 'needs-decision [key=running-call] [at=%s]: which running frames? A keep, B scale, C generate\n' "$(date +%s)" > "$channel"
+  run_captain "$mate" hold running-call --title "Pick the running frames" --repo sample \
+    --reason "Which running frames should the walker use?" --options 'A=keep; B=scale; C=generate' >/dev/null \
+    || fail "mate hold with an option mapping failed"
+  assert_no_grep 'captain-hold-running-call' "$channel" "the hold relayed a second key for the mate's own question"
+  open=$(bash -c '. "$1"; status_open_decisions "$2"' _ "$ROOT/bin/fm-classify-lib.sh" "$channel")
+  assert_equals 1 "$(printf '%s\n' "$open" | grep -c .)" "one relayed question must stay one open decision"
+  assert_contains "$open" 'Option mapping: A=keep; B=scale; C=generate' "the relayed question must carry its recorded mapping"
+  out=$(run_captain "$mate" present running-call) || fail "present refused the open call"
+  assert_contains "$out" 'Option mapping: A=keep; B=scale; C=generate' "present must show the recorded mapping"
+
+  rc=0
+  out=$(run_captain "$mate" hold running-call --reason "Which running frames?" --options 'A=generate; B=scale; C=keep' 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "a re-hold with a conflicting mapping was accepted"
+  assert_contains "$out" 'A=keep; B=scale; C=generate' "the refusal must name the recorded mapping"
+  assert_contains "$out" 'A=generate; B=scale; C=keep' "the refusal must name the conflicting mapping"
+
+  printf 'A\n' > "$decision"
+  rc=0
+  out=$(run_captain "$mate" answer running-call --decision-file "$decision" --options 'A=generate; B=scale; C=keep' 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "an answer against a conflicting mapping was recorded"
+  assert_contains "$out" 'A=keep; B=scale; C=generate' "the answer refusal must name the recorded mapping"
+  assert_contains "$out" 'A=generate; B=scale; C=keep' "the answer refusal must name the answer's mapping"
+  run_captain "$mate" open running-call || fail "a refused answer closed the call"
+
+  rc=0
+  out=$(printf 'running-call\tA\tchat\t\tA=generate; B=scale; C=keep\n' \
+    | run_captain "$mate" answers --source chat 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "the keyed intake recorded an answer against a conflicting mapping"
+  assert_contains "$out" 'A=keep; B=scale; C=generate' "the keyed intake refusal must name the recorded mapping"
+  run_captain "$mate" open running-call || fail "a refused keyed answer closed the call"
+
+  run_captain "$mate" answer running-call --decision-file "$decision" --options 'A=keep; B=scale; C=generate' >/dev/null \
+    || fail "an answer with the recorded mapping was refused"
+  open=$(bash -c '. "$1"; status_open_decisions "$2"' _ "$ROOT/bin/fm-classify-lib.sh" "$channel")
+  assert_equals '' "$open" "the answer must close the one relayed question"
+  pass "a relayed question keeps one key and one option mapping across presentation and answers"
+}
+
 test_secondmate_reconcile_publishes_before_request_retirement() {
   local parent mate channel evidence out show rc request
   parent=$(make_home reconcile-parent-channel)
@@ -3109,6 +3167,7 @@ test_terminal_single_owner_status_decision_does_not_block_empty_inventory
 test_secondmate_hold_stays_in_authoritative_home
 test_secondmate_home_publishes_holds_and_answers
 test_secondmate_hold_key_closes_the_mates_own_decision
+test_secondmate_hold_keeps_one_question_and_one_option_mapping
 test_secondmate_reconcile_publishes_before_request_retirement
 test_bound_channel_answers_close_at_answer_time
 test_reconcile_never_closes_through_the_keyed_answer_intake
