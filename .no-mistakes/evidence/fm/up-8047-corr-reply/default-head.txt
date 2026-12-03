@@ -1,0 +1,350 @@
+=== home settings: none ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh <verb> <corr_id> <note...>
+  fm-secondmate-report.sh --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/none/parent
+  parent_status=WORK/none/parent/state/kid.status
+  phase=awaiting_report
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+$ fm-secondmate-report.sh --task repack done CORR answered
+error: corr_id must be 16 hex characters (got 'repack')
+exit=1
+$ fm-secondmate-report.sh done CORR answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (data/report.md via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md
+exit=0
+parent channel last line: done [corr=CORR]: data/report.md (via-helper)
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/none/parent
+  parent_status=WORK/none/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/none/parent
+  parent_status=WORK/none/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=confirmed
+  recovery_turn_seen_busy=0
+  request_summary=late reply
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0
+=== home settings: wait-no-turns ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh <verb> <corr_id> <note...>
+  fm-secondmate-report.sh --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/wait/parent
+  parent_status=WORK/wait/parent/state/kid.status
+  phase=awaiting_report
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+$ fm-secondmate-report.sh --task repack done CORR answered
+error: corr_id must be 16 hex characters (got 'repack')
+exit=1
+$ fm-secondmate-report.sh done CORR answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (data/report.md via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md
+exit=0
+parent channel last line: done [corr=CORR]: data/report.md (via-helper)
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/wait/parent
+  parent_status=WORK/wait/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/wait/parent
+  parent_status=WORK/wait/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=confirmed
+  recovery_turn_seen_busy=0
+  request_summary=late reply
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0
+=== home settings: fleet-ledger ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh <verb> <corr_id> <note...>
+  fm-secondmate-report.sh --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/ledger/parent
+  parent_status=WORK/ledger/parent/state/kid.status
+  phase=awaiting_report
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+$ fm-secondmate-report.sh --task repack done CORR answered
+error: corr_id must be 16 hex characters (got 'repack')
+exit=1
+$ fm-secondmate-report.sh done CORR answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (data/report.md via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md
+exit=0
+parent channel last line: done [corr=CORR]: data/report.md (via-helper)
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/ledger/parent
+  parent_status=WORK/ledger/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/ledger/parent
+  parent_status=WORK/ledger/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=confirmed
+  recovery_turn_seen_busy=0
+  request_summary=late reply
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0
+=== home settings: ready-after-green ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh <verb> <corr_id> <note...>
+  fm-secondmate-report.sh --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/green/parent
+  parent_status=WORK/green/parent/state/kid.status
+  phase=awaiting_report
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+$ fm-secondmate-report.sh --task repack done CORR answered
+error: corr_id must be 16 hex characters (got 'repack')
+exit=1
+$ fm-secondmate-report.sh done CORR answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (data/report.md via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md
+exit=0
+parent channel last line: done [corr=CORR]: data/report.md (via-helper)
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/green/parent
+  parent_status=WORK/green/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/green/parent
+  parent_status=WORK/green/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=confirmed
+  recovery_turn_seen_busy=0
+  request_summary=late reply
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0
+=== home settings: wait-no-turns fleet-ledger ready-after-green ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh <verb> <corr_id> <note...>
+  fm-secondmate-report.sh --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/all/parent
+  parent_status=WORK/all/parent/state/kid.status
+  phase=awaiting_report
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+$ fm-secondmate-report.sh --task repack done CORR answered
+error: corr_id must be 16 hex characters (got 'repack')
+exit=1
+$ fm-secondmate-report.sh done CORR answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md answered
+exit=0
+parent channel last line: done [corr=CORR]: answered (data/report.md via-helper)
+$ fm-secondmate-report.sh --doc done CORR data/report.md
+exit=0
+parent channel last line: done [corr=CORR]: data/report.md (via-helper)
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/all/parent
+  parent_status=WORK/all/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=
+  recovery_turn_seen_busy=0
+  request_summary=question
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+resolve exit=0
+record CORR:
+  corr_id=CORR
+  grace_secs=0
+  parent_home=WORK/all/parent
+  parent_status=WORK/all/parent/state/kid.status
+  phase=resolved
+  recovery_delivery_outcome=confirmed
+  recovery_turn_seen_busy=0
+  request_summary=late reply
+  resolved_via=helper
+  schema=fm-pending-reply.v1
+  task_id=kid
+  turn_seen_busy=0
+  wrong_home_first_sighting=
+  wrong_home_hits=0
+  wrong_home_sightings=
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0

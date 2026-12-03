@@ -1,7 +1,7 @@
-FM_TEST_BEGIN 2026-11-22T02:42:41Z tests/fm-brief.test.sh family=pure-contract-unit expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-03T11:05:58Z tests/fm-brief.test.sh family=pure-contract-unit expected_gate_skip=none
 ok - fm-brief: scaffolds leave the worker role scope to the launch boundary and keep the secondmate contract
 ok - fm-brief.sh: bash -n succeeds
-/tmp/fm-test-run.fr6crc/w1/tmp/fm-brief.H2eRGo/heredoc-in-substitution.sh:2
+/tmp/fm-test-run.bymNM2/w1/tmp/fm-brief.LHaDRV/heredoc-in-substitution.sh:2
 ok - fm-brief.sh: no heredoc is nested inside a command substitution (Bash 3.2 parse-safe)
 ok - fm-brief.sh: --help renders the complete header
 ok - fm-brief.sh: no-mistakes/direct-PR/local-only briefs generate cleanly
@@ -36,16 +36,17 @@ ok - fm-brief: without config/wait-no-turns the brief and drive text stay as the
 ok - fm-brief: inbox guidance explains marked synthetic terminators in every scaffold
 ok - fm-brief.sh: the home brief include lands last on ship and scout, verbatim, and fails closed
 ok - fm-brief.sh: --base-branch records the base, targets the PR at it, and is refused where no PR carries it
+ok - fm-brief.sh: --closes renders only when set, names the Closes line under pr=manual, and refuses everything but a positive number
 ok - fm-brief.sh: --branch-prefix omitted defaults every ship mode to fm/<task-id>
 ok - fm-brief.sh: a --branch-prefix override renders identically across every generated section
 ok - fm-brief.sh: an empty --branch-prefix override resolves to a bare <task-id> branch
 ok - fm-brief.sh: --branch-prefix is refused on scout and secondmate scaffolds
 ok - fm-brief.sh: --branch-prefix value is validated against embedded spaces and a leading dash
-Switched to a new branch '$(touch${IFS}/tmp/fm-test-run.fr6crc/w1/tmp/fm-brief.H2eRGo/branch-prefix-shell-safe-marker)brief-branch-safe-g3'
+Switched to a new branch '$(touch${IFS}/tmp/fm-test-run.bymNM2/w1/tmp/fm-brief.LHaDRV/branch-prefix-shell-safe-marker)brief-branch-safe-g3'
 ok - fm-brief.sh: ref-format-valid shell metacharacters stay literal in generated branch commands
 ok - fm-brief.sh: every crewmate scaffold forbids administering the shared worktree pool
-FM_TEST_END 2026-11-22T02:44:07Z tests/fm-brief.test.sh exit=0 duration_ms=86444 gate_skip=false
-FM_TEST_BEGIN 2026-11-22T02:44:07Z tests/fm-pending-reply.test.sh family=standalone expected_gate_skip=none
+FM_TEST_END 2026-12-03T11:06:24Z tests/fm-brief.test.sh exit=0 duration_ms=25163 gate_skip=false
+FM_TEST_BEGIN 2026-12-03T11:06:24Z tests/fm-pending-reply.test.sh family=standalone expected_gate_skip=none
 ok - unconfigured and existing-setting homes retain the original reply and record outputs
 ok - normal correlated reply resolves once (idempotent)
 ok - completed turn with no report triggers exactly one recovery
@@ -81,6 +82,7 @@ ok - backend busy/idle observation covers Pi/Claude paths without conversation s
 ok - tmux and zellij unknown states use bounded capture fallback
 ok - pending replies scope Kimi capture fallback by recorded harness
 ok - tick skips terminal records and reuses target observations
+ok - the tick checkpoints once per record it works, and only when asked
 ok - the tick leaves settled records alone and still does the selected records' work
 ok - correlations are reused only for matching open task records
 ok - tick end-to-end: miss -> one recovery -> escalate -> durable
@@ -102,11 +104,12 @@ ok - a reply with no child result, an unreadable one, or a path-shaped id record
 ok - a routine resolution records the child result without appending to the parent channel
 ok - an escalation closed by a helper reply records the child and its unfinished verdict in the close note
 ok - a hand-written line quoting a child result, or a no-child marker with a verdict, records unknown
+ok - the correlation id falls back to an available hasher without openssl
 ok - all pending-reply tests passed
-FM_TEST_END 2026-11-22T02:46:30Z tests/fm-pending-reply.test.sh exit=0 duration_ms=143269 gate_skip=false
-FM_TEST_SUMMARY total=2 failed=0 skipped_gate=0 duration_ms=230237
-FM_TEST_SUMMARY_FAMILY family=pure-contract-unit count=1 duration_ms=86444 failed=0
-FM_TEST_SUMMARY_FAMILY family=standalone count=1 duration_ms=143269 failed=0
-FM_TEST_SLOWEST rank=1 script=tests/fm-pending-reply.test.sh duration_ms=143269
-FM_TEST_SLOWEST rank=2 script=tests/fm-brief.test.sh duration_ms=86444
+FM_TEST_END 2026-12-03T11:08:15Z tests/fm-pending-reply.test.sh exit=0 duration_ms=110995 gate_skip=false
+FM_TEST_SUMMARY total=2 failed=0 skipped_gate=0 duration_ms=136415
+FM_TEST_SUMMARY_FAMILY family=pure-contract-unit count=1 duration_ms=25163 failed=0
+FM_TEST_SUMMARY_FAMILY family=standalone count=1 duration_ms=110995 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-pending-reply.test.sh duration_ms=110995
+FM_TEST_SLOWEST rank=2 script=tests/fm-brief.test.sh duration_ms=25163
 exit=0

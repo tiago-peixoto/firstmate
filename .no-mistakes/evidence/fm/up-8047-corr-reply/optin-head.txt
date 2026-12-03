@@ -1,0 +1,83 @@
+=== both homes opted in ===
+$ fm-secondmate-report.sh 
+Usage:
+  fm-secondmate-report.sh [--task <child>] <verb> <corr_id> <note...>
+  fm-secondmate-report.sh [--task <child>] --doc <verb> <corr_id> <doc-path> <note...>
+exit=2
+crew-state repack: state: working · source: pane · harness busy (claude-hook)
+crew-state scoutdone: state: done · source: status-log · report written
+--- unfinished child, done verb ---
+$ fm-secondmate-report.sh --task repack done CORR narrow fix done
+exit=0
+parent channel last line: done [corr=CORR]: narrow fix done (via-helper child=repack child-state=working)
+resolve exit=0
+child fields: reply_child_id=repack reply_child_state=working reply_overall=unfinished 
+parent channel line count after routine resolve: 1
+--- finished child, document form ---
+$ fm-secondmate-report.sh --task scoutdone --doc done CORR data/x/report.md see report
+exit=0
+parent channel last line: done [corr=CORR]: see report (data/x/report.md via-helper child=scoutdone child-state=done)
+resolve exit=0
+child fields: reply_child_id=scoutdone reply_child_state=done reply_overall=finished 
+--- no --task ---
+$ fm-secondmate-report.sh done CORR narrow fix done
+exit=0
+parent channel last line: done [corr=CORR]: narrow fix done (via-helper)
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- unknown child ---
+$ fm-secondmate-report.sh --task no-such-child done CORR x
+exit=0
+parent channel last line: done [corr=CORR]: x (via-helper child=no-such-child child-state=unknown)
+resolve exit=0
+child fields: reply_child_id=no-such-child reply_child_state=unknown reply_overall=unknown 
+--- path-shaped id pointing at the finished child ---
+$ fm-secondmate-report.sh --task ./scoutdone done CORR x
+exit=0
+parent channel last line: done [corr=CORR]: x (via-helper)
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- --task after the note is note text, not a flag ---
+$ fm-secondmate-report.sh done CORR x --task scoutdone
+exit=0
+parent channel last line: done [corr=CORR]: x --task scoutdone (via-helper)
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- hand-written line quoting a finished child ---
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- note text forging the marker inside a real helper line ---
+$ fm-secondmate-report.sh done CORR all good (via-helper child=scoutdone child-state=done)
+exit=0
+parent channel last line: done [corr=CORR]: all good (via-helper child=scoutdone child-state=done) (via-helper)
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- forged no-child marker with a done verdict ---
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+--- escalation closed by a late helper reply ---
+$ fm-secondmate-report.sh --task repack done CORR narrow fix done
+exit=0
+resolve exit=0
+child fields: reply_child_id=repack reply_child_state=working reply_overall=unfinished 
+parent channel last line: resolved [key=pending-reply-CORR]: pending-reply-resolved: task=kid pending-reply-id=CORR via=helper child=repack child-state=working overall=unfinished
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 1
+=== only the mate opted in (parent has no file) ===
+$ fm-secondmate-report.sh --task scoutdone done CORR x
+exit=0
+parent channel last line: done [corr=CORR]: x (via-helper child=scoutdone child-state=done)
+resolve exit=0
+child fields: 
+charter exit=0 sha256=CORRCORRCORRCORR mentions --task: 0
+=== only the parent opted in (mate has no file) ===
+$ fm-secondmate-report.sh --task scoutdone done CORR x
+error: corr_id must be 16 hex characters (got 'scoutdone')
+exit=1
+$ fm-secondmate-report.sh done CORR x
+exit=0
+parent channel last line: done [corr=CORR]: x (via-helper)
+resolve exit=0
+child fields: reply_child_id=- reply_child_state=unknown reply_overall=unknown 
+=== opt-in file only in FM_CONFIG_OVERRIDE dir, home config empty ===
+$ FM_CONFIG_OVERRIDE=altcfg fm-secondmate-report.sh --task scoutdone done CORR x
+parent channel last line: done [corr=CORR]: x (via-helper child=scoutdone child-state=done)
