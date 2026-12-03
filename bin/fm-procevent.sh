@@ -34,6 +34,11 @@
 #            staged `--agent-reply-file` is handed to the adapter's
 #            `deliver-reply` under the source lock once the task is eligible,
 #            so a refused arm never posts it and a failed post publishes no registration.
+#            A task with no metadata has finished, so it is still refused, but
+#            the refusal files the queued backlog item board-<source-id> that
+#            names the board; a source whose owner has no metadata may be taken
+#            over by any task with a valid endpoint, so that item's worker
+#            replies and re-arms the board under its own id.
 # register-extension
 #            Resolve an explicitly enabled home-local process-event-adapter/1
 #            binding, verify its package and handshake, and record the source
@@ -640,10 +645,23 @@ cmd_register() {
   printf 'registered: %s (%s)\n' "$id" "$adapter"
 }
 
+# Queue the backlog item that continues a board whose owner task finished, and
+# print its id. Idempotent per board: an existing item is reused.
+file_board_continuation() {  # <source-id> <finished-task> <artifact>
+  local item="board-$1"
+  FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" show "$item" >/dev/null 2>&1 \
+    || FM_HOME="$FM_HOME" "$SCRIPT_DIR/fm-tasks-axi.sh" add "$item" \
+      "Continue the review board that task $2 left open" --queue \
+      --body "Task $2 owned the Lavish review board $3 as process-event source $1 and finished, so the captain's comments there reach no worker. The worker dispatched for this item reads the waiting round, then replies and re-arms the board with bin/fm-procevent-lavish.sh arm $3 --for $item --agent-reply-file <reply>." \
+      >/dev/null 2>&1 \
+    || return 1
+  printf '%s\n' "$item"
+}
+
 cmd_register_task() {
   local adapter=${1-} id=${2-} task=${3-} sep=${4-} result pending pending_adapter
   local reply_source='' reply_dest='' stale arg i adopting=0 pending_owner prior_record=''
-  local pending_rounds=0 delivered
+  local pending_rounds=0 delivered taking_over=0
   local -a argv=() kept=()
   shift 4 2>/dev/null || usage
   [ "$adapter" = lavish ] || die "register-task is reserved for the Lavish adapter"
@@ -658,8 +676,13 @@ cmd_register_task() {
   done
   [ -f "$(adapter_script "$adapter")" ] || die "no installed adapter for: $adapter"
   state_root_bind create || die "cannot safely prepare the process-event state root"
-  fm_backend_validate_task_endpoint "$STATE/$task.meta" "$task" >/dev/null \
-    || die "cannot own a board for task $task; its captured feedback would reach no endpoint"
+  if ! fm_backend_validate_task_endpoint "$STATE/$task.meta" "$task" >/dev/null; then
+    if [ ! -e "$STATE/$task.meta" ] && [ ! -L "$STATE/$task.meta" ] \
+      && pending=$(file_board_continuation "$id" "$task" "${argv[2]-}"); then
+      die "cannot own a board for task $task: it has no metadata, so it has finished; queued task $pending continues this board, and its worker replies and re-arms with: fm-procevent-lavish.sh arm ${argv[2]-<board>} --for $pending --agent-reply-file <reply>"
+    fi
+    die "cannot own a board for task $task; its captured feedback would reach no endpoint"
+  fi
   (umask 077; mkdir -p "$REG") || die "cannot prepare the process-event registry"
   fm_procevent_source_lock_acquire "$id" || die "cannot lock the source"
   if [ -e "$(source_file "$id")" ] || [ -L "$(source_file "$id")" ]; then
@@ -667,11 +690,17 @@ cmd_register_task() {
       fm_procevent_source_lock_release "$id"
       die "cannot task-own firstmate-registered source $id; firstmate is the holder"
     fi
-    if [ "$(source_owner_task "$id")" != "$task" ]; then
-      reply_source=$(source_owner_task "$id")
-      fm_procevent_source_lock_release "$id"
-      die "cannot replace task-owned source $id owned by task $reply_source; steer that task to re-arm its board"
+    reply_source=$(source_owner_task "$id")
+    if [ "$reply_source" != "$task" ]; then
+      # An owner with no metadata has finished; its board would otherwise
+      # never wake anyone again, so a live task may continue it.
+      if [ -e "$STATE/$reply_source.meta" ] || [ -L "$STATE/$reply_source.meta" ]; then
+        fm_procevent_source_lock_release "$id"
+        die "cannot replace task-owned source $id owned by task $reply_source; steer that task to re-arm its board"
+      fi
+      taking_over=1
     fi
+    reply_source=''
   else
     adopting=1
   fi
@@ -691,7 +720,7 @@ cmd_register_task() {
       die "cannot re-arm terminal Lavish result $pending; stop and conclude the review"
     fi
   done < <(source_pending "$id")
-  if [ "$adopting" -eq 0 ] && [ "$pending_rounds" -eq 0 ]; then
+  if [ "$adopting" -eq 0 ] && [ "$taking_over" -eq 0 ] && [ "$pending_rounds" -eq 0 ]; then
     fm_procevent_source_lock_release "$id"
     die "cannot re-arm source $id: task $task already holds this board and no captured round is waiting to be acknowledged"
   fi
