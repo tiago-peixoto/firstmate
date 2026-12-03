@@ -1,0 +1,79 @@
+### 1. failed run then LATER SUCCESS on same head
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:02:00Z","completedAt":"2026-01-01T00:03:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : clean head=<sha>; (exit 0)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: []
+
+### 2a. later run FAILS
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:02:00Z","completedAt":"2026-01-01T00:03:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2b. later run IN_PROGRESS
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"IN_PROGRESS","conclusion":null,"startedAt":"2026-01-01T00:02:00Z","completedAt":null}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2c. later run QUEUED
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"QUEUED","conclusion":null,"startedAt":null,"completedAt":null}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2d. green run UNDATED
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"SUCCESS","startedAt":null,"completedAt":"2026-01-01T00:03:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2e. green run TIED with failed run start
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:03:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2f. adversarial: green run started BEFORE the failed run (latest is red)
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2025-12-31T23:00:00Z","completedAt":"2025-12-31T23:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Full suite]
+
+### 2g. adversarial: a DIFFERENT check (Lint) is red beside a superseded Full suite
+rollup.state=FAILURE mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+    {"__typename":"CheckRun","name":"Full suite","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:02:00Z","completedAt":"2026-01-01T00:03:00Z"}
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  gate @base   : unclean: CI is failure on head 9bbbfd0d61e2; (exit 3)
+  merge guard github_checks_not_green @target: exit 0, not green: [Lint]
+
+### control: single green check, rollup SUCCESS
+rollup.state=SUCCESS mergeStateStatus=CLEAN contexts:
+    {"__typename":"CheckRun","name":"Lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:01:00Z"}
+  gate @target : clean head=<sha>; (exit 0)
+  gate @base   : clean head=<sha>; (exit 0)
+  merge guard github_checks_not_green @target: exit 0, not green: []
+
