@@ -1,0 +1,49 @@
+== A. flag absent: count-based alert after two busy deferrals ==
+  busy-state: 001.msg 2 1796268212
+  wake: 1796268214	1	stale	lab:fm-t1	stale: lab:fm-t1 (unread firstmate instruction: stuck-busy after 2 consecutive busy-deferred due doorbells; /tmp/fm-lab.f92RnK/state/t1.inbox/001.msg stays unhandled and no doorbell was typed; inspect the worker)
+  PASS: one alert at 2 deferrals
+  PASS: nothing typed into busy worker
+  worker pane now: worker running a long turn|BUSYTOKEN active|
+  typed into worker: []
+== B. flag present, FM_BUSY_TURN_MAX_SECS=20: silent before bound across a watcher restart, one alert after ==
+  t+7s busy-state: 001.msg 4 1796268216 wakes=0
+  PASS: no alert at 4 deferrals (count bound of 2 passed)
+  first watcher killed; starting a fresh watcher
+  (restarted watcher reported "check: rearm-resurface " and exited; re-arming)
+  t+13s busy-state: 001.msg 6 1796268216 wakes=0
+  PASS: fresh watcher kept the durable busy-run start 1796268216
+  PASS: still silent before the bound
+  alert at t+22s: 1796268237	1	stale	lab:fm-t1	stale: lab:fm-t1 (unread firstmate instruction: stuck-busy after 21s and 10 consecutive busy-deferred due doorbells; /tmp/fm-lab.MjyMaK/state/t1.inbox/001.msg stays unhandled and no doorbell was typed; inspect the worker)
+  PASS: one alert naming busy time 21s and 10 deferred doorbells
+  PASS: a later watcher did not repeat the alert
+  PASS: unread instruction still in the inbox
+  PASS: nothing typed into busy worker
+  worker pane now: worker running a long turn|BUSYTOKEN active|
+  typed into worker: []
+== C. flag present, default bound (3600s): silent, then a fresh watcher alerts from a durable start 3601s old ==
+  PASS: no alert at 5 deferrals under default bound
+  backdated durable busy-state: 001.msg 5 1796264653
+  (restarted watcher reported "check: rearm-resurface " and exited; re-arming)
+  wake: 1796268258	1	stale	lab:fm-t1	stale: lab:fm-t1 (unread firstmate instruction: stuck-busy after 3605s and 6 consecutive busy-deferred due doorbells; /tmp/fm-lab.sfXJoB/state/t1.inbox/001.msg stays unhandled and no doorbell was typed; inspect the worker)
+  PASS: one alert at the 3600s bound with time and count
+  worker pane now: worker running a long turn|BUSYTOKEN active|
+  typed into worker: []
+== D. flag present: an allowed check and an acknowledgement each reset the busy record ==
+  busy-state before idle: 001.msg 3 1796268262
+  worker went idle; typed into worker: [: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 't1.inbox' steering inbox, read and act on each in numeric order, then mv each into its handled/.]
+  PASS: allowed check rang the doorbell
+  PASS: allowed check cleared the busy record
+  busy again, busy-state: 001.msg 1 1796268276
+  PASS: new busy run restarted count and start (1796268262 -> 1796268276)
+  after acknowledgement busy-state: [] wakes=0
+  PASS: acknowledgement cleared the busy record
+  PASS: no alert raised
+  worker pane now: worker running a long turn|BUSYTOKEN active|
+  typed into worker: [: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 't1.inbox' steering inbox, read and act on each in numeric order, then mv each into its handled/.]
+== E. flag present, unreadable bound FM_BUSY_TURN_MAX_SECS=1h: alerts once instead of never ==
+  wake: 1796268284	1	stale	lab:fm-t1	stale: lab:fm-t1 (unread firstmate instruction: stuck-busy after 0s and 1 consecutive busy-deferred due doorbells; /tmp/fm-lab.lv4z6d/state/t1.inbox/001.msg stays unhandled and no doorbell was typed; inspect the worker)
+  PASS: one stuck-busy alert
+  PASS: not repeated
+  worker pane now: worker running a long turn|BUSYTOKEN active|
+  typed into worker: []
+RESULT: 0 failure(s)
