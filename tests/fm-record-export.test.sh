@@ -614,13 +614,15 @@ test_archive_revalidates_sources_immediately_before_publication() {
 
   run_export "$home" archive-task task-a > "$home/archive.out" 2> "$home/archive.err" &
   archive_pid=$!
-  while [ -e "$archive/inbox/00000.msg" ]; do
+  # Removal walks the directory in listing order, which is not name order, so
+  # waiting for one named file can wait past the final source comparison.
+  while [ "$(find "$archive/inbox" -maxdepth 1 -name '*.msg' 2>/dev/null | wc -l)" -ge 10000 ]; do
     kill -0 "$archive_pid" 2>/dev/null || break
     wait_count=$((wait_count + 1))
     [ "$wait_count" -le 1000 ] || break
     sleep 0.01
   done
-  [ ! -e "$archive/inbox/00000.msg" ] \
+  [ "$(find "$archive/inbox" -maxdepth 1 -name '*.msg' 2>/dev/null | wc -l)" -lt 10000 ] \
     || { wait "$archive_pid" || true; fail "archive did not begin replacing its stale partial generation"; }
   printf 'changed after final comparison\n' >> "$home/state/task-a.status"
   wait "$archive_pid" || rc=$?
