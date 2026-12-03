@@ -1279,22 +1279,22 @@ chmod +x "$ORPHAN_BIN/lavish-axi"
 ORPHAN_ART="$TMP_ROOT/orphan-board.html"
 printf '<h1>orphan</h1>\n' > "$ORPHAN_ART"
 lavish_session "$ORPHAN_ART"
-orphan_id=$("$ROOT/bin/fm-procevent-lavish.sh" source-id "$ORPHAN_ART")
+finished_id=$("$ROOT/bin/fm-procevent-lavish.sh" source-id "$ORPHAN_ART")
 fm_test_track_procevent_home "$HORPHAN"
 new_task_endpoint "$HORPHAN" worker-4
 PATH="$ORPHAN_BIN:$PATH" FM_HOME="$HORPHAN" \
   "$ROOT/bin/fm-procevent-lavish.sh" arm "$ORPHAN_ART" --for worker-4 >/dev/null
 (umask 077; mkdir -p "$HORPHAN/state/procevent-inbox")
 chmod 0700 "$HORPHAN/state/procevent-inbox"
-printf 'worker-4\n' > "$HORPHAN/state/procevent-inbox/$orphan_id.1.owner-task"
-chmod 0600 "$HORPHAN/state/procevent-inbox/$orphan_id.1.owner-task"
+printf 'worker-4\n' > "$HORPHAN/state/procevent-inbox/$finished_id.1.owner-task"
+chmod 0600 "$HORPHAN/state/procevent-inbox/$finished_id.1.owner-task"
 touch "$ORPHAN_TRIGGER"
-PATH="$ORPHAN_BIN:$PATH" pe "$HORPHAN" start "$orphan_id" >/dev/null 2>&1 || true
-wait_for "$HORPHAN/state/procevent-inbox/$orphan_id.1.result" \
+PATH="$ORPHAN_BIN:$PATH" pe "$HORPHAN" start "$finished_id" >/dev/null 2>&1 || true
+wait_for "$HORPHAN/state/procevent-inbox/$finished_id.1.result" \
   || fail "an owner sidecar with no committed result wedged the next capture of its source"
 wait_for "$HORPHAN/state/worker-4.inbox/001.msg" \
   || fail "the recovered capture did not reach its owning worker's steering inbox"
-[ -f "$HORPHAN/state/procevent-inbox/$orphan_id.1.result" ] \
+[ -f "$HORPHAN/state/procevent-inbox/$finished_id.1.result" ] \
   || fail "an owner sidecar with no committed result wedged the next capture of its source"
 [ -f "$HORPHAN/state/worker-4.inbox/001.msg" ] \
   || fail "the recovered capture did not reach its owning worker's steering inbox"
@@ -2345,10 +2345,10 @@ for _ in $(seq 1 50); do kill -0 "$orphan_leader" 2>/dev/null || break; sleep 0.
 kill -0 "$orphan_leader" 2>/dev/null && fail "the runner leader survived SIGKILL"
 kill -0 -"$orphan_leader" 2>/dev/null || fail "fixture invalid: the owned child group did not survive the leader"
 
-orphan_out=$(pe "$HG" reconcile)
+finished_out=$(pe "$HG" reconcile)
 kill -0 -"$orphan_leader" 2>/dev/null \
-  || fail "reconcile signalled an ambiguous leaderless process group: $orphan_out"
-assert_contains "$orphan_out" "started=0" \
+  || fail "reconcile signalled an ambiguous leaderless process group: $finished_out"
+assert_contains "$finished_out" "started=0" \
   "reconcile does not replace an ambiguous leaderless generation"
 [ -e "$FM_PROCEVENT_CLAIM_ROOT/orphan-src.claim" ] \
   || fail "refusing ambiguous cleanup must preserve the claim"
@@ -2362,7 +2362,7 @@ assert_absent "$ORPHAN_OVERLAP" "no replacement source starts while the leaderle
 orphan_token=$(sed -n '3p' "$FM_PROCEVENT_CLAIM_ROOT/orphan-src.claim")
 [ -n "$orphan_token" ] || fail "could not read the leaderless claim's token"
 [ "$(stranded_wake_count "$HG" orphan-src)" = 1 ] \
-  || fail "reconcile stranded a leaderless source without announcing it: $orphan_out"
+  || fail "reconcile stranded a leaderless source without announcing it: $finished_out"
 [ "$(stranded_wake_keys "$HG" orphan-src)" = "procevent:orphan-src:stranded:$orphan_token" ] \
   || fail "the stranded wake is not keyed by source and claim generation: $(stranded_wake_keys "$HG" orphan-src)"
 orphan_wake=$(stranded_wake_payloads "$HG" orphan-src)
@@ -5328,6 +5328,77 @@ PATH="$REPLY_FAIL/bin:$PATH" FM_HOME="$REPLY_FAIL/home" \
   "$ROOT/bin/fm-procevent-lavish.sh" retire "$reply_fail_art" >/dev/null 2>&1 || true
 touch "$REPLY_FAIL/release"
 pass "an arm refused for ownership, round, or endpoint never posts its reply"
+
+# A board whose owner task finished keeps its captured nonterminal round, but
+# the owner's endpoint is gone: arming it for that owner must still refuse, yet
+# file a queued continuation task, and that task's own arm must pass owner
+# validation, post the reply, acknowledge the round, and listen again.
+if command -v tasks-axi >/dev/null 2>&1; then
+  FINISHED="$TMP_ROOT/finished-owner-board"
+  mkdir -p "$FINISHED/bin" "$FINISHED/home/state" "$FINISHED/home/data"
+  export FINISHED
+  fm_test_tasks_toml "$FINISHED/home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$FINISHED/home/data/backlog.md"
+  cat > "$FINISHED/bin/lavish-axi" <<'SH'
+#!/usr/bin/env bash
+set -eu
+case "${1-}" in
+  --version) printf '0.1.80\n' ;;
+  reply) printf '%s\n' "$(cat -- "$4")" >> "$FINISHED/replies" ;;
+  poll)
+    if mkdir "$FINISHED/fed" 2>/dev/null; then
+      printf 'session:\n  status: feedback\nprompts[1]{uid,prompt,selector,tag,text}:\n  "","one more frame please","","message",""\n'
+      exit 0
+    fi
+    while [ ! -e "$FINISHED/release" ]; do sleep 0.02; done
+    exit 1
+    ;;
+  *) exit 2 ;;
+esac
+SH
+  chmod +x "$FINISHED/bin/lavish-axi"
+  finished_art="$FINISHED/board.html"
+  printf '<h1>orphaned board</h1>\n' > "$finished_art"
+  lavish_session "$finished_art"
+  finished_id=$("$ROOT/bin/fm-procevent-lavish.sh" source-id "$finished_art")
+  fm_test_track_procevent_home "$FINISHED/home"
+  new_task_endpoint "$FINISHED/home" finished-owner
+  PATH="$FINISHED/bin:$PATH" FM_HOME="$FINISHED/home" \
+    "$ROOT/bin/fm-procevent-lavish.sh" arm "$finished_art" --for finished-owner >/dev/null \
+    || fail "the owner could not arm its board"
+  wait_for "$FINISHED/home/state/procevent-inbox/$finished_id.1.result" \
+    || fail "the captain's comment on the owned board was not captured"
+  rm -f "$FINISHED/home/state/finished-owner.meta"
+  printf 'frame added\n' > "$FINISHED/reply-file"
+  finished_rc=0
+  finished_out=$(PATH="$FINISHED/bin:$PATH" FM_HOME="$FINISHED/home" \
+    "$ROOT/bin/fm-procevent-lavish.sh" arm "$finished_art" --for finished-owner \
+    --agent-reply-file "$FINISHED/reply-file" 2>&1) || finished_rc=$?
+  [ "$finished_rc" -ne 0 ] || fail "an arm for a finished owner was accepted"
+  assert_contains "$finished_out" "board-$finished_id" \
+    "the finished owner's arm named no continuation task: $finished_out"
+  [ ! -s "$FINISHED/replies" ] || fail "an arm for a finished owner posted its reply"
+  FM_HOME="$FINISHED/home" "$ROOT/bin/fm-tasks-axi.sh" show "board-$finished_id" --full \
+    > "$FINISHED/continuation" 2>&1 || fail "no continuation task was filed: $(cat "$FINISHED/continuation")"
+  assert_contains "$(cat "$FINISHED/continuation")" "$(perl -MCwd=realpath -e 'print realpath(shift)' "$finished_art")" \
+    "the continuation task does not name the board"
+  new_task_endpoint "$FINISHED/home" "board-$finished_id"
+  PATH="$FINISHED/bin:$PATH" FM_HOME="$FINISHED/home" \
+    "$ROOT/bin/fm-procevent-lavish.sh" arm "$finished_art" --for "board-$finished_id" \
+    --agent-reply-file "$FINISHED/reply-file" >/dev/null 2>"$FINISHED/rearm.err" \
+    || fail "the continuation task could not reply and re-arm: $(cat "$FINISHED/rearm.err")"
+  [ "$(cat "$FINISHED/replies")" = 'frame added' ] || fail "the continuation re-arm did not post the reply once"
+  pe "$FINISHED/home" list | awk -v id="$finished_id" '$1 == id { print $3 }' | grep -q "task:board-$finished_id/" \
+    || fail "the board is not owned by the continuation task: $(pe "$FINISHED/home" list)"
+  pe "$FINISHED/home" handled "$finished_id" 1 2>&1 | grep -q '^already-handled:' \
+    || fail "the continuation re-arm did not acknowledge the captured round"
+  touch "$FINISHED/release"
+  PATH="$FINISHED/bin:$PATH" FM_HOME="$FINISHED/home" \
+    "$ROOT/bin/fm-procevent-lavish.sh" retire "$finished_art" >/dev/null 2>&1 || true
+  pass "a finished owner's board is continued by a filed task that replies and re-arms"
+else
+  echo "skip: tasks-axi not found; the finished-owner continuation is not exercised"
+fi
 
 # Direct poll callers use the same synchronous reply command on new Lavish builds.
 POLL_REPLY="$TMP_ROOT/poll-reply"
