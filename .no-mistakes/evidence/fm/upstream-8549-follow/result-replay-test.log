@@ -1,0 +1,14 @@
+ok - an unacknowledged completed result repeats with config/result-replay and stays one-shot without it
+ok - the replay stays inside 4000 bytes on whole characters, and omitted results outlive the acknowledgement
+ok - the matching acknowledgement retires the result and the next drain is silent
+ok - an empty-queue completion repeats with its own acknowledgement and then stays silent
+ok - ordinary notes keep their one-shot presentation with the gate on
+ok - an acknowledgement retires only results presented before it, never a later append
+ok - a replaced status log neither loses the pending result nor lets its receipt acknowledge new bytes
+ok - a drain between removing a status log and installing its replacement repeats and keeps the pending result
+ok - the branch reader neither creates nor retires main's pending results
+ok - an acknowledgement from an earlier episode cannot retire a newer result
+ok - an acknowledgement that stops below a presented row leaves that row's result repeating
+ok - replay keeps the four newest results per task and names the dropped count
+ok - a completed result printed by a turn-end annotation repeats even when a note follows it
+ok - an acknowledgement retires the result it checked and keeps one saved before its removal
