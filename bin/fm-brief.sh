@@ -14,7 +14,7 @@
 # charters still use a single `{TASK}` charter fill. Firstmate may adjust other
 # sections when the task genuinely deviates (e.g. working an existing external
 # PR instead of shipping a new one).
-# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--branch-prefix <prefix>] [--base-branch <branch>] [--forge <none|gerrit|forgejo|external> [--shape squash]] [--pr <auto|manual>] [--closes <issue>] [--herdr-lab]
+# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--branch-prefix <prefix>] [--base-branch <branch>] [--forge <none|gerrit|forgejo|external> [--shape squash]] [--pr <auto|manual>] [--closes <issue>] [--validation-limits <list>] [--herdr-lab]
 #        fm-brief.sh <task-id> <repo-name> --scout [--base-branch <branch>] [--herdr-lab]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #   --scout writes the scout contract instead: the deliverable is a report at
@@ -108,6 +108,11 @@
 # it in the task record, and bin/fm-promote.sh takes it the same way. Without the
 # flag the brief is unchanged. Ship-only; bin/fm-dod-lib.sh's fm_closes_valid
 # owns where it is accepted: no-mistakes with no forge only.
+# --validation-limits <list> names, comma-separated, what no validation or
+# repair round of the task may do: no-build, no-launch, no-private-key. The
+# Definition of done then holds the worker to them in every round. Ship-only,
+# and refused for a no-mistakes ship, whose pipeline cannot hold its own Test
+# step to them; bin/fm-dod-lib.sh's fm_validation_limits_words owns that rule.
 # --project <dir> is the task's project directory, used to detect when a ship
 # brief would publish to firstmate's own repository: for such a task this
 # scaffold refuses a publishing mode that the home's role or recorded consent
@@ -263,6 +268,8 @@ UPSTREAM_CONSENT=
 UPSTREAM_CONSENT_SET=0
 CLOSES=
 CLOSES_SET=0
+LIMITS=
+LIMITS_SET=0
 PROJECT_DIR=
 PROJECT_DIR_SET=0
 POS=()
@@ -281,6 +288,7 @@ for a in "$@"; do
       pr) PR_TEXT=$a; PR_TEXT_SET=1 ;;
       upstream-consent) UPSTREAM_CONSENT=$a; UPSTREAM_CONSENT_SET=1 ;;
       closes) CLOSES=$a; CLOSES_SET=1 ;;
+      validation-limits) LIMITS=$a; LIMITS_SET=1 ;;
       project) PROJECT_DIR=$a; PROJECT_DIR_SET=1 ;;
       *) echo "error: internal parser state for --$want_value" >&2; exit 1 ;;
     esac
@@ -308,6 +316,8 @@ for a in "$@"; do
     --upstream-consent=*) UPSTREAM_CONSENT=${a#--upstream-consent=}; UPSTREAM_CONSENT_SET=1 ;;
     --closes) want_value="closes" ;;
     --closes=*) CLOSES=${a#--closes=}; CLOSES_SET=1 ;;
+    --validation-limits) want_value="validation-limits" ;;
+    --validation-limits=*) LIMITS=${a#--validation-limits=}; LIMITS_SET=1 ;;
     --project) want_value="project" ;;
     --project=*) PROJECT_DIR=${a#--project=}; PROJECT_DIR_SET=1 ;;
     # yolo never reaches the worker: it is firstmate's merge authority, not a
@@ -400,6 +410,10 @@ if [ "$KIND" != ship ]; then
     echo "error: --closes applies only to ship briefs; a scout publishes nothing and a charter is not a delivery contract" >&2
     exit 1
   }
+  [ "$LIMITS_SET" -eq 0 ] || {
+    echo "error: --validation-limits applies only to ship briefs" >&2
+    exit 1
+  }
 fi
 if [ "$CLOSES_SET" -eq 1 ]; then
   [ -n "$CLOSES" ] || {
@@ -407,6 +421,9 @@ if [ "$CLOSES_SET" -eq 1 ]; then
     exit 1
   }
   fm_closes_valid "$CLOSES" "$MODE" "$FORGE" "fm-brief.sh --closes" || exit 1
+fi
+if [ "$LIMITS_SET" -eq 1 ]; then
+  LIMITS=$(fm_validation_limits_words "$LIMITS" "$MODE" "fm-brief.sh --validation-limits") || exit 1
 fi
 if [ "$UPSTREAM_CONSENT_SET" -eq 1 ]; then
   [ -n "$UPSTREAM_CONSENT" ] || {
@@ -930,7 +947,7 @@ case "$MODE" in
     ;;
 esac
 RULE1=$(fm_ship_rule_one "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH") || exit 1
-DOD=$(fm_dod_block "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH" "$UPSTREAM_CONSENT" "$PR_TEXT" "$CLOSES") || exit 1
+DOD=$(fm_dod_block "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH" "$UPSTREAM_CONSENT" "$PR_TEXT" "$CLOSES" "$LIMITS") || exit 1
 
 cat > "$BRIEF" <<EOF
 You are a crewmate: an autonomous worker agent managed by firstmate. Work on your own; do not wait for a human.
