@@ -316,6 +316,8 @@ WATCH_HOME_EXISTED=0
 . "$SCRIPT_DIR/fm-pending-reply-lib.sh"
 # shellcheck source=bin/fm-busy-lib.sh
 . "$SCRIPT_DIR/fm-busy-lib.sh"
+# shellcheck source=bin/fm-agent-process-lib.sh
+. "$SCRIPT_DIR/fm-agent-process-lib.sh"
 # Steering-inbox loss detection: bin/fm-task-inbox-lib.sh owns the record,
 # doorbell, re-ring ladder, and unavailable-endpoint contracts; this watcher
 # supplies their live endpoint and busy checks plus wake emission
@@ -454,6 +456,7 @@ TURNEND_CHURN_ABSORB_SECS=${FM_TURNEND_CHURN_ABSORB_SECS:-900}  # longest a task
 # daemon owns triage, so this watcher reverts to one-shot (enqueue + exit on every
 # wake) and never double-triages - and never runs the costly provably-working read.
 STALE_ESCALATE_SECS=${FM_STALE_ESCALATE_SECS:-240}  # idle secs before a provably-working stale escalates as a possible wedge
+JOB_WAIT_SECS=3600  # how far ahead a job wait the watcher records sets its until time
 # A busy pane is unconditional proof of liveness with no built-in duration bound,
 # so a hung foreground call can remain hidden even while its rendered busy
 # footer changes every poll. BUSY_TURN_MAX_SECS bounds how long any busy pane
@@ -2093,6 +2096,53 @@ wedge_dead_record() {  # <window> <since-file> <triage-label> <idle-age> <pane-h
   wake "$reason"
 }
 
+# The worker's own running job, looked for only where a wedge alarm is about to
+# fire: a shell whose parent is this task's agent, meaning an agent-named process
+# (fm_agent_process_classify_name) whose cwd is the task worktree. Harnesses run
+# each tool command through such a shell, so one still alive while the pane sits
+# quiet is a job the worker started and is waiting on, even when it never
+# declared that wait. Prints "<pid> <comm>" of the first one found.
+# shortcut: reads /proc/<pid>/cwd, so without /proc it finds nothing and the lane escalates as before; read cwd through lsof if non-Linux fleets need it.
+wedge_live_job() {  # <task> -> "<pid> <comm>" on stdout
+  local task=$1 wt pids pid comm pcomm
+  wt=$(fm_meta_get "$STATE/$task.meta" worktree)
+  [ -n "$wt" ] && wt=$(cd "$wt" 2>/dev/null && pwd -P) || return 1
+  pids=$(find /proc -mindepth 2 -maxdepth 2 -name cwd \( -lname "$wt" -o -lname "$wt/*" \) 2>/dev/null \
+    | awk -F/ '{ printf "%s ", $3 }')
+  [ -n "$pids" ] || return 1
+  while read -r pid comm pcomm; do
+    [ "$(fm_agent_process_classify_name "$comm")" = shell ] || continue
+    [ "$(fm_agent_process_classify_name "$pcomm")" = agent ] || continue
+    printf '%s %s' "$pid" "$comm"
+    return 0
+  done < <(LC_ALL=C ps -e -o pid=,ppid=,comm= 2>/dev/null | awk -v cwd="$pids" '
+    { pid = $1; ppid = $2; $1 = $2 = ""; c = $0; sub(/^ +/, "", c); gsub(/ /, "_", c)
+      name[pid] = c; parent[pid] = ppid }
+    END { n = split(cwd, a, " "); for (i = 1; i <= n; i++) want[a[i]] = 1
+          for (p in parent) if (parent[p] in want) print p, name[p], name[parent[p]] }')
+  return 1
+}
+
+# Record the job wedge_live_job found as the worker's own [wait=job] pause, the
+# declaration its brief asks for, so the lane moves to the declared-wait recheck
+# at that until time instead of a possible-wedge alarm every STALE_ESCALATE_SECS.
+# The line is this home's bookkeeping, so it is self-announced rather than woken
+# on. A pane with no live job, or a line that cannot be written, returns 1 and
+# escalates on the unchanged ladder; the escalation counter is left alone.
+wedge_record_job_wait() {  # <window> <since-file> <triage-label> <idle-age> <task>
+  local win=$1 since_file=$2 label=$3 age=$4 task=$5 job at until rc=0
+  local verb=${FM_CLASSIFY_PAUSED_VERB:-$FM_CLASSIFY_PAUSED_VERB_DEFAULT}
+  job=$(wedge_live_job "$task") || return 1
+  at=$(( $(date +%s) + JOB_WAIT_SECS + 59 ))
+  until=$(date -u -d "@$at" +%Y-%m-%dT%H:%MZ 2>/dev/null || date -u -r "$at" +%Y-%m-%dT%H:%MZ 2>/dev/null) || return 1
+  fm_wake_status_append_self_announced "$STATE" "$STATE/$task.status" \
+    "$verb: [wait=job] the watcher found the worker's job still running (pid ${job%% *}, ${job#* }) at the wedge threshold until $until" || rc=$?
+  [ "$rc" -le 1 ] || return 1
+  clear_write_tracking "$(window_key "$win")"
+  date +%s > "$since_file"
+  triage_log "recorded a job wait for $label (live job pid ${job%% *}, idle ${age}s): $win"
+}
+
 # A guard file is trusted only when it is a regular file, not a symlink, owned
 # by the watcher's own user, and writable by nobody else, so no other account
 # can choose what this watcher executes.
@@ -2381,6 +2431,9 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
           return 0
         fi
         if wedge_dead_record "$win" "$since_file" "$label" "$age" "$hash" "$task"; then
+          return 0
+        fi
+        if wedge_record_job_wait "$win" "$since_file" "$label" "$age" "$task"; then
           return 0
         fi
         if wedge_defer_validating "$win" "$since_file" "$label" "$age" "$task"; then
