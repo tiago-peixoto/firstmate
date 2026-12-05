@@ -1695,6 +1695,49 @@ test_base_branch_is_rendered_and_bounded() {
   pass "fm-brief.sh: --base-branch records the base, targets the PR or local landing at it, and is refused only on a forge"
 }
 
+# --validation-limits declares what no validation round of the task may do.
+# The worker running its own validation obeys them in every round; the
+# no-mistakes Test step cannot be held to them, so that pairing is refused
+# instead of shipped with a limit the pipeline would ignore.
+test_validation_limits_hold_every_round_and_refuse_no_mistakes() {
+  local home out rc brief mode
+  home="$TMP_ROOT/limits-home"
+  mkdir -p "$home/data"
+
+  for mode in direct-PR local-only; do
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "brief-limits-$mode" some-proj --mode "$mode" \
+      --validation-limits no-build,no-launch,no-private-key >/dev/null 2>&1 \
+      || fail "$mode --validation-limits should scaffold"
+    brief="$home/data/brief-limits-$mode/brief.md"
+    assert_grep 'Validation limits: no-build no-launch no-private-key' "$brief" \
+      "$mode: the brief does not record the validation limits"
+    assert_grep 'every validation and repair round of this task' "$brief" \
+      "$mode: the limits are not kept across repair rounds"
+    assert_grep 'never build the app, never launch the app, never read or use a private key' "$brief" \
+      "$mode: the limits are not spelled out"
+  done
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-limits-none some-proj --mode direct-PR >/dev/null 2>&1 \
+    || fail "direct-PR without --validation-limits should scaffold"
+  ! grep -q 'Validation limits' "$home/data/brief-limits-none/brief.md" \
+    || fail "a brief without --validation-limits mentions validation limits"
+
+  while IFS='|' read -r label args expect; do
+    [ -n "$label" ] || continue
+    # shellcheck disable=SC2086 # The row's arguments must split into words.
+    out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-limits-bad some-proj $args 2>&1); rc=$?
+    expect_code 1 "$rc" "$label must be refused"
+    assert_contains "$out" "$expect" "$label was refused without its reason"
+    [ ! -e "$home/data/brief-limits-bad/brief.md" ] || fail "$label left a brief behind"
+  done <<'ROWS'
+no-mistakes|--mode no-mistakes --validation-limits no-build|missing no-mistakes capability: a run-level validation limit
+no-mistakes manual|--mode no-mistakes --pr manual --validation-limits no-private-key|belong in the project's .no-mistakes.yaml test.instructions on its default branch
+unknown limit|--mode direct-PR --validation-limits no-network|unknown validation limit 'no-network'
+empty|--mode direct-PR --validation-limits=|requires at least one limit
+scout|--scout --validation-limits no-build|applies only to ship briefs
+ROWS
+  pass "fm-brief.sh: --validation-limits hold in every round and refuse a no-mistakes ship"
+}
+
 # --closes carries the issue a no-mistakes ship fixes. Set, the brief tells the
 # worker to pass --closes on every run it starts and, when the worker owns the PR
 # body, to write a plain Closes line; unset, the brief carries no trace of it.
@@ -2175,6 +2218,7 @@ test_wait_no_turns_absent_keeps_the_previous_brief
 test_inbox_guidance_explains_marked_body_terminator
 test_home_brief_include_is_appended_last
 test_base_branch_is_rendered_and_bounded
+test_validation_limits_hold_every_round_and_refuse_no_mistakes
 test_closes_is_rendered_only_when_set
 test_ship_branch_prefix_defaults_to_legacy_fm
 test_ship_branch_prefix_override_is_consistent_across_modes
