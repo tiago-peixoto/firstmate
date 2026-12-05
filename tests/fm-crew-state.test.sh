@@ -908,6 +908,52 @@ test_stale_blocked_superseded() {
   pass "stale blocked over active run is superseded"
 }
 
+# A keyed blocker records a safety deviation the run's green result does not
+# answer: on one signed-feed delivery the checks went green while the worker's
+# repeated-build-deviation blocker was still open, and the task read as ready.
+# Both readings must stay visible, and only a resolution carrying that exact key
+# lets the green run read done. An unkeyed blocker keeps the ordinary
+# superseded reading.
+test_green_run_keeps_an_open_keyed_blocker() {
+  local d out label log
+  while IFS='|' read -r label log; do
+    [ -n "$label" ] || continue
+    reset_fakes
+    d=$(new_case "green-blocker-$label")
+    make_repo_on_branch "$d/wt" fm/feat-sf
+    make_fakebin "$d" >/dev/null
+    fm_write_meta "$d/state/feat-sf.meta" "window=fm:fm-feat-sf" "worktree=$d/wt" "kind=ship"
+    printf '%b' "$log" > "$d/state/feat-sf.status"
+    FM_FAKE_AXI_STATUS="$(run_passed fm/feat-sf)"
+    out=$(run_crew_state "$d" feat-sf)
+    case "$label" in
+      resolved)
+        assert_contains "$out" "state: done" "$label: the matching resolution must let the green run read done"
+        assert_not_contains "$out" "repeated-build-deviation" "$label: a resolved blocker must not linger in the reading"
+        ;;
+      unkeyed)
+        assert_contains "$out" "state: done" "$label: an unkeyed blocker keeps the ordinary superseded reading"
+        assert_contains "$out" "status-log superseded (run done)" "$label: the unkeyed supersede note changed"
+        ;;
+      *)
+        assert_contains "$out" "state: blocked" "$label: a green run must not read done over an open keyed blocker"
+        assert_contains "$out" "open blocker [key=repeated-build-deviation]: test step announced a forbidden app build again" \
+          "$label: the open blocker is not reported"
+        assert_contains "$out" "ready waits for a resolved line carrying key repeated-build-deviation" \
+          "$label: the reading does not name the resolution ready waits for"
+        assert_contains "$out" "run passed" "$label: the green run reading is not kept beside the blocker"
+        assert_contains "$out" "pr=https://github.com/o/r/pull/1" "$label: the PR link was dropped"
+        ;;
+    esac
+  done <<'ROWS'
+open|working: started\nblocked [key=repeated-build-deviation]: test step announced a forbidden app build again\n
+other-key-resolved|blocked [key=repeated-build-deviation]: test step announced a forbidden app build again\nblocked [key=flaky-lint]: lint flaked\nresolved [key=flaky-lint]: rerun passed\n
+resolved|blocked [key=repeated-build-deviation]: test step announced a forbidden app build again\nresolved [key=repeated-build-deviation]: captain accepted the build-free validation\n
+unkeyed|working: started\nblocked: waiting on review answer\n
+ROWS
+  pass "a green run keeps an open keyed blocker until its own resolution"
+}
+
 # A crew whose drive call timed out or was killed by its harness command limit
 # routinely blocks claiming the pipeline died. The daemon accepts `respond`
 # immediately and runs the fix round in the background, so such a claim over a
@@ -7324,6 +7370,7 @@ done
 test_active_run_is_authoritative
 test_stale_needs_decision_superseded
 test_stale_blocked_superseded
+test_green_run_keeps_an_open_keyed_blocker
 test_daemon_claim_over_live_run_reads_run_alive
 test_socket_refusal_over_stale_fixing_run_reports_blocked
 test_socket_refusal_over_terminal_run_reports_blocked
