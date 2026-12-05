@@ -458,7 +458,7 @@ test_clear_requires_every_piece_of_evidence() {
   printf 'some-task %s\n' "$gone" > "$S2"
   out=$(clear_as_firstmate --slot "$S2" --owner-ended); rc=$?
   expect_code 3 "$rc" "a plain file written just now must not be cleared"
-  assert_contains "$out" "changed 0s ago" "clear did not refuse a fresh plain file on its age"
+  assert_contains "$out" "within the 600s bound" "clear did not refuse a fresh plain file on its age"
   touch -t 202001010000 "$S2"
   out=$(clear_as_firstmate --slot "$S2"); rc=$?
   expect_code 3 "$rc" "an old plain file must not clear before firstmate confirms its owner ended"
