@@ -689,7 +689,7 @@ test_claude_hooks_preserve_local_settings() {
     .disabledMcpjsonServers == ["postgres-dev"] and
     .permissions == {"allow":["Bash(ls)"]}' "$settings" >/dev/null \
     || fail "claude spawn lost project settings while installing hooks"
-  jq -e '.hooks | keys == ["SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"]' "$settings" >/dev/null \
+  jq -e '.hooks | keys == ["PreToolUse", "SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"]' "$settings" >/dev/null \
     || fail "claude spawn must replace the previous hooks"
   pass "claude spawn preserves project settings and replaces only hooks"
 }
@@ -730,7 +730,7 @@ test_claude_hooks_seed_primary_local_settings() {
     .disabledMcpjsonServers == ["postgres-dev"] and
     .permissions == {"allow":["Bash(ls)"]}' "$settings" >/dev/null \
     || fail "claude spawn did not seed the worker copy from the primary clone's settings"
-  jq -e '.hooks | keys == ["SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"]' "$settings" >/dev/null \
+  jq -e '.hooks | keys == ["PreToolUse", "SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"]' "$settings" >/dev/null \
     || fail "seeded claude settings must carry exactly the fleet hooks"
   cmp -s "$prior" "$primary" || fail "claude spawn changed the primary clone's settings"
   pass "claude spawn seeds a copy without settings from the primary clone, then installs hooks"

@@ -6956,7 +6956,11 @@ BUSY_GEN=
       j_stop=$(json_escape "${stop_turnend}$busy_cmd_prefix idle $busy_suffix --event stop 2>/dev/null || true")
       stop_entry="\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_stop\"}]}],"
     fi
-    hooks_json="\"hooks\":{\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_submit\"}]}],${stop_entry}\"StopFailure\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_stopfail\"}]}],\"SessionEnd\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_sessionend\"}]}]}"
+    # The private-email guard rides the same per-worker settings, because the
+    # tracked .claude/settings.json copy stays inert under FM_TASK_ID and a
+    # worker on any other project never loads it at all.
+    j_email=$(json_escape "FM_CONFIG_OVERRIDE=$(shell_quote "$CONFIG") exec $(shell_quote "$FM_ROOT/bin/fm-private-email-pretool-check.sh")")
+    hooks_json="\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|WebSearch|WebFetch\",\"hooks\":[{\"type\":\"command\",\"command\":\"$j_email\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_submit\"}]}],${stop_entry}\"StopFailure\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_stopfail\"}]}],\"SessionEnd\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$j_sessionend\"}]}]}"
     if [ "$KIND" = secondmate ]; then
       session_keys='"feedbackDrafts":"off",'
       if [ "$KEEP_AI_TRAILERS" != 1 ]; then
