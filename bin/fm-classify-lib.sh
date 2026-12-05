@@ -1279,13 +1279,29 @@ EOF
 # recovery and a fire-and-forget retry ring consult this set and leave a task
 # alone while it is non-empty.
 status_own_open_decisions() {  # <status-file>
+  status_open_decisions "$1" | _fm_own_decision_lines
+}
+
+# Filters "<key>\t<verb>\t<note>" lines on stdin to the task's own, by the key
+# prefixes status_own_open_decisions names.
+_fm_own_decision_lines() {
   local line prefix
-  status_open_decisions "$1" | while IFS= read -r line || [ -n "$line" ]; do
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -n "$line" ] || continue
     for prefix in ${FM_CLASSIFY_RESERVED_KEY_PREFIXES:-$FM_CLASSIFY_RESERVED_KEY_PREFIXES_DEFAULT} remote-reply-continuity- captain-hold-; do
       case "$line" in "$prefix"*) continue 2 ;; esac
     done
     printf '%s\n' "$line"
   done
+}
+
+# Filters status_open_decisions lines on stdin to the task's own explicitly
+# keyed `blocked` records. A green run does not answer one of these: on one
+# signed-feed delivery the checks went green with a repeated-build-deviation
+# blocker still open, so a caller that lets a run supersede the status log keeps
+# these until a line carrying the key closes them. An unkeyed blocker is not one.
+status_keyed_blockers() {
+  _fm_own_decision_lines | awk -F '\t' '$2 == "blocked" && $1 != "default"'
 }
 
 # 0 when the fold above still holds at least one decision OPENED by
