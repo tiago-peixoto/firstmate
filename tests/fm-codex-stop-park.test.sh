@@ -743,8 +743,12 @@ test_competing_resume_waits_for_the_lock_claim() {
 # that gap, the resumed Codex 0.173 session re-registers, and the first park
 # its Stop arms must queue the event durably, re-enter the owning session once,
 # and present it once as an open captain decision. A re-armed park stays quiet.
+# The drain refuses to acknowledge a decision that is neither resolved nor held,
+# so the session holds it for the captain between presenting and acknowledging
+# the wake; a resolution would append a status line and wake the session again.
 test_gap_event_after_an_expired_checkpoint_reenters_the_session_once() {
   local real home out log ack status
+  command -v tasks-axi >/dev/null 2>&1 || { echo "skip: tasks-axi not found"; return 0; }
   real="$TMP_ROOT/real-code"
   mkdir -p "$real"
   git init -q "$real"
@@ -753,6 +757,9 @@ test_gap_event_after_an_expired_checkpoint_reenters_the_session_once() {
   cp -R "$ROOT/bin" "$ROOT/docs" "$real/"
   home=$(make_home gap-event opted-in)
   rm -f "$home/state/fixture-task.meta"
+  mkdir -p "$home/data"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
   printf 'kind=ship\nmode=no-mistakes\n' > "$home/state/qitt.meta"
   printf 'working [at=%s]: building the review\n' "$(date +%s)" > "$home/state/qitt.status"
   status=0
@@ -761,7 +768,7 @@ test_gap_event_after_an_expired_checkpoint_reenters_the_session_once() {
   [ "$status" -eq 0 ] || [ "$status" -eq 124 ] \
     || fail "fixture: the foreground checkpoint failed ($status): $(cat "$home/checkpoint.out")"
   FM_HOME="$home" "$real/bin/fm-wake-drain.sh" > "$home/drain0.out" 2>&1
-  ack=$(sed -n 's/^WAKE_ACK_REQUIRED: after handling completes run //p' "$home/drain0.out")
+  ack=$(sed -n 's/^WAKE_ACK_REQUIRED: .* completes run //p' "$home/drain0.out")
   [ -z "$ack" ] || (cd "$real" && FM_HOME="$home" bash -c "$ack") >> "$home/drain0.out" 2>&1 \
     || fail "fixture: could not acknowledge the checkpoint's wake: $(cat "$home/drain0.out")"
   [ ! -e "$home/state/.watch.lock/pid" ] || fail "fixture: a watcher outlived the expired checkpoint"
@@ -771,7 +778,8 @@ test_gap_event_after_an_expired_checkpoint_reenters_the_session_once() {
     "$PARK" --capable; echo "capable=$?"
     printf "%s" "$PAYLOAD" | "$PARK"; echo "stop=$?"
     "$REAL/bin/fm-wake-drain.sh" > "$FM_HOME/drain1.out" 2>&1
-    ack=$(sed -n "s/^WAKE_ACK_REQUIRED: after handling completes run //p" "$FM_HOME/drain1.out")
+    "$REAL/bin/fm-captain-hold.sh" hold qitt --title "Review ready" --reason "review ready for the captain" --repo sample >/dev/null
+    ack=$(sed -n "s/^WAKE_ACK_REQUIRED: .* completes run //p" "$FM_HOME/drain1.out")
     [ -n "$ack" ] && (cd "$REAL" && bash -c "$ack") >> "$FM_HOME/drain1.out" 2>&1 && echo "acked=0"
     "$REAL/bin/fm-wake-drain.sh" > "$FM_HOME/drain2.out" 2>&1
     printf "%s" "$PAYLOAD" | "$PARK" &

@@ -529,7 +529,7 @@ NUDGE = 'Run ' + chr(96) + 'bin/fm-session-start.sh' + chr(96) + ' now, exactly 
 DIGEST = 'bin/fm-session-start.sh > state/lab-manual-digest 2>&1'
 DRAIN = ('out=$(bin/fm-wake-drain.sh 2>&1); '
          'printf "%s\\n" "$out"; '
-         'ack=$(printf "%s\\n" "$out" | sed -n "s/^WAKE_ACK_REQUIRED: after handling completes run //p" | tail -n 1); '
+         'ack=$(printf "%s\\n" "$out" | sed -n "s/^WAKE_ACK_REQUIRED: .* completes run //p" | tail -n 1); '
          '[ -z "$ack" ] || $ack')
 requests = []
 
