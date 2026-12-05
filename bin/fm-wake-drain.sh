@@ -1009,7 +1009,8 @@ fi
 
 # A needs-decision is handled once its key is resolved (including an answer
 # relayed with bin/fm-send.sh --resolve-key, or a verified captain-held
-# transfer), or once its task or key is held for the captain. Acknowledging the
+# transfer), or once its task or key is held for the captain, here or in the
+# second mate home that raised it. Acknowledging the
 # wake of one that is none of these leaves the decision only in chat, so main's
 # acknowledgement is refused, naming each such key, and nothing is consumed.
 refuse_unhandled_decisions() {  # <newline-separated signal sources>
@@ -1022,6 +1023,11 @@ refuse_unhandled_decisions() {  # <newline-separated signal sources>
     open=$(status_open_decisions "$source") || return 1
     while IFS=$(printf '\t') read -r key verb note; do
       [ "$verb" = needs-decision ] || continue
+      # A second mate holds its calls in its own backlog, which main cannot
+      # read; its channel line from fm-captain-hold.sh hold is the proof.
+      case "$note" in
+        'captain hold '*) ! grep -qx 'kind=secondmate' "${source%.status}.meta" 2>/dev/null || continue ;;
+      esac
       held_rc=0
       FM_HOME=$FM_HOME "$SCRIPT_DIR/fm-captain-hold.sh" open "$task" >/dev/null 2>&1 || held_rc=$?
       [ "$held_rc" -ne 0 ] || continue
