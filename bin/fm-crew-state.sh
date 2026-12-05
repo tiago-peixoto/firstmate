@@ -199,8 +199,12 @@
 #      hide a declaration. Ship/scout terminal declarations supersede stale log
 #      decisions. If it says needs-decision/blocked but
 #      the run-step shows the run moved on, the log is deterministically stale and
-#      is flagged superseded. A genuinely parked run plus a needs-decision log
-#      agree, and are reported as parked. A `blocked:` line that reports a
+#      is flagged superseded - except that a ship or scout's open keyed blocker
+#      (status_keyed_blockers) outlives a green run: the done reading
+#      then reads blocked, naming the blocker and the key its resolution must
+#      carry beside the done reading. A genuinely
+#      parked run plus a needs-decision log agree, and are reported as parked.
+#      A `blocked:` line that reports a
 #      refused or missing daemon socket remains blocked even if an attributed
 #      run record is stale or terminal, for as long as that blocker is still the
 #      log's latest event; this reconciliation runs BEFORE rule 2b, so that
@@ -287,11 +291,25 @@ case "$NM_TIMEOUT" in ''|*[!0-9]*) NM_TIMEOUT=10 ;; esac
 FM_CREW_STATE_RUNS_LIMIT=${FM_CREW_STATE_RUNS_LIMIT:-200}
 case "$FM_CREW_STATE_RUNS_LIMIT" in ''|*[!0-9]*) FM_CREW_STATE_RUNS_LIMIT=200 ;; esac
 SEP=' · '
+OPEN_KEYED_BLOCKERS=
 
-# Emit the one canonical line and exit 0. Detail is optional.
+# Emit the one canonical line and exit 0. Detail is optional. A done reading
+# with an open keyed blocker (status_keyed_blockers) reads blocked and
+# keeps the done reading after the blocker, so the line ends as it would have.
 emit() {  # <state> <source> [detail]
-  local line="state: $1${SEP}source: $2"
-  [ -n "${3:-}" ] && line="$line${SEP}$3"
+  local state=$1 detail=${3:-} line key verb note held=''
+  if [ "$state" = 'done' ] && [ -n "$OPEN_KEYED_BLOCKERS" ]; then
+    while IFS=$'\t' read -r key verb note; do
+      held="${held}open blocker [key=$key]: $note; ready waits for a resolved line carrying key $key$SEP"
+    done <<EOF
+$OPEN_KEYED_BLOCKERS
+EOF
+    state=blocked
+    detail="$held$detail"
+    detail=${detail%"$SEP"}
+  fi
+  line="state: $state${SEP}source: $2"
+  [ -n "$detail" ] && line="$line${SEP}$detail"
   printf '%s\n' "$line"
   exit 0
 }
@@ -399,6 +417,9 @@ else
   [ -n "$LOG_LINE" ] || LOG_LINE=$(status_current_line "$LOG" "$KIND")
 fi
 LOG_VERB=$(status_line_verb "$LOG_LINE")
+case "$KIND" in
+  ship|scout) OPEN_KEYED_BLOCKERS=$(printf '%s\n' "$open_decisions" | status_keyed_blockers) ;;
+esac
 
 # --- remote secondmate: the true source is the remote endpoint ---------------
 # A remote mate's recorded worktree and backend target live on its own host, so
@@ -1572,7 +1593,7 @@ if [ "$HAVE_RUN" = 1 ]; then
           else
             RUN_DETAIL="$RUN_DETAIL${SEP}status-log superseded by active run"
           fi
-        else
+        elif [ "$RUN_STATE" != 'done' ] || [ -z "$OPEN_KEYED_BLOCKERS" ]; then
           RUN_DETAIL="$RUN_DETAIL${SEP}status-log superseded (run $RUN_STATE)"
         fi
       fi
