@@ -441,6 +441,79 @@ test_ack_accepts_a_needs_decision_held_under_its_key() {
   pass "drain: a needs-decision held under its key but not its task can be acknowledged"
 }
 
+# A second mate holds its calls in its own backlog, which main cannot read, so
+# main sees the hold only as the line `fm-captain-hold.sh hold` publishes on
+# the mate's parent channel. <route> is local or remote.
+make_held_secondmate_case() {  # <case-name> <mate-id> <route>
+  local dir mate=$2 route=$3 home
+  dir=$(make_case "$1")
+  home="$dir/mate-home"
+  mkdir -p "$dir/data" "$dir/config" "$home/state" "$home/data" "$home/config"
+  fm_test_tasks_toml "$dir/.tasks.toml"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$dir/data/backlog.md"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
+  printf 'kind=secondmate\n' > "$dir/state/$mate.meta"
+  if [ "$route" = local ]; then
+    printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' "$dir" > "$home/.fm-secondmate-parent"
+  else
+    printf 'schema=fm-secondmate-parent.v1\nroute=remote\n' > "$home/.fm-secondmate-parent"
+  fi
+  printf '%s\n' "$mate" > "$home/.fm-secondmate-home"
+  FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" FM_CONFIG_OVERRIDE="$home/config" \
+    "$ROOT/bin/fm-captain-hold.sh" hold x --title "Pick the API shape" --reason "REST or RPC" --repo sample >/dev/null \
+    || fail "the second mate could not hold task x in its own backlog"
+  # The remote status mirror copies the mate's channel into main's stream.
+  [ "$route" = local ] || cat "$home/state/parent-replies.status" >> "$dir/state/$mate.status"
+  grep -F 'needs-decision [key=captain-hold-x-1]' "$dir/state/$mate.status" >/dev/null \
+    || fail "the mate's hold did not reach main's view of its channel: $(cat "$dir/state/$mate.status" 2>&1)"
+  append_wake "$dir/state" signal "$mate.status" 'needs-decision [key=captain-hold-x-1]' \
+    || fail "queueing the decision wake failed"
+  printf '%s' "$dir"
+}
+
+ack_held_secondmate_decision() {  # <case-name> <mate-id> <route>
+  local dir state ack args
+  command -v tasks-axi >/dev/null 2>&1 || { echo "skip: tasks-axi not found"; return 0; }
+  dir=$(make_held_secondmate_case "$@") || return 1
+  state="$dir/state"
+  FM_HOME="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" > "$dir/out" 2> "$dir/err" || fail "drain failed"
+  ack=$(ack_command_from "$dir/err")
+  [ -n "$ack" ] || fail "the drain printed no acknowledgement command: $(cat "$dir/err")"
+  read -r -a args <<<"${ack#bin/fm-wake-drain.sh }"
+  FM_HOME="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" "${args[@]}" > "$dir/ack.out" 2> "$dir/ack.err" \
+    || fail "a decision the $3 second mate holds in its own backlog must be acknowledgeable: $(cat "$dir/ack.err")"
+  pass "drain: a needs-decision a $3 second mate holds for the captain in its own home can be acknowledged"
+}
+
+test_ack_accepts_a_decision_a_local_secondmate_holds() {
+  ack_held_secondmate_decision ack-local-mate-held mate1 local
+}
+
+test_ack_accepts_a_decision_a_remote_secondmate_holds() {
+  ack_held_secondmate_decision ack-remote-mate-held mate2 remote
+}
+
+# Only a second mate's channel carries another home's holds: a worker's own
+# line shaped like one is still main's to hold or answer.
+test_ack_refuses_a_worker_line_shaped_like_a_mate_hold() {
+  local dir state ack args rc
+  dir=$(make_case ack-worker-hold-shape)
+  state="$dir/state"
+  mkdir -p "$dir/data"
+  printf 'kind=ship\n' > "$state/task4.meta"
+  printf 'needs-decision [key=captain-hold-x-1]: captain hold x: REST or RPC\n' > "$state/task4.status"
+  append_wake "$state" signal task4.status 'needs-decision [key=captain-hold-x-1]' \
+    || fail "queueing the decision wake failed"
+  FM_HOME="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" > "$dir/out" 2> "$dir/err" || fail "drain failed"
+  ack=$(ack_command_from "$dir/err")
+  read -r -a args <<<"${ack#bin/fm-wake-drain.sh }"
+  FM_HOME="$dir" FM_STATE_OVERRIDE="$state" "$DRAIN" "${args[@]}" > "$dir/ack.out" 2> "$dir/ack.err"; rc=$?
+  [ "$rc" -ne 0 ] || fail "a worker's hold-shaped decision must still be refused: $(cat "$dir/ack.err")"
+  assert_contains "$(cat "$dir/ack.err")" 'task4 [key=captain-hold-x-1]' "the refusal must name the worker's key"
+  pass "drain: a worker's own line shaped like a second mate's hold is still refused"
+}
+
 test_full_reader_preserves_all_decisions_without_consuming_wakes
 test_full_reader_refuses_an_unreadable_status_log
 test_unreadable_status_log_leaves_the_count_unknown
@@ -459,3 +532,6 @@ test_status_symlink_is_not_followed
 test_ack_refuses_an_unhandled_needs_decision
 test_ack_accepts_a_needs_decision_held_for_the_captain
 test_ack_accepts_a_needs_decision_held_under_its_key
+test_ack_accepts_a_decision_a_local_secondmate_holds
+test_ack_accepts_a_decision_a_remote_secondmate_holds
+test_ack_refuses_a_worker_line_shaped_like_a_mate_hold

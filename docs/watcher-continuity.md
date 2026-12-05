@@ -362,6 +362,7 @@ Such an acknowledgement is reported as having acknowledged nothing, together wit
 The presented set is read before any re-claim, so a row that arrived after presentation is never named for unseen acknowledgement.
 
 A main acknowledgement is refused, consuming nothing, while a status wake it would remove belongs to a task whose `needs-decision` is still open and neither that task nor the decision key is held for the captain.
+A second mate holds its calls in its own backlog, which main cannot read, so a `needs-decision` that the mate's `bin/fm-captain-hold.sh hold` published on its channel (note `captain hold <task>`) counts as held there until its `resolved` line lands.
 The refusal names each such task and key with its ways out: answer it with `bin/fm-send.sh --resolve-key`, hold it with `bin/fm-captain-hold.sh hold`, or record its resolution.
 Without this refusal the acknowledged decision survives only in chat once its wake is gone.
 
