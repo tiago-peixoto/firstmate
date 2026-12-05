@@ -999,6 +999,16 @@ With the file absent, spawn sends the lines unchanged.
 Spawn reads the flag at each launch, so creating or removing it needs no restart.
 The flag is a home-local preference and is not inherited by secondmate homes.
 
+## Private email guard (config/private-emails)
+
+The optional local, gitignored `config/private-emails` file lists email addresses, one per line, that Claude sessions must not send to an outside service.
+Blank lines and lines starting with `#` are ignored.
+[`bin/fm-private-email-pretool-check.sh`](../bin/fm-private-email-pretool-check.sh) reads the file at each tool call and refuses a web search, a web fetch, or a shell command that runs a network client such as `curl`, `wget`, or `gh` when its text contains a listed address, in any letter case and also with `@` written as `%40`.
+The script header owns the exact client list and the refusal contract.
+With the file absent or empty every call is allowed, so the addresses never need to appear in a tracked file.
+The tracked `.claude/settings.json` runs the guard in the home's primary Claude session, and `bin/fm-spawn.sh` adds it to the per-worker settings of every Claude worker and secondmate, reading this home's file.
+The guard is a backstop for the agent instructions, not a complete filter: a request built by another program, such as a Python script, is not inspected.
+
 ## PR health monitor (config/pr-health-monitor)
 
 The optional local, gitignored `config/pr-health-monitor` presence flag opts this home into a mechanical monitor of the pull requests it owns.
