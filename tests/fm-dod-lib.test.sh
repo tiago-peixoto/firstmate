@@ -680,6 +680,36 @@ test_pr_based_dod_draft_check_uses_gh_axi() {
   pass "PR-based DoD draft check uses gh-axi"
 }
 
+# A no-mistakes worker whose PR is green but held as a draft, waiting only on
+# hosted checks, once sat idle holding its pipeline's heavy slot and its run
+# still monitoring CI, because nothing told it to finish its side before the
+# merge decision. The DoD must close the author handoff and free the slot before
+# both the ready report and the draft hold, whatever the merge authority is.
+test_green_pr_hands_off_and_releases_before_done_or_draft_hold() {
+  local pr out handoff release done_line held_line
+  for pr in auto manual; do
+    out="$TMP_ROOT/dod-handoff-$pr.md"
+    fm_dod_block no-mistakes dod-handoff-task fm/dod-handoff-task none '' '' "$pr" > "$out"
+    release=$(grep -n 'release your heavy slot with the release command in the Machine capacity section' "$out" | head -1 | cut -d: -f1)
+    # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
+    done_line=$(grep -n 'Then append `done -- "PR {url} checks green"`' "$out" | head -1 | cut -d: -f1)
+    held_line=$(grep -n 'If you deliberately keep the PR a draft' "$out" | head -1 | cut -d: -f1)
+    [ -n "$release" ] || fail "$pr: a green PR's worker is never told to release its heavy slot"
+    [ -n "$done_line" ] && [ -n "$held_line" ] || fail "$pr: fixture lost the done or draft-hold line"
+    [ "$release" -lt "$done_line" ] && [ "$release" -lt "$held_line" ] \
+      || fail "$pr: the slot release comes after the done or draft-hold line"
+    assert_grep 'whether or not you may merge' "$out" "$pr: the handoff is not independent of merge permission"
+    assert_no_grep 'yolo' "$out" "$pr: the DoD must not grant or name merge authority"
+  done
+  # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
+  handoff=$(grep -n 'Run `no-mistakes axi handoff`' "$TMP_ROOT/dod-handoff-auto.md" | head -1 | cut -d: -f1)
+  release=$(grep -n 'release your heavy slot' "$TMP_ROOT/dod-handoff-auto.md" | head -1 | cut -d: -f1)
+  [ -n "$handoff" ] || fail "the pipeline-opened PR's worker is never told to end the run's CI monitoring"
+  [ "$handoff" -le "$release" ] || fail "the handoff must come before the slot release"
+  assert_no_grep 'axi handoff' "$TMP_ROOT/dod-handoff-manual.md" "pr=manual skips the ci step, so there is no CI monitor to hand off"
+  pass "a green PR hands off and releases its slot before done or a draft hold"
+}
+
 # A scout spawned on a named base keeps that base through promotion: the ship
 # instructions start from it, a PR targets it, and a local-only landing
 # fast-forwards it.
@@ -732,6 +762,7 @@ EOF
 }
 
 test_scout_done_is_not_gated
+test_green_pr_hands_off_and_releases_before_done_or_draft_hold
 test_unpushed_ship_done_is_refused
 test_no_mistakes_prevalidation_done_is_not_gated
 test_validation_handoff_is_recognized_from_the_line_alone
