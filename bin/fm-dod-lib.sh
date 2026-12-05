@@ -41,6 +41,11 @@
 # names only the plain `Closes #<n>` line the worker writes into the PR body it
 # owns. Empty renders nothing, so a brief without one is unchanged.
 # fm_closes_valid refuses it outside a no-mistakes ship on no forge binding.
+# The optional ninth argument is the task's validation limits from
+# bin/fm-brief.sh --validation-limits, space- or comma-separated. It renders a
+# closing "Validation limits" subsection that holds them for every validation
+# and repair round; fm_validation_limits_words owns the accepted set and why a
+# no-mistakes task with limits is refused. Empty renders nothing.
 # Callers of the gate are bin/fm-crew-state.sh (current-state done),
 # bin/fm-pr-check.sh (PR registration), and bin/fm-inactive-reconcile.sh
 # (secondmate ledger-first publish of a child done). A ship `done:` is not
@@ -271,6 +276,37 @@ fm_closes_valid() {  # <issue> <mode> <forge> <caller>
     return 1
   fi
   return 0
+}
+
+# A ship task's validation limits, from bin/fm-brief.sh --validation-limits:
+# a comma-separated list of no-build, no-launch, and no-private-key, each an
+# action no validation or repair round of the task may take. Prints the limits
+# space-separated, or refuses them. A worker that validates its own work holds
+# itself to them in every round. A no-mistakes run's Test step and fix rounds
+# are agents the pipeline starts, not the worker, and no-mistakes offers no
+# run-level limit they must obey: limits written into the intent are advice
+# those agents can ignore, and on one signed-feed delivery the Test step
+# announced a forbidden app build twice. Checks a pipeline runs live in the
+# project's no-mistakes config, never in a brief, and the config's home for
+# these limits is test.instructions on the default branch: the Test step puts
+# that text into every repair and evidence prompt, which guides those agents
+# but binds none of them. So a no-mistakes task with limits is refused rather
+# than started with brief text the pipeline never reads.
+fm_validation_limits_words() {  # <limits> <mode> <caller>
+  local limits=$1 mode=$2 caller=$3 word words='' IFS=,
+  [ -n "$limits" ] || { echo "error: $caller requires at least one limit: no-build, no-launch, no-private-key" >&2; return 1; }
+  for word in $limits; do
+    case "$word" in
+      no-build|no-launch|no-private-key) ;;
+      *) echo "error: $caller: unknown validation limit '$word' (expected no-build, no-launch, no-private-key)" >&2; return 1 ;;
+    esac
+    case " $words " in *" $word "*) ;; *) words=${words:+$words }$word ;; esac
+  done
+  if [ "$mode" = no-mistakes ]; then
+    echo "error: $caller: validation limits for a no-mistakes task belong in the project's .no-mistakes.yaml test.instructions on its default branch, not in the brief; no-mistakes cannot hold its Test step and repair rounds to the limits $words (missing no-mistakes capability: a run-level validation limit every Test step and fix round must obey), so test.instructions only guides them" >&2
+    return 1
+  fi
+  printf '%s\n' "$words"
 }
 
 # The task branch prefix: <branch> with its trailing <task-id> removed, or
@@ -601,13 +637,16 @@ If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-pau
 EOF
 }
 
-fm_dod_block() {  # <mode> <task-id> [branch] [<forge>] [<base>] [<consent>] [<pr>] [<closes>]
-  local mode=$1 id=$2 forge=${4:-none} base=${5:-} consent=${6:-} pr=${7:-auto} closes=${8:-}
+fm_dod_block() {  # <mode> <task-id> [branch] [<forge>] [<base>] [<consent>] [<pr>] [<closes>] [<limits>]
+  local mode=$1 id=$2 forge=${4:-none} base=${5:-} consent=${6:-} pr=${7:-auto} closes=${8:-} limits=${9:-}
   local branch=${3:-fm/$id} pr_base='' nm_base='' nm_closes='' nm_closes_manual='' contract_closes='' base_q contract_forge='' contract_consent='' forge_cli=gh-axi draft_check adapter
   fm_forge_valid_for_mode "$forge" "$mode" fm_dod_block || return 1
   fm_base_branch_valid "$base" "$mode" "$forge" fm_dod_block || return 1
   fm_pr_text_valid "$pr" "$mode" "$forge" fm_dod_block || return 1
   fm_closes_valid "$closes" "$mode" "$forge" fm_dod_block || return 1
+  if [ -n "$limits" ]; then
+    limits=$(fm_validation_limits_words "${limits// /,}" "$mode" fm_dod_block) || return 1
+  fi
   if [ -n "$closes" ]; then
     contract_closes=" closes=$closes"
     nm_closes="This task closes issue #$closes: pass \`--closes $closes\` on every \`no-mistakes axi run\` that starts a run, including a new run after a failed or cancelled one, because a run started without it drops the closing reference from the PR body.
@@ -774,6 +813,23 @@ EOF
       echo "error: fm_dod_block: unknown delivery mode '$mode'" >&2
       return 1 ;;
   esac
+  [ -n "$limits" ] || return 0
+  local word forbidden=''
+  for word in $limits; do
+    case "$word" in
+      no-build) word='never build the app' ;;
+      no-launch) word='never launch the app' ;;
+      no-private-key) word='never read or use a private key' ;;
+    esac
+    forbidden=${forbidden:+$forbidden, }$word
+  done
+  cat <<EOF
+
+## Validation limits
+Validation limits: $limits
+These limits hold for every validation and repair round of this task, including fixes after review or a failed check: $forbidden.
+A check that needs a forbidden action is not run: append \`blocked -- "{the check and the limit it needs}"\` and stop.
+EOF
 }
 
 # 0 when <sha> is contained in a ref under <namespace> in <repo>, ignoring
