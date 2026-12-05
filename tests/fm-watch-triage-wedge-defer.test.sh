@@ -970,6 +970,75 @@ test_wedge_threshold_validating_run_is_off_until_armed() {
   pass "with config/wedge-defer-validating absent a running validation keeps the unchanged ladder, wording and reads"
 }
 
+# A stand-in agent process: a file named `claude` (so the shared process-name
+# classifier calls it an agent) whose cwd is the task worktree. With a job it
+# keeps a `bash -c` child alive the way a harness's background shell command
+# does; the trailing `:` stops bash from exec-ing sleep in place of itself.
+start_fake_agent() {  # <case-dir> <job|nojob> -> agent pid on stdout
+  local dir=$1 mode=$2 wt="$1/worktree"
+  mkdir -p "$wt" "$dir/agentbin"
+  if [ "$mode" = job ]; then
+    printf '#!/bin/bash\nbash -c "sleep 300; :" &\nwait\n' > "$dir/agentbin/claude"
+  else
+    printf '#!/bin/bash\nexec sleep 300\n' > "$dir/agentbin/claude"
+  fi
+  chmod +x "$dir/agentbin/claude"
+  printf 'worktree=%s\n' "$wt" >> "$dir/state/wedge.meta"
+  ( cd "$wt" && exec setsid "$dir/agentbin/claude" ) >/dev/null 2>&1 &
+  printf '%s\n' "$!"
+}
+
+# The agent leads its own process group, so one signal also reaps its job.
+stop_fake_agent() {  # <agent-pid>
+  kill -- "-$1" 2>/dev/null || true
+  wait "$1" 2>/dev/null || true
+}
+
+test_wedge_threshold_records_a_job_wait_for_a_live_child_shell() {
+  local dir state fakebin out capture window key agent line until now
+  local working='state: working · source: run-step · ci running'
+  [ -d /proc/self ] || { pass "a live child shell records a job wait (skipped: no /proc)"; return 0; }
+  window="test:fm-wedge"; key=$(watch_window_key "$window")
+
+  dir=$(wedge_threshold_fixture job-wait-live-child 'working: running lint and tests in the background' 0)
+  state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"; capture="$dir/pane.txt"
+  agent=$(start_fake_agent "$dir" job)
+  trap 'stop_fake_agent "$agent"' EXIT
+  sleep 0.3
+  pgrep -P "$agent" -x bash >/dev/null || fail "the fixture agent did not start its child shell"
+  wedge_threshold_round "$state" "$fakebin" "$out" "$capture" "$window" "$working" absorb \
+    || fail "a lane with a live child shell wedge-escalated: $(cat "$out")"
+  stop_fake_agent "$agent"
+  [ "$(wedge_stale_wakes "$state" "$window")" -eq 0 ] \
+    || fail "a lane with a live child shell queued a wedge wake: $(cat "$state/.wake-queue")"
+  [ ! -e "$state/.wedge-escalations-$key" ] \
+    || fail "a lane with a live child shell counted a wedge escalation"
+  line=$(grep -F '[wait=job]' "$state/wedge.status" | tail -1)
+  [ -n "$line" ] || fail "no job wait was recorded for a live child shell: $(cat "$state/wedge.status")"
+  case "$line" in paused*) ;; *) fail "the recorded job wait is not a paused line: $line" ;; esac
+  until=$(bash -c '. "$1/bin/fm-classify-lib.sh" && status_paused_until "$2"' _ "$ROOT" "$line") \
+    || fail "the recorded job wait carries no until time: $line"
+  now=$(date +%s)
+  [ "$until" -gt "$now" ] || fail "the recorded job wait's until time is not in the future: $line"
+  [ "$(grep -cF '[wait=job]' "$state/wedge.status")" -eq 1 ] \
+    || fail "the job wait was recorded more than once: $(cat "$state/wedge.status")"
+
+  # The other direction: the same agent with no child keeps the unchanged ladder.
+  dir=$(wedge_threshold_fixture job-wait-no-child 'working: running lint and tests in the background' 0)
+  state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"; capture="$dir/pane.txt"
+  agent=$(start_fake_agent "$dir" nojob)
+  sleep 0.3
+  wedge_threshold_round "$state" "$fakebin" "$out" "$capture" "$window" "$working" exit \
+    || fail "a lane with no child shell stopped escalating: $(cat "$out")"
+  stop_fake_agent "$agent"
+  trap - EXIT
+  grep -F 'possible wedge, escalation 1' "$out" >/dev/null \
+    || fail "a lane with no child shell did not keep the unchanged wedge wording: $(cat "$out")"
+  grep -F '[wait=job]' "$state/wedge.status" >/dev/null \
+    && fail "a lane with no child shell recorded a job wait"
+  pass "a live child shell under the worker's agent records a [wait=job] pause with an until time, while a lane with no child escalates unchanged"
+}
+
 if [ -n "${FM_TEST_ONLY:-}" ]; then
   "$FM_TEST_ONLY"
   exit 0
@@ -988,4 +1057,5 @@ fm_test_run \
   test_wedge_defer_refuses_a_half_filled_wait_record \
   test_wedge_threshold_defers_to_an_executing_validation_run \
   test_wedge_threshold_escalates_when_no_run_is_executing \
-  test_wedge_threshold_validating_run_is_off_until_armed
+  test_wedge_threshold_validating_run_is_off_until_armed \
+  test_wedge_threshold_records_a_job_wait_for_a_live_child_shell
