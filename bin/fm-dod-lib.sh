@@ -611,6 +611,11 @@ EOF
 # check holds unchanged. The worker then opens or updates the PR and watches its
 # checks itself. Shaped like the gerrit block: skip flags, the shared driving
 # block, then what to do once the run passes. Callers are fm_dod_block only.
+# Both green-PR closes free the heavy slot before any hosted wait, independent
+# of merge authority: a worker whose green PR was held as a draft, waiting only
+# on hosted checks, once sat idle holding its pipeline's slot, its run still
+# monitoring CI, because nothing told it to finish its side before the merge
+# decision.
 fm_dod_manual_pr_block() {  # <branch> <forge-cli> <draft-check> <contract-suffix> <nm-base> <pr-base>
   local branch=$1 forge_cli=$2 draft_check=$3 suffix=$4 nm_base=$5 pr_base=$6
   cat <<EOF
@@ -628,7 +633,8 @@ EOF
   fm_nm_driving_block no-ci
   cat <<EOF
 
-When the run's outcome is passed, passed-with-skips, or passed-with-override, write the PR title and body yourself and publish them with \`$forge_cli\`:
+When the run's outcome is passed, passed-with-skips, or passed-with-override, the run has ended: release your heavy slot with the release command in the Machine capacity section before anything below, whether or not you may merge, because waiting on hosted checks or on the merge decision needs no local capacity.
+Then write the PR title and body yourself and publish them with \`$forge_cli\`:
 1. Write the PR body to a file of your own under the scratch location rule 2 names, and verify it with \`head\` before using it. Match the title and body style of the project's recent merged PRs and its contribution guide, in plain English for a reviewer who lacks your context, with no direct address, and keep any issue reference the captain's intent names.
 2. Find the PR for your branch first (\`$forge_cli pr list --head <branch>\`). If one exists, update its title and body with \`$forge_cli pr edit <number> --title '<title>' --body-file <path>\`. Otherwise open it with \`$forge_cli pr create\` from the branch the run pushed, ready for review, not a draft$pr_base.
 3. Never post a comment or review on the PR or on any other thread, and never rely on the pipeline for the PR text: it is yours on every push.
@@ -814,6 +820,9 @@ EOF
 
 After /no-mistakes reports CI green (the CI-ready return point - do not wait for it to keep monitoring in the background until merge), read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
+Finish your side of the handoff now, whether or not you may merge: the merge decision belongs to the configured merge authority, and waiting for it is not your work.
+Run \`no-mistakes axi handoff\` so the run stops monitoring the green PR, then release your heavy slot with the release command in the Machine capacity section.
+Do both before the \`done\` below, and before the \`paused\` line when you hold the PR as a draft.
 Then append \`done -- "PR {url} checks green"\` and stop. You are finished.
 That CI-ready \`done\` is accepted only when this copy's HEAD - your latest commit - is one the /no-mistakes run pushed, so commit nothing after the run; the check tests that commit, not merely that a branch moved.
 If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-paused} -- "{why the draft is held} until <YYYY-MM-DDTHH:MMZ>"\` instead of done, naming when to recheck the hold.
