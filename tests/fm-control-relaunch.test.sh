@@ -1406,7 +1406,7 @@ test_claude_relaunch_preserves_local_settings() {
       .disabledMcpjsonServers == ["postgres-dev"] and
       .permissions == {"allow":["Bash(ls)"]}' "$settings" >/dev/null \
       || fail "claude relaunch lost project settings"
-    jq -e '(.hooks | keys) == ["SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"] and
+    jq -e '(.hooks | keys) == ["PreToolUse", "SessionEnd", "Stop", "StopFailure", "UserPromptSubmit"] and
       ([.hooks[][] | .hooks | length] | all(. == 1)) and
       ([.hooks[] | length] | all(. == 1))' "$settings" >/dev/null \
       || fail "claude relaunch must replace hooks without duplication"
