@@ -67,7 +67,9 @@
 # `--options` records the call's one option mapping (for example
 # `A=keep; B=scale; C=generate`) as the last line of the stored reason,
 # `Option mapping: <mapping>`, so the parent relay, `present`, and every board
-# that shows the reason show the same letters. A bare-letter answer is only
+# that shows the reason show the same letters. The parent relay states it as
+# `(Option mapping: <mapping>)` right after the call, ahead of the question, so
+# no cut of a long question drops it. A bare-letter answer is only
 # unambiguous against one mapping: a re-hold of the active call keeps the
 # recorded mapping, and one naming a different mapping is refused with both.
 #
@@ -365,7 +367,7 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 
 PARENT_HOLD_PUBLISHED=0
 publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date] [origin]
-  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} origin=${6:-} head key shown source='' rc=0
+  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} origin=${6:-} head key shown source='' mapping='' rc=0
   PARENT_HOLD_PUBLISHED=0
   fm_parent_channel_home_id "$FM_HOME" >/dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 1 ]; then
@@ -384,9 +386,13 @@ publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date] [or
   [ -z "$until" ] || head="$head [until=$until]"
   # The parent cannot read this home's backlog, so the call carries its source.
   # A new origin is passed in because its annotation is written after this line.
-  [ "$verb" != needs-decision ] || source=$(call_source_path "$shown" "$origin")
+  if [ "$verb" = needs-decision ]; then
+    source=$(call_source_path "$shown" "$origin")
+    mapping=$(reason_option_mapping "$note")
+    [ -z "$mapping" ] || note=$(printf '%s\n' "$note" | sed '/^Option mapping: /d')
+  fi
   fm_parent_channel_report "$FM_HOME" "$STATE" \
-    "$head: captain hold $id${source:+ (source $source)}: $(fm_parent_channel_clean_note "$note")" \
+    "$head: captain hold $id${mapping:+ (Option mapping: $mapping)}${source:+ (source $source)}: $(fm_parent_channel_clean_note "$note")" \
     "$key" || rc=$?
   case "$rc" in
     0|1) PARENT_HOLD_PUBLISHED=1 ;;
