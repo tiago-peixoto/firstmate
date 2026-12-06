@@ -779,6 +779,12 @@ test_herdr_lab_contract_is_explicit_and_complete() {
     "Herdr lab brief missing the hard tripwire failure guidance"
   assert_no_grep "Herdr lifecycle declaration - NOT ENABLED" "$brief" \
     "Herdr lab brief retained the unguarded declaration"
+  assert_grep "Supported application target: legacy \`herdr\` only" "$brief" \
+    "Herdr lab brief must name the supported application before promising reproduction"
+  assert_grep "\"\$HERDR_LAB_HELPER\" target <application>" "$brief" \
+    "Herdr lab brief must check the task's application through the helper before provisioning"
+  assert_grep "Passive observation is not a lifecycle experiment" "$brief" \
+    "Herdr lab brief must keep passive observation separate from lifecycle experiments"
   pass "fm-brief.sh: --herdr-lab emits the complete hard safety contract"
 }
 
