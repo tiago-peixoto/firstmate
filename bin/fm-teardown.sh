@@ -47,7 +47,9 @@
 # mirror (a fork counts as a remote, so upstream-contribution PRs pushed to a
 # fork satisfy this in any mode; the mirror is not a forge), after
 # refresh_remote_refs has updated those refs from each remote when the local ones
-# do not show the work, OR - for a
+# do not show the work, OR - for a normal ship task with a recorded GitHub PR -
+# when that PR's head branch in its head repository, even a fork this copy has
+# no remote for, is the forge's PR head and contains the current local work, OR - for a
 # normal ship task whose commits are not so reachable - when its PR is merged and
 # the forge (GitHub, Forgejo, or - only when config/park-on-review or
 # config/auto-land opts this home in - a GitLab merge request) reports a PR head
@@ -1835,14 +1837,40 @@ content_in_default() {
   [ "$merged_tree" = "$default_tree" ]
 }
 
+# Is the work preserved on the fork branch the task's recorded GitHub PR comes
+# from? A worker may push to a fork this copy has no remote for, so no refresh
+# can show it. The forge names the PR's head repository and branch; the work is
+# preserved only when that branch is this copy's branch, its live tip in that
+# repository is the forge's PR head, and that tip contains this copy's HEAD.
+# Every unreadable or mismatched answer returns non-zero, so teardown refuses.
+pr_fork_branch_preserves_work() {
+  local branch=$1 host view head_repo head_ref head_oid tip current
+  [ -n "$PR_URL" ] && fm_pr_url_parse "$PR_URL" && [ "$FM_PR_PROVIDER" = github ] || return 1
+  host=$FM_PR_HOST
+  view=$(cd "$WT" && gh pr view "$PR_URL" --json headRepository,headRefName,headRefOid \
+    -q '[.headRepository.nameWithOwner, .headRefName, .headRefOid] | join("\t")' 2>/dev/null) || return 1
+  IFS=$'\t' read -r head_repo head_ref head_oid <<<"$view" || return 1
+  [ -n "$head_ref" ] && [ "$head_ref" = "$branch" ] || return 1
+  fm_pr_head_valid "$head_oid" || return 1
+  # The forge's owner/repository reaches a Git URL, so it must pass the same
+  # rules as a recorded PR URL first.
+  fm_pr_url_parse "https://$host/$head_repo/pull/1" || return 1
+  tip=$(git -C "$WT" ls-remote --exit-code "https://$host/$head_repo.git" "refs/heads/$head_ref" 2>/dev/null) || return 1
+  [ "${tip%%[[:space:]]*}" = "$head_oid" ] || return 1
+  current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  git -C "$WT" merge-base --is-ancestor "$current" "$head_oid" 2>/dev/null
+}
+
 # Has the worktree's committed work actually LANDED, though its commits are not
 # reachable from any remote-tracking branch? True when a merged PR proves the
-# current local work is contained in the PR head, OR the content is already in the
-# default branch (fallback, which also covers the no-PR and gh-error paths). False
-# when neither proof establishes that the work landed.
+# current local work is contained in the PR head, OR the recorded PR's fork
+# branch preserves it, OR the content is already in the default branch
+# (fallback, which also covers the no-PR and gh-error paths). False when no
+# proof establishes that the work landed.
 work_is_landed() {
   local branch=$1
   pr_is_merged "$branch" && return 0
+  pr_fork_branch_preserves_work "$branch" && return 0
   content_in_default
 }
 
