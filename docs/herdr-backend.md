@@ -1006,6 +1006,7 @@ The ambient stop command has no explicit target.
 `bin/fm-herdr-lab.sh` is the sole supported lifecycle helper for isolated verification.
 The helper:
 
+- Supports only legacy herdr; its `target` check refuses the Herdr desktop app and its Herdr Core, which keep their own core and storage, without starting them.
 - Provisions only non-default names beginning with `fm-lab-`.
 - Supplies an explicit `--session` Herdr option before any `--` delimiter in allowed task commands.
 - Refuses caller-supplied session flags and server/session lifecycle subcommands.

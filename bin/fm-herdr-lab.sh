@@ -3,6 +3,7 @@
 # fleet session.
 #
 # Usage:
+#   fm-herdr-lab.sh target <application>
 #   fm-herdr-lab.sh name <label>
 #   fm-herdr-lab.sh prepare <session>
 #   fm-herdr-lab.sh provision <session>
@@ -12,6 +13,12 @@
 #   fm-herdr-lab.sh stop <session>
 #   fm-herdr-lab.sh teardown <session>
 #
+# Target names the application a task must reproduce on, before any lab work
+# promises a reproduction. Only "herdr", the legacy Herdr server this helper
+# drives with --session, is supported. Every other target, such as the Herdr
+# desktop app (herdr-app) with its own Herdr Core (hc) and application storage,
+# is refused without running any program, because a --session lab neither
+# isolates nor reproduces it.
 # Session names must begin with "fm-lab-" and can never be "default".
 # The name command sanitizes the label, caps it at 16 characters, and appends
 # process/random suffixes to keep generated socket paths short.
@@ -61,6 +68,15 @@ set -u
 
 fm_herdr_lab_error() {
   echo "fm-herdr-lab: $*" >&2
+}
+
+fm_herdr_lab_target() { # <application>
+  if [ "${1:-}" = herdr ]; then
+    printf '%s\n' "supported target: legacy herdr, isolated by a named fm-lab- session and --session on every call"
+    return 0
+  fi
+  fm_herdr_lab_error "unsupported Herdr target '${1:-}'; nothing was started. This helper drives only legacy herdr with --session; the Herdr desktop app (herdr-app) runs its own Herdr Core (hc) with separate application storage, so a lab session here can neither isolate nor reproduce it"
+  return 1
 }
 
 fm_herdr_lab_validate_name() { # <session>
@@ -638,12 +654,16 @@ fm_herdr_lab_name() { # <label>
 }
 
 fm_herdr_lab_usage() {
-  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 fm_herdr_lab_main() {
   local command=${1:-}
   case "$command" in
+    target)
+      [ "$#" -eq 2 ] || { fm_herdr_lab_usage >&2; return 2; }
+      fm_herdr_lab_target "$2"
+      ;;
     name)
       [ "$#" -eq 2 ] || { fm_herdr_lab_usage >&2; return 2; }
       fm_herdr_lab_name "$2"

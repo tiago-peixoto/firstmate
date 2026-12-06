@@ -522,6 +522,62 @@ write_viewer_record() {
     "$launcher_pid" "$launcher_start" "$viewer_pid" "$viewer_start" > "$record"
 }
 
+# The desktop app (herdr-app) and its Herdr Core (hc) each own their own
+# process and storage, so these fakes log every invocation the lab makes.
+DESKTOP_LOG="$TMP_ROOT/desktop.log"
+: > "$DESKTOP_LOG"
+for app in herdr-app hc; do
+  cat > "$FAKEBIN/$app" <<SH
+#!/usr/bin/env bash
+printf '%s %s\n' "$app" "\$*" >> "$DESKTOP_LOG"
+SH
+  chmod +x "$FAKEBIN/$app"
+done
+
+test_target_refuses_the_desktop_app_and_core_without_starting_them() {
+  local target status out err="$TMP_ROOT/target.err"
+  : > "$FAKE_LOG"
+  : > "$DESKTOP_LOG"
+  out=$(run_with_fake "$ROOT/bin/fm-herdr-lab.sh" target herdr) \
+    || fail "the legacy herdr target was refused"
+  assert_contains "$out" "legacy herdr" "the supported target must be named"
+  for target in herdr-app hc herdr-desktop ''; do
+    status=0
+    run_with_fake "$ROOT/bin/fm-herdr-lab.sh" target "$target" >/dev/null 2>"$err" || status=$?
+    expect_code 1 "$status" "target '$target' must be refused"
+    assert_contains "$(cat "$err")" "unsupported Herdr target" "the refusal for '$target' must name the mismatch"
+    assert_contains "$(cat "$err")" "nothing was started" "the refusal for '$target' must say nothing started"
+  done
+  assert_contains "$(cat "$err")" "own Herdr Core" "the refusal must say the desktop app runs its own Core"
+  [ ! -s "$FAKE_LOG" ] || fail "a target check invoked legacy herdr: $(cat "$FAKE_LOG")"
+  [ ! -s "$DESKTOP_LOG" ] || fail "a target check invoked the desktop app or Core: $(cat "$DESKTOP_LOG")"
+  pass "fm-herdr-lab: target names legacy herdr and refuses the desktop app and Core without starting anything"
+}
+
+test_lab_lifecycle_leaves_desktop_and_core_ownership_alone() {
+  local name="fm-lab-desktop-own-$$" desktop_pid core_pid record
+  : > "$DESKTOP_LOG"
+  # Independent live desktop app and Core: neither is the other's parent.
+  "$REAL_SLEEP" 30 &
+  desktop_pid=$!
+  "$REAL_SLEEP" 30 &
+  core_pid=$!
+  run_with_fake fm_herdr_lab_provision "$name" || fail "desktop-ownership fixture provision failed"
+  run_with_fake fm_herdr_lab_cli "$name" workspace list >/dev/null || fail "desktop-ownership run failed"
+  # A stale viewer record whose PIDs now name the live app and Core, with their
+  # real start times, must still not let cleanup signal either of them.
+  record=$(run_with_fake fm_herdr_lab_viewer_record_path "$name")
+  write_viewer_record "$record" "$desktop_pid" "$core_pid"
+  printf '%s\n' no_foreground_client > "$FAKE_STATE/$name.foreground"
+  run_with_fake fm_herdr_lab_teardown "$name" || fail "desktop-ownership fixture teardown failed"
+  kill -0 "$desktop_pid" 2>/dev/null || fail "lab cleanup signalled the live desktop app"
+  kill -0 "$core_pid" 2>/dev/null || fail "lab cleanup signalled the live Herdr Core"
+  [ ! -s "$DESKTOP_LOG" ] || fail "the lab invoked the desktop app or Core: $(cat "$DESKTOP_LOG")"
+  kill "$desktop_pid" "$core_pid" 2>/dev/null || true
+  wait "$desktop_pid" "$core_pid" 2>/dev/null || true
+  pass "fm-herdr-lab: lab cleanup cannot signal or invoke the live desktop app or its Core"
+}
+
 test_viewer_start_cancels_an_unrecorded_launcher() {
   local name="fm-lab-viewer-late-$$" out status=0 launcher_pid
   local started="$TMP_ROOT/viewer-launcher-started"
@@ -763,3 +819,5 @@ test_interrupted_viewer_start_cancels_launcher
 test_teardown_refuses_while_viewer_attached
 test_viewer_stop_retains_record_when_detach_is_unreadable
 test_viewer_launcher_refuses_unsafe_arguments
+test_target_refuses_the_desktop_app_and_core_without_starting_them
+test_lab_lifecycle_leaves_desktop_and_core_ownership_alone

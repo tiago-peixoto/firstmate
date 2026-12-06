@@ -763,6 +763,11 @@ HERDR_SECTION=$(printf '%s\n' \
 'On Herdr 0.7.3 the API socket is not relocatable by `HERDR_CONFIG_PATH`, `XDG_CONFIG_HOME`, or `HOME`.' \
 'A named non-`default` session plus an explicit `--session <name>` Herdr option on every call is the only viable local isolation.' \
 '' \
+'Supported application target: legacy `herdr` only.' \
+'Before promising any reproduction, run `"$HERDR_LAB_HELPER" target <application>` with the application the task must reproduce on; it starts nothing and refuses the Herdr desktop app (`herdr-app`), its Herdr Core (`hc`), and every other target, because they keep their own core and storage that this lab does not isolate.' \
+'If it refuses, do not start, stop, or signal that application, and append `blocked -- "unsupported Herdr target <application>"` unless your task spec explicitly grants desktop or Core isolation.' \
+'Passive observation is not a lifecycle experiment: read-only commands your spec narrowly authorizes against an application you did not start never start, stop, signal, or reconfigure it, and never count as a lab reproduction.' \
+'' \
 'For tmux-based lab primaries, `bin/fm-lab-home.sh` owns the short private socket directory; do not place `TMUX_TMPDIR` under the lab home or worktree.' \
 'Use `LAB_HOME_HELPER='"$(shell_quote "$FM_ROOT/bin/fm-lab-home.sh")"'`, then `LAB_TMUX_DIR=$("$LAB_HOME_HELPER" tmux-dir "$FM_HOME")` and launch tmux with `TMUX_TMPDIR="$LAB_TMUX_DIR"`.' \
 'Your single EXIT cleanup trap must kill only that server, by its explicit socket (`tmux -S "$LAB_TMUX_DIR/tmux-$(id -u)/<socket-name>" kill-server`) and only while that socket exists, never through `TMUX_TMPDIR` alone, which silently falls back to the default tmux server once the directory is gone; it must also call `"$LAB_HOME_HELPER" teardown "$FM_HOME"` and the Herdr teardown below; do not install a second trap that replaces either cleanup.' \
