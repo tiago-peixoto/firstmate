@@ -20,7 +20,7 @@ For a Lavish board-backed handoff, pass the reply through `bin/fm-procevent-lavi
 Prefer holding the work item the question gates over minting a new row; create a new task only when no work item exists to hold.
 The originating investigation or review is never its own inventory entry, so hold a separate task for the call and pass `--origin <origin-id>` so `complete` can check it.
 Put the question and its options in the hold reason, and keep one held task per genuine gate: a multi-question review is one held task pointing at its report, not a row per question. Represent that task with exactly one board card that consolidates its questions and options; never fan one task id into duplicate same-key cards.
-When the options carry letters, pass them once as `--options` so every presentation and answer uses that one recorded mapping; present and answer a relayed call only with the mapping its line carries.
+When the options carry letters, pass them once as `--options` so every presentation and answer uses that one recorded mapping; present a relayed call's options exactly as its `(Option mapping: ...)` names them, never a menu rebuilt from its prose, and answer it with the option's words, such as `A=keep`, not a bare letter.
 Register or re-hold through `bin/fm-captain-hold.sh hold`, which is idempotent per task id and refuses a second open hold for one origin unless `--separate-gate` declares it a genuinely separate gate.
 After inventorying the whole report and review surface, firstmate files every recommended piece of work, reusing existing backlog tasks when they already cover it.
 Each filed work row must stay open and link the origin's report through `--report data/<origin-id>/report.md`, or `complete` refuses it.

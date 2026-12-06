@@ -145,6 +145,18 @@ fm_parent_channel_outbound_status() {  # <home> <state>
   printf '%s\n' "$destination"
 }
 
+# A relayed captain call names its recorded option mapping as
+# "(Option mapping: <mapping>)" right after the call, ahead of the question,
+# so no cut of a long question or of the parent's digest line drops the menu
+# the parent presents and answers against (bin/fm-captain-hold.sh writes it,
+# bin/fm-send.sh reads it). Prints the mapping a relayed <note> carries.
+fm_parent_channel_option_mapping() {  # <note>
+  local rest
+  case "$1" in *'(Option mapping: '*) ;; *) return 0 ;; esac
+  rest=${1#*'(Option mapping: '}
+  printf '%s\n' "${rest%%')'[ :]*}"
+}
+
 # Fold <text> onto one bounded line, so a note copied from a child ledger or a
 # hold reason cannot break the channel's line framing.
 fm_parent_channel_clean_note() {  # <text>

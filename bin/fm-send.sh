@@ -169,7 +169,12 @@
 # transition and is never written for those keys. If this send cannot produce
 # a note the guard will accept, or the structural key would be lost to the
 # status-line cap, it refuses before sending and names the cause rather than
-# exiting 0 on a silent no-op. A key nothing owns refuses the same way, for the
+# exiting 0 on a silent no-op. A needs-decision key whose relayed note
+# carries an `(Option mapping: <mapping>)` (bin/fm-parent-channel-lib.sh) is
+# answered in the mate's home, so an answer that is only an option label, or
+# that pairs a label with words the recorded mapping does not start with, is
+# refused before sending, naming the recorded mapping.
+# A key nothing owns refuses the same way, for the
 # same reason: delivering an answer this send cannot close would leave the
 # decision open behind an answer the operator believes settled it. That refusal
 # never costs the message - it lists the keys the status log still holds open and
@@ -690,6 +695,42 @@ fm_send_quoted_message() {  # <text...>
   printf '%q' "$*"
 }
 
+# The "<label>=<words>" pairs of an option mapping or answer, one per line.
+fm_send_option_pairs() {  # <text>
+  printf '%s\n' "$1" | tr ';' '\n' \
+    | sed -n 's/^[[:space:]]*\([A-Za-z0-9]\)[[:space:]]*=[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1=\2/p'
+}
+
+# Refuses, naming both, an answer to a relayed call that is only an option
+# label, or that pairs a label with words other than the recorded mapping's.
+fm_send_check_option_answer() {  # <key> <recorded-mapping> <answer>
+  local key=$1 mapping=$2 answer=$3 trimmed label pair recorded words hint=''
+  trimmed=${answer#"${answer%%[![:space:]]*}"}
+  trimmed=${trimmed%"${trimmed##*[![:space:]]}"}
+  case "$trimmed" in
+    [A-Za-z0-9]|\([A-Za-z0-9]\)|[A-Za-z0-9][.\)])
+      label=$(printf '%s' "$trimmed" | tr -d '().')
+      pair=$(fm_send_option_pairs "$mapping" | grep -m1 "^$label=" || true)
+      [ -z "$pair" ] || hint=", such as '$pair'"
+      echo "error: --resolve-key '$key': '$trimmed' names only an option label, and the mate applies this answer in its own home against the recorded mapping '$mapping'; send the option with its words$hint; nothing was sent." >&2
+      return 1
+      ;;
+  esac
+  while IFS= read -r pair; do
+    [ -n "$pair" ] || continue
+    label=${pair%%=*}
+    words=${pair#*=}
+    recorded=$(fm_send_option_pairs "$mapping" | grep -m1 "^$label=" || true)
+    case "$words" in
+      "${recorded#*=}"*) [ -n "$recorded" ] && continue ;;
+    esac
+    echo "error: --resolve-key '$key': the answer's option '$pair' conflicts with the recorded mapping '$mapping'; nothing was sent." >&2
+    return 1
+  done <<EOF
+$(fm_send_option_pairs "$answer")
+EOF
+}
+
 # --- printed resend commands ------------------------------------------------
 #
 # Every command this script prints for the operator to run must reach the SAME
@@ -892,6 +933,19 @@ if [ -n "$RESOLVE_KEYS" ]; then
     } >&2
     exit 1
   fi
+  # A relayed call that records an option mapping is answered in the mate's
+  # home, so a bare letter would reach it without the captain's option words,
+  # and a letter read against another mapping would select another action.
+  for k in $RESOLVE_STATUS_KEYS; do
+    [ "$(_fm_open_set_verb "$resolve_open_set" "$k")" = needs-decision ] || continue
+    # shellcheck source=bin/fm-parent-channel-lib.sh
+    declare -F fm_parent_channel_option_mapping >/dev/null \
+      || . "$SCRIPT_DIR/fm-parent-channel-lib.sh"
+    resolve_mapping=$(fm_parent_channel_option_mapping "$(printf '%s\n' "$resolve_open_set" \
+      | awk -F '\t' -v k="$k" '$1 == k { sub(/^[^\t]*\t[^\t]*\t/, ""); print; exit }')")
+    [ -n "$resolve_mapping" ] || continue
+    fm_send_check_option_answer "$k" "$resolve_mapping" "$*" || exit 1
+  done
   # The decision-answer partition (the header's "Answering a decision"
   # contract): a key that is an open needs-decision, or already a captain-held
   # task, is a decision, and answering one is main-owned while attended. A
