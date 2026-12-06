@@ -1632,13 +1632,25 @@ test_secondmate_hold_key_closes_the_mates_own_decision() {
   pass "a keyed hold and its answer reopen and close the mate's own parent decision"
 }
 
+send_from() {  # <home> <fm-send args...>
+  local home=$1
+  shift
+  env PATH="$home/fakebin:$PATH" FM_ROOT_OVERRIDE="$home" FM_HOME="$home" \
+    FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" \
+    FM_CONFIG_OVERRIDE="$home/config" FM_SEND_SETTLE=0 \
+    "$ROOT/bin/fm-send.sh" "$@"
+}
+
 # A mate that asked `needs-decision [key=<task-id>]` and then holds that task
 # without --key must leave one relayed question, not a second
 # captain-hold-<task>-1 key the parent can present with its own lettering. The
 # hold records one option mapping with the question; every relayed line carries
 # it, and an answer or re-hold naming a different mapping is refused with both.
+# The question is long enough that every cut the relay and the primary's
+# digest make would drop a mapping kept at its end, and the primary answers
+# across homes only with the recorded option words.
 test_secondmate_hold_keeps_one_question_and_one_option_mapping() {
-  local parent mate channel decision open out rc
+  local parent mate channel decision open out rc question
   parent=$(make_home options-parent)
   mate="$TMP_ROOT/options-mate-home"
   mkdir -p "$mate/data" "$mate/state" "$mate/config" "$mate/projects"
@@ -1651,9 +1663,10 @@ test_secondmate_hold_keeps_one_question_and_one_option_mapping() {
   channel="$parent/state/options-mate.status"
   decision="$mate/decision.txt"
 
+  question="Which running frames should the walker use? $(printf 'The walker frames differ in stride, timing, and outline. %.0s' $(seq 1 24))"
   printf 'needs-decision [key=running-call] [at=%s]: which running frames? A keep, B scale, C generate\n' "$(date +%s)" > "$channel"
   run_captain "$mate" hold running-call --title "Pick the running frames" --repo sample \
-    --reason "Which running frames should the walker use?" --options 'A=keep; B=scale; C=generate' >/dev/null \
+    --reason "$question" --options 'A=keep; B=scale; C=generate' >/dev/null \
     || fail "mate hold with an option mapping failed"
   assert_no_grep 'captain-hold-running-call' "$channel" "the hold relayed a second key for the mate's own question"
   open=$(bash -c '. "$1"; status_open_decisions "$2"' _ "$ROOT/bin/fm-classify-lib.sh" "$channel")
@@ -1661,6 +1674,8 @@ test_secondmate_hold_keeps_one_question_and_one_option_mapping() {
   assert_contains "$open" 'Option mapping: A=keep; B=scale; C=generate' "the relayed question must carry its recorded mapping"
   out=$(run_captain "$mate" present running-call) || fail "present refused the open call"
   assert_contains "$out" 'Option mapping: A=keep; B=scale; C=generate' "present must show the recorded mapping"
+  out=$(run_drain "$parent")
+  assert_contains "$out" 'Option mapping: A=keep; B=scale; C=generate' "the primary's OPEN DECISIONS must replay the recorded menu"
 
   rc=0
   out=$(run_captain "$mate" hold running-call --reason "Which running frames?" --options 'A=generate; B=scale; C=keep' 2>&1) || rc=$?
@@ -1682,6 +1697,25 @@ test_secondmate_hold_keeps_one_question_and_one_option_mapping() {
   [ "$rc" -ne 0 ] || fail "the keyed intake recorded an answer against a conflicting mapping"
   assert_contains "$out" 'A=keep; B=scale; C=generate' "the keyed intake refusal must name the recorded mapping"
   run_captain "$mate" open running-call || fail "a refused keyed answer closed the call"
+
+  # The primary answers the relayed call across homes.
+  write_origin_meta "$parent" options-mate ship
+  rc=0
+  out=$(send_from "$parent" options-mate --resolve-key running-call 'A' 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "a bare-letter cross-home answer was sent without its action words"
+  assert_contains "$out" 'A=keep; B=scale; C=generate' "the bare-letter refusal must name the recorded mapping"
+  rc=0
+  out=$(send_from "$parent" options-mate --resolve-key running-call 'A=generate' 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "a cross-home answer with a conflicting mapping was sent"
+  assert_contains "$out" 'A=keep; B=scale; C=generate' "the conflict refusal must name the recorded mapping"
+  assert_contains "$out" 'A=generate' "the conflict refusal must name the answer's mapping"
+  [ ! -e "$parent/state/options-mate.inbox/001.msg" ] || fail "a refused cross-home answer still reached the mate"
+  open=$(bash -c '. "$1"; status_open_decisions "$2"' _ "$ROOT/bin/fm-classify-lib.sh" "$channel")
+  assert_equals 1 "$(printf '%s\n' "$open" | grep -c .)" "a refused cross-home answer closed the relayed question"
+  send_from "$parent" options-mate --resolve-key running-call 'A=keep' >/dev/null 2>&1 \
+    || fail "a cross-home answer with the recorded option words was refused"
+  grep -qF 'A=keep' "$parent/state/options-mate.inbox/001.msg" \
+    || fail "the cross-home answer lost its action words on the way to the mate"
 
   run_captain "$mate" answer running-call --decision-file "$decision" --options 'A=keep; B=scale; C=generate' >/dev/null \
     || fail "an answer with the recorded mapping was refused"
