@@ -1,0 +1,106 @@
+## any-bot flag off: poll of https://github.com/kunchenguid/firstmate/pull/8144 with the real gh CLI
+contribution-wake: check: contributions delivery a5f98ab6c23b6eaed78d67429d394ca9202f6bee640c4db47a6c50dde86f3504
+contribution-wake: check: contributions delivery 3985f2a0db62b2d054dcfa52e0b34fa5e81f622cd6ed1ecbb31c773a2fc14daf
+contribution-wake: check: contributions delivery d2a31fc894e703c0bda82e2549000bfa360ea1ed9441982abebb9a5494b15db2
+contribution-wake: check: contributions delivery 6abe9e70316bdd60f0e01ec952d92bcb1e2f2336043ccc260008627b45eedd88
+contribution-wake: check: contributions delivery e4d8dd09678ee0df98c6876e608f19e0aa5effeb58738f115af5e5e5cd308c3b
+contribution-wake: check: contributions delivery 55a4ebc57b0a4637c8d42e920fefe288b291567b14c7be5eec4fa73b91374ec3
+contribution-wake: check: contributions delivery 6952343c01784610b684ccd30362e6c88361bf2df10d537ad19139d470441986
+contribution-wake: check: contributions delivery c0c66371d9bcc019155f2819888e0408b2b33364a6c43947738f2b1a436d114e
+contribution-wake: check: contributions delivery 2d9742196b8bce43b5bbc845c5b68145b04541ce10e2031a87fb7b4a88e2fd15
+contribution-wake: check: contributions delivery a1cb747025a57616ee9dfd5464dd92054918faca3cfb67d3d69a5a832a0fa7cb
+contribution-wake: check: contributions delivery ee4c8a64de1e15973aa7028fc5137db5330ba8d1cf19199209fbd8ca854dde7a
+contribution-wake: check: contributions delivery 6612b81966cc7986f130217de14c97ac56b96d277fb157256648b694672f3bc0
+poll rc=0
+{"token":"comment:6629257644:2026-11-04T11:19:15Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6629257644"}
+{"token":"comment:6634558573:2026-11-04T15:24:20Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6634558573"}
+{"token":"comment:6639966884:2026-11-04T19:24:51Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6639966884"}
+{"token":"comment:6693321769:2026-11-06T19:17:30Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6693321769"}
+{"token":"comment:6703857021:2026-11-07T07:21:12Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6703857021"}
+{"token":"comment:6876500543:2026-11-14T11:20:07Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6876500543"}
+{"token":"comment:6896722150:2026-11-15T15:17:36Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6896722150"}
+{"token":"comment:7395594285:2026-12-03T23:28:26Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7395594285"}
+{"token":"comment:7410040872:2026-12-04T11:23:50Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7410040872"}
+{"token":"comment:7437208776:2026-12-05T11:28:43Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7437208776"}
+{"token":"comment:7440511796:2026-12-05T15:32:16Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7440511796"}
+{"token":"comment:7444184888:2026-12-05T19:40:52Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7444184888"}
+record error: null
+wakes queued: 12
+## any-bot flag on: poll of https://github.com/kunchenguid/firstmate/pull/8144 with the real gh CLI
+contribution-wake: check: contributions delivery a5f98ab6c23b6eaed78d67429d394ca9202f6bee640c4db47a6c50dde86f3504
+contribution-wake: check: contributions delivery 3985f2a0db62b2d054dcfa52e0b34fa5e81f622cd6ed1ecbb31c773a2fc14daf
+contribution-wake: check: contributions delivery d2a31fc894e703c0bda82e2549000bfa360ea1ed9441982abebb9a5494b15db2
+contribution-wake: check: contributions delivery 6abe9e70316bdd60f0e01ec952d92bcb1e2f2336043ccc260008627b45eedd88
+contribution-wake: check: contributions delivery e4d8dd09678ee0df98c6876e608f19e0aa5effeb58738f115af5e5e5cd308c3b
+contribution-wake: check: contributions delivery 55a4ebc57b0a4637c8d42e920fefe288b291567b14c7be5eec4fa73b91374ec3
+contribution-wake: check: contributions delivery 6952343c01784610b684ccd30362e6c88361bf2df10d537ad19139d470441986
+contribution-wake: check: contributions delivery c0c66371d9bcc019155f2819888e0408b2b33364a6c43947738f2b1a436d114e
+contribution-wake: check: contributions delivery 2d9742196b8bce43b5bbc845c5b68145b04541ce10e2031a87fb7b4a88e2fd15
+contribution-wake: check: contributions delivery a1cb747025a57616ee9dfd5464dd92054918faca3cfb67d3d69a5a832a0fa7cb
+contribution-wake: check: contributions delivery ee4c8a64de1e15973aa7028fc5137db5330ba8d1cf19199209fbd8ca854dde7a
+contribution-wake: check: contributions delivery 6612b81966cc7986f130217de14c97ac56b96d277fb157256648b694672f3bc0
+poll rc=0
+{"token":"comment:6629257644:2026-11-04T11:19:15Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6629257644"}
+{"token":"comment:6634558573:2026-11-04T15:24:20Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6634558573"}
+{"token":"comment:6639966884:2026-11-04T19:24:51Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6639966884"}
+{"token":"comment:6693321769:2026-11-06T19:17:30Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6693321769"}
+{"token":"comment:6703857021:2026-11-07T07:21:12Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6703857021"}
+{"token":"comment:6876500543:2026-11-14T11:20:07Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6876500543"}
+{"token":"comment:6896722150:2026-11-15T15:17:36Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-6896722150"}
+{"token":"comment:7395594285:2026-12-03T23:28:26Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7395594285"}
+{"token":"comment:7410040872:2026-12-04T11:23:50Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7410040872"}
+{"token":"comment:7437208776:2026-12-05T11:28:43Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7437208776"}
+{"token":"comment:7440511796:2026-12-05T15:32:16Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7440511796"}
+{"token":"comment:7444184888:2026-12-05T19:40:52Z:","type":"comment","author":"kunchenguid","review_bot":null,"source":"https://github.com/kunchenguid/firstmate/pull/8144#issuecomment-7444184888"}
+record error: null
+wakes queued: 12
+## independent read of the same PR (gh api): inline comments, author type, thread root
+4466090422 greptile-apps[bot] type=Bot assoc=NONE root=4466090422
+4466090429 greptile-apps[bot] type=Bot assoc=NONE root=4466090429
+4466090437 greptile-apps[bot] type=Bot assoc=NONE root=4466090437
+4466090442 greptile-apps[bot] type=Bot assoc=NONE root=4466090442
+4466090454 greptile-apps[bot] type=Bot assoc=NONE root=4466090454
+4467526076 greptile-apps[bot] type=Bot assoc=NONE root=4467526076
+4467526090 greptile-apps[bot] type=Bot assoc=NONE root=4467526090
+4467526093 greptile-apps[bot] type=Bot assoc=NONE root=4467526093
+4469692367 greptile-apps[bot] type=Bot assoc=NONE root=4469692367
+4469692390 greptile-apps[bot] type=Bot assoc=NONE root=4469692390
+4471065570 greptile-apps[bot] type=Bot assoc=NONE root=4471065570
+4472394309 greptile-apps[bot] type=Bot assoc=NONE root=4472394309
+4473738196 greptile-apps[bot] type=Bot assoc=NONE root=4473738196
+4473738210 greptile-apps[bot] type=Bot assoc=NONE root=4473738210
+4473738217 greptile-apps[bot] type=Bot assoc=NONE root=4473738217
+4473814289 trillium type=User assoc=CONTRIBUTOR root=4469692367
+4473814585 trillium type=User assoc=CONTRIBUTOR root=4472394309
+4473817397 greptile-apps[bot] type=Bot assoc=NONE root=4469692367
+4473834870 greptile-apps[bot] type=Bot assoc=NONE root=4473834870
+4490436407 greptile-apps[bot] type=Bot assoc=NONE root=4490436407
+4490729351 trillium type=User assoc=CONTRIBUTOR root=4490436407
+4792492714 greptile-apps[bot] type=Bot assoc=NONE root=4792492714
+4792492737 greptile-apps[bot] type=Bot assoc=NONE root=4792492737
+4797865209 greptile-apps[bot] type=Bot assoc=NONE root=4797865209
+4808978623 greptile-apps[bot] type=Bot assoc=NONE root=4808978623
+4811202986 trillium type=User assoc=CONTRIBUTOR root=4808978623
+PR author: trillium  state: closed
+resolved thread roots:
+4466090422
+4466090429
+4466090437
+4466090442
+4466090454
+4467526076
+4467526090
+4467526093
+4469692367
+4469692390
+4471065570
+4472394309
+4473738196
+4473738210
+4473738217
+4473834870
+4490436407
+4792492714
+4792492737
+4797865209
+4808978623

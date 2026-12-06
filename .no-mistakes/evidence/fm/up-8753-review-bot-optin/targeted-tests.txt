@@ -1,0 +1,11 @@
+ok - a listed collaborator bot and its re-raise remain review-bot fleet signals
+ok - review-bot watching is off until a home lists a bot
+ok - the armed allowlist is stable across working directories and policy toggles
+ok - without the any-bot flag admission and event tokens are unchanged
+ok - the any-bot flag admits only unanswered type Bot inline comments, once each, as review-bot triage
+ok - turning the any-bot flag on does not raise an acknowledged bot comment again
+ok - removing the any-bot flag does not raise an acknowledged bot comment again
+ok - new maintainer inline wakes once and stays pending until acknowledged
+ok - an acknowledged unanswered thread under a hold is raised again after a day, daily, until the author replies
+ok - a resolved thread with no reply counts as answered
+failures=0
