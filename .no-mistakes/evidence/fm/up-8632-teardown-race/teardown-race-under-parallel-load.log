@@ -1,0 +1,43 @@
+Six concurrent runs of the same single case (3 x base fa9858c8, 3 x target 733f76fe), normal watcher start, 12-core host.
+The failing assertion is extended in the scratch copy to print teardown's rc, output and the state directory.
+
+### load-base-1
+  | ok - teardown cannot race merged-poll authority consumption
+  | exit=0
+### load-base-2
+  | not ok - teardown race: refused cleanup removed persisted authority rc=1 out= err=error: another lifecycle action is already running for task task-a; nothing was changed state=.control-task-a.lock
+  | .control-task-a.lock.owner.2360132.8383.15684.UlkmxG
+  | .fm-meta-index.CrGBxC
+  | .inactive-outcome-reconcile
+  | .last-heartbeat
+  | .last-watcher-beat
+  | .secondmate-liveness-tick
+  | .wake-queue
+  | .wake-queue.seq
+  | .watch.lock
+  | .watch.lock.owner.HbteBM
+  | .watcher-down
+  | afk-contracts
+  | contributions-poll.json
+  | contributions.check-trust
+  | contributions.check.sh
+  | home-summary.json
+  | task-a.check.sh
+  | task-a.meta
+  | task-a.pr-poll
+  | task-a.pr-poll-merge-notified
+  | task-a.pr-poll-registration
+  | terminal-outcomes
+  | exit=1
+### load-base-3
+  | ok - teardown cannot race merged-poll authority consumption
+  | exit=0
+### load-target-1
+  | ok - teardown cannot race merged-poll authority consumption
+  | exit=0
+### load-target-2
+  | ok - teardown cannot race merged-poll authority consumption
+  | exit=0
+### load-target-3
+  | ok - teardown cannot race merged-poll authority consumption
+  | exit=0

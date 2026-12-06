@@ -1,0 +1,34 @@
+Serial runs of test_teardown_cannot_race_authority_consumption alone (scratch copy = test file definitions + that one call).
+base.sh = fa9858c8 test file, target.sh = 733f76fe test file. delay.sh sleeps 9s then execs the real bin/fm-watch.sh.
+dead.sh exits 7 at once. stuck.sh sleeps forever. target-mutant.sh swaps TEARDOWN for a stub that deletes the authority and exits 0.
+
+### 1-target-normal-start
+command: A=1 bash target.sh
+exit=0 elapsed=9.7s
+  | ok - teardown cannot race merged-poll authority consumption
+
+### 2-base-9s-slow-start
+command: FM_TEST_WATCH_SCRIPT=<scratch>/delay.sh bash base.sh
+exit=1 elapsed=11.6s
+  | not ok - teardown race: watcher did not begin its validated poll
+
+### 3-target-9s-slow-start
+command: FM_TEST_WATCH_SCRIPT=<scratch>/delay.sh bash target.sh
+exit=0 elapsed=19.1s
+  | ok - teardown cannot race merged-poll authority consumption
+
+### 4-target-dead-watcher
+command: FM_TEST_WATCH_SCRIPT=<scratch>/dead.sh bash target.sh
+exit=1 elapsed=5.0s
+  | not ok - teardown race: watcher did not begin its validated poll: watcher died at startup
+
+### 5-target-stuck-watcher-bound-8s
+command: FM_TEST_WATCH_SCRIPT=<scratch>/stuck.sh FM_TEST_WATCH_BOUND=8 bash target.sh
+exit=1 elapsed=13.5s
+  | not ok - teardown race: watcher did not begin its validated poll: 
+
+### 6-target-9s-slow-start-teardown-that-crosses
+command: FM_TEST_WATCH_SCRIPT=<scratch>/delay.sh bash target-mutant.sh
+exit=1 elapsed=18.5s
+  | not ok - teardown race: cleanup crossed the active poll transaction
+
