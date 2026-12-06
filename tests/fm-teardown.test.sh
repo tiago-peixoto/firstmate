@@ -1039,6 +1039,108 @@ test_refreshed_refs_still_refuse_unreachable_commits() {
   pass "commits on no remote branch still refuse after a successful refresh"
 }
 
+# Publish the task branch to a fork this copy has no remote for, as a worker
+# that pushes by URL does, and record the task's PR. The fork answers at
+# https://github.com/forker/repo.git through a URL rewrite that only
+# run_fork_teardown applies. Echoes the published tip.
+publish_to_unknown_fork() {
+  local case_dir=$1
+  git init -q --bare "$case_dir/fork.git"
+  git -C "$case_dir/wt" push -q "$case_dir/fork.git" fm/task-x1
+  append_pr_meta_url "$case_dir"
+  [ -n "$(git -C "$case_dir/wt" log --oneline HEAD --not --remotes --)" ] \
+    || fail "fixture: tracking refs already show the task commits"
+  git -C "$case_dir/fork.git" rev-parse refs/heads/fm/task-x1
+}
+
+# Report PR 7 as open, from <head-repo> branch <head-ref> at <head-oid>.
+add_gh_open_pr_from_fork() {
+  local case_dir=$1 head_repo=$2 head_ref=$3 head_oid=$4
+  cat > "$case_dir/fakebin/gh" <<SH
+#!/usr/bin/env bash
+case " \$* " in
+  *" pr view "*"headRepository"*)
+    printf '%s\t%s\t%s\n' '$head_repo' '$head_ref' '$head_oid' ; exit 0 ;;
+  *" pr view "*"state,headRefOid,url"*)
+    printf '%s\t%s\t%s\n' 'OPEN' '$head_oid' 'https://github.com/example/repo/pull/7' ; exit 0 ;;
+esac
+echo "error: pull request not found" >&2
+exit 1
+SH
+  chmod +x "$case_dir/fakebin/gh"
+}
+
+# Every other github.com URL rewrites to a missing local path, so no case
+# reaches the network.
+run_fork_teardown() {
+  local case_dir=$1 fork=${FORK_URL_TARGET:-$1/fork.git}
+  GIT_CONFIG_COUNT=2 \
+  GIT_CONFIG_KEY_0="url.$fork.insteadOf" \
+  GIT_CONFIG_VALUE_0="https://github.com/forker/repo.git" \
+  GIT_CONFIG_KEY_1="url.$case_dir/no-network/.insteadOf" \
+  GIT_CONFIG_VALUE_1="https://github.com/" \
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
+}
+
+test_published_fork_branch_of_recorded_pr_allows() {
+  local case_dir rc tip
+  case_dir=$(make_case fork-branch-preserved)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" feature.txt published
+  tip=$(publish_to_unknown_fork "$case_dir")
+  add_gh_open_pr_from_fork "$case_dir" forker/repo fm/task-x1 "$tip"
+
+  set +e
+  run_fork_teardown "$case_dir"
+  rc=$?
+  set -e
+
+  expect_code 0 "$rc" "fork-branch-preserved: the recorded PR's published fork branch should prove the work preserved"
+  ! grep -q REFUSED "$case_dir/stderr" || fail "fork-branch-preserved: teardown printed a REFUSED line: $(cat "$case_dir/stderr")"
+  [ "$(git -C "$case_dir/fork.git" rev-parse refs/heads/fm/task-x1)" = "$tip" ] \
+    || fail "fork-branch-preserved: the published fork branch moved"
+  pass "an open PR's published fork branch proves the work preserved without --force"
+}
+
+test_fork_branch_proof_keeps_its_refusals_closed() {
+  local case_dir rc tip label
+  for label in dirty changed-head forge-down fork-unreachable unrelated-branch fork-rewound no-recorded-pr; do
+    case_dir=$(make_case "fork-branch-refuse-$label")
+    write_meta "$case_dir" direct-PR ship
+    wt_commit_file "$case_dir" feature.txt published
+    tip=$(publish_to_unknown_fork "$case_dir")
+    add_gh_open_pr_from_fork "$case_dir" forker/repo fm/task-x1 "$tip"
+    case "$label" in
+      dirty) printf '%s\n' unsaved > "$case_dir/wt/feature.txt" ;;
+      changed-head) wt_commit_file "$case_dir" later.txt unpublished ;;
+      forge-down) printf '%s\n' '#!/usr/bin/env bash' 'echo "error: connect: network is unreachable" >&2' 'exit 1' > "$case_dir/fakebin/gh" ;;
+      fork-unreachable) ;;
+      # Another task's PR whose fork branch happens to hold the same commit.
+      unrelated-branch)
+        git -C "$case_dir/wt" push -q "$case_dir/fork.git" HEAD:refs/heads/fm/other-task
+        add_gh_open_pr_from_fork "$case_dir" forker/repo fm/other-task "$tip"
+        ;;
+      # The forge's PR head still holds the work, but the fork branch no longer does.
+      fork-rewound) git -C "$case_dir/wt" push -q -f "$case_dir/fork.git" HEAD^:refs/heads/fm/task-x1 ;;
+      no-recorded-pr) sed -i.bak '/^pr=/d' "$case_dir/state/task-x1.meta" ;;
+    esac
+
+    set +e
+    if [ "$label" = fork-unreachable ]; then
+      FORK_URL_TARGET="$case_dir/missing.git" run_fork_teardown "$case_dir"
+    else
+      run_fork_teardown "$case_dir"
+    fi
+    rc=$?
+    set -e
+
+    expect_code 1 "$rc" "fork-branch-refuse-$label: teardown must refuse"
+    grep -q REFUSED "$case_dir/stderr" || fail "fork-branch-refuse-$label: no REFUSED line"
+    [ -d "$case_dir/wt" ] || fail "fork-branch-refuse-$label: worktree was removed"
+  done
+  pass "the fork-branch proof still refuses a dirty copy, a changed head, an unavailable forge, and an unrelated PR"
+}
+
 test_uncommitted_work_refuses_even_when_commits_landed() {
   local case_dir rc
   case_dir=$(make_case stale-refs-dirty)
@@ -6735,6 +6837,8 @@ test_teardown_leaves_the_merge_cleanup_request_to_its_cleanup
 test_landed_on_other_origin_branch_with_stale_refs_allows
 test_refresh_failure_does_not_read_as_landed
 test_refreshed_refs_still_refuse_unreachable_commits
+test_published_fork_branch_of_recorded_pr_allows
+test_fork_branch_proof_keeps_its_refusals_closed
 test_uncommitted_work_refuses_even_when_commits_landed
 test_edit_saved_during_refresh_refuses
 test_no_remote_project_refuses_without_fetching
