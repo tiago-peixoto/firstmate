@@ -1,0 +1,136 @@
+=== code under test: base fa9858c8 as a disposable checkout (3a1f727) ===
+
+--- S1 relaunch after the parent edits inherited material ---
+relaunched ios harness=claude
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=claude
+model=claude-opus-5-5
+effort=medium
+exit=0
+parent: captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+reread marker: none
+harness=claude model=claude-opus-5-5 effort=medium 
+
+--- S2 nothing outside the declared allowlist reached the remote home ---
+kept local: .env
+kept local: config/claude-account
+kept local: config/secondmate-harness
+kept local: config/project-capacity
+kept local: data/captain.md
+kept local: config/credentials/token
+
+--- S2b a symlink at an allowlisted path pointing at a credential ---
+relaunched ios harness=claude
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=claude
+model=default
+effort=default
+exit=0
+remote config/crew-harness: ABSENT
+secret grep in remote home done
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+
+--- S3 push fails (refuse), relaunch succeeds ---
+relaunched ios harness=codex
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=codex
+model=default
+effort=default
+exit=0
+parent: captain-shared=035755549454 crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+reread marker: none
+harness=codex
+
+--- S3 push fails (unreachable), relaunch succeeds ---
+relaunched ios harness=codex
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=codex
+model=default
+effort=default
+exit=0
+parent: captain-shared=5ea640f48c87 crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+reread marker: none
+harness=codex
+
+--- S4 push changes the home, then the host refuses the relaunch ---
+error: host refused the relaunch
+exit=1
+parent: captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+reread marker: none
+harness=claude
+
+--- S4b push changes nothing, then the host refuses the relaunch ---
+error: host refused the relaunch
+exit=1
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+reread marker: none
+
+--- S5 push fails AND the host refuses the relaunch ---
+error: host refused the relaunch
+exit=1
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+
+--- S6 fm-secondmate-restart.sh on the remote mate ---
+restarted: ios on remote-mac (codex)
+summary: 1 of 1 restarted, 0 nudged, 0 unreached
+exit=0
+parent: captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+
+--- S6b restart with a failed push ---
+restarted: ios on remote-mac (codex)
+summary: 1 of 1 restarted, 0 nudged, 0 unreached
+exit=0
+parent: captain-shared=db87bf6c0dc6 crew-dispatch=5a9dff42cc75
+remote: captain-shared=ABSENT crew-dispatch=ABSENT
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT
+
+--- S6c restart with a failed push and a refused relaunch ---
+unreached: ios: the restart outcome is unknown: host refused the relaunch
+summary: 0 of 1 restarted, 0 nudged, 1 unreached
+exit=3
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=ABSENT crew-dispatch=ABSENT

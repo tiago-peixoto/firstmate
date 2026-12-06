@@ -1,0 +1,223 @@
+=== code under test: head (75743eba) ===
+
+--- S1 relaunch after the parent edits inherited material ---
+relaunched ios harness=claude
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=claude
+model=claude-opus-5-5
+effort=medium
+exit=0
+parent: captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+remote: captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-inherit.sh absent config/dispatch-never-send
+  fm-remote-inherit.sh put config/crew-dispatch.json
+  fm-remote-inherit.sh absent config/crew-harness
+  fm-remote-inherit.sh absent config/backlog-backend
+  fm-remote-inherit.sh absent config/backend
+  fm-remote-inherit.sh absent config/herdr-presentation-spaces
+  fm-remote-inherit.sh absent config/herdr-project-groups
+  fm-remote-inherit.sh absent config/startup-memory-budget
+  fm-remote-inherit.sh absent config/launch-env-allowlist
+  fm-remote-inherit.sh absent config/claude-permission-mode
+  fm-remote-inherit.sh absent config/codex-approval-mode
+  fm-remote-inherit.sh absent config/lavish-axi-host
+  fm-remote-inherit.sh absent config/t3code-instances
+  fm-remote-inherit.sh absent config/supervision-host-off
+  fm-remote-inherit.sh absent config/keep-ai-trailers
+  fm-remote-inherit.sh absent config/firstmate-role
+  fm-remote-inherit.sh put data/captain-shared.md
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+reread marker: none
+harness=claude model=claude-opus-5-5 effort=medium 
+
+--- S2 nothing outside the declared allowlist reached the remote home ---
+./config/crew-dispatch.json
+./data/captain-shared.md
+kept local: .env
+kept local: config/claude-account
+kept local: config/secondmate-harness
+kept local: config/project-capacity
+kept local: data/captain.md
+kept local: config/credentials/token
+
+--- S2b a symlink at an allowlisted path pointing at a credential ---
+relaunched ios harness=claude
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=claude
+model=default
+effort=default
+warning: remote secondmate ios inheritance push failed (exit 1); the relaunch used the host's current copy
+error: inherited source is unsafe: /tmp/fm-8689.Ta4cc7/parent/config/crew-harness
+exit=0
+remote config/crew-harness: ABSENT
+secret grep in remote home done
+hop log:
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+
+--- S3 push fails (refuse), relaunch succeeds ---
+relaunched ios harness=codex
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=codex
+model=default
+effort=default
+warning: remote secondmate ios inheritance push failed (exit 1); the relaunch used the host's current copy
+error: receiver refused the transfer
+exit=0
+parent: captain-shared=035755549454 crew-dispatch=5a9dff42cc75
+remote: captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+reread marker: none
+harness=codex
+
+--- S3 push fails (unreachable), relaunch succeeds ---
+relaunched ios harness=codex
+schema=fm-remote-secondmate-control.v1
+backend=herdr
+target=fm-remote:w1:p1
+herdr_session=fm-remote
+harness=codex
+model=default
+effort=default
+warning: remote secondmate ios inheritance push failed (exit 255); the relaunch used the host's current copy
+exit=0
+parent: captain-shared=5ea640f48c87 crew-dispatch=5a9dff42cc75
+remote: captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=d15a72dd0b69 crew-dispatch=5a9dff42cc75
+reread marker: none
+harness=codex
+
+--- S4 push changes the home, then the host refuses the relaunch ---
+error: host refused the relaunch
+exit=1
+parent: captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+remote: captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-inherit.sh put config/crew-dispatch.json
+  fm-remote-inherit.sh absent config/dispatch-never-send
+  fm-remote-inherit.sh absent config/crew-harness
+  fm-remote-inherit.sh absent config/backlog-backend
+  fm-remote-inherit.sh absent config/backend
+  fm-remote-inherit.sh absent config/herdr-presentation-spaces
+  fm-remote-inherit.sh absent config/herdr-project-groups
+  fm-remote-inherit.sh absent config/startup-memory-budget
+  fm-remote-inherit.sh absent config/launch-env-allowlist
+  fm-remote-inherit.sh absent config/claude-permission-mode
+  fm-remote-inherit.sh absent config/codex-approval-mode
+  fm-remote-inherit.sh absent config/lavish-axi-host
+  fm-remote-inherit.sh absent config/t3code-instances
+  fm-remote-inherit.sh absent config/supervision-host-off
+  fm-remote-inherit.sh absent config/keep-ai-trailers
+  fm-remote-inherit.sh absent config/firstmate-role
+  fm-remote-inherit.sh put data/captain-shared.md
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+reread marker: id=ios selector=fm-ios home=/tmp/fm-8689.Ta4cc7/remote-home commit= instructions=remote message=Firstmate instructions or inherited config changed on this host. Re-read AGENTS.md and the inherited con
+harness=claude
+
+--- S4b push changes nothing, then the host refuses the relaunch ---
+error: host refused the relaunch
+exit=1
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-inherit.sh put config/crew-dispatch.json
+  fm-remote-inherit.sh absent config/dispatch-never-send
+  fm-remote-inherit.sh absent config/crew-harness
+  fm-remote-inherit.sh absent config/backlog-backend
+  fm-remote-inherit.sh absent config/backend
+  fm-remote-inherit.sh absent config/herdr-presentation-spaces
+  fm-remote-inherit.sh absent config/herdr-project-groups
+  fm-remote-inherit.sh absent config/startup-memory-budget
+  fm-remote-inherit.sh absent config/launch-env-allowlist
+  fm-remote-inherit.sh absent config/claude-permission-mode
+  fm-remote-inherit.sh absent config/codex-approval-mode
+  fm-remote-inherit.sh absent config/lavish-axi-host
+  fm-remote-inherit.sh absent config/t3code-instances
+  fm-remote-inherit.sh absent config/keep-ai-trailers
+  fm-remote-inherit.sh absent config/supervision-host-off
+  fm-remote-inherit.sh absent config/firstmate-role
+  fm-remote-inherit.sh put data/captain-shared.md
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+reread marker: none
+
+--- S5 push fails AND the host refuses the relaunch ---
+error: host refused the relaunch
+warning: remote secondmate ios inheritance push failed (exit 1); the relaunch used the host's current copy
+error: receiver refused the transfer
+exit=1
+hop log:
+  fm-remote-inherit.sh generation
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=8dc70716fc7f crew-dispatch=5a9dff42cc75
+
+--- S6 fm-secondmate-restart.sh on the remote mate ---
+restarted: ios on remote-mac (codex)
+summary: 1 of 1 restarted, 0 nudged, 0 unreached
+exit=0
+parent: captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+remote: captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-inherit.sh generation
+  fm-remote-inherit.sh put config/crew-dispatch.json
+  fm-remote-inherit.sh absent config/dispatch-never-send
+  fm-remote-inherit.sh absent config/crew-harness
+  fm-remote-inherit.sh absent config/backlog-backend
+  fm-remote-inherit.sh absent config/backend
+  fm-remote-inherit.sh absent config/herdr-presentation-spaces
+  fm-remote-inherit.sh absent config/herdr-project-groups
+  fm-remote-inherit.sh absent config/startup-memory-budget
+  fm-remote-inherit.sh absent config/launch-env-allowlist
+  fm-remote-inherit.sh absent config/claude-permission-mode
+  fm-remote-inherit.sh absent config/codex-approval-mode
+  fm-remote-inherit.sh absent config/lavish-axi-host
+  fm-remote-inherit.sh absent config/t3code-instances
+  fm-remote-inherit.sh absent config/keep-ai-trailers
+  fm-remote-inherit.sh absent config/supervision-host-off
+  fm-remote-inherit.sh absent config/firstmate-role
+  fm-remote-inherit.sh put data/captain-shared.md
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+
+--- S6b restart with a failed push ---
+restarted: ios on remote-mac (codex)
+warning: remote secondmate ios inheritance push failed (exit 1); the relaunch used the host's current copy
+summary: 1 of 1 restarted, 0 nudged, 0 unreached
+exit=0
+parent: captain-shared=db87bf6c0dc6 crew-dispatch=5a9dff42cc75
+remote: captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-inherit.sh generation
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
+
+--- S6c restart with a failed push and a refused relaunch ---
+unreached: ios: the restart outcome is unknown: host refused the relaunch
+summary: 0 of 1 restarted, 0 nudged, 1 unreached
+exit=3
+hop log:
+  fm-remote-secondmate-control.sh send-stdin ios
+  fm-remote-inherit.sh generation
+  fm-remote-secondmate-control.sh relaunch ios
+  AT-RELAUNCH captain-shared=13d80918092c crew-dispatch=5a9dff42cc75
