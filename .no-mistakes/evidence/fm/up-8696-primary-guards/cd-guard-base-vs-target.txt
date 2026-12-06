@@ -1,0 +1,52 @@
+=================== base (fa9858c8) ===================
+primary: plain checkout  git-dir=.git common=.git
+worker : linked worktree git-dir=<tmp>/base-primary/.git/worktrees/base-worker
+-- S1 worker in linked worktree, FM_TASK_ID set, inherited FM_HOME+FM_ROOT_OVERRIDE=primary
+agy registration (ungated), cd projects/foo                    exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+claude registration, cd projects/foo                           exit=0 out=<silent>
+script --cursor                                                exit=0 out={"permission":"deny","user_message":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would mo
+script default (grok/codex shape)                              exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+script --command (pi/opencode)                                 exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+-- S2 real primary: plain checkout, no FM_TASK_ID
+agy registration, cd projects/foo                              exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+claude registration, cd projects/foo                           exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+script --cursor                                                exit=0 out={"permission":"deny","user_message":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would mo
+script default                                                 exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+script --command                                               exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+agy, with FM_HOME+FM_ROOT_OVERRIDE=primary                     exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+agy, subshell (cd projects/foo && ls) [must allow]             exit=0 out=<silent>
+-- S3 adversarial: things that must NOT stand the guard down
+primary, FM_TASK_ID='' (empty), agy                            exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+primary, FM_TASK_INBOX set but no FM_TASK_ID, agy              exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+primary, payload claims FM_TASK_ID in command text             exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+unmarked linked worktree + override=primary, agy               exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+
+=================== target (edafa04a) ===================
+primary: plain checkout  git-dir=.git common=.git
+worker : linked worktree git-dir=<tmp>/target-primary/.git/worktrees/target-worker
+-- S1 worker in linked worktree, FM_TASK_ID set, inherited FM_HOME+FM_ROOT_OVERRIDE=primary
+agy registration (ungated), cd projects/foo                    exit=0 out=<silent>
+claude registration, cd projects/foo                           exit=0 out=<silent>
+script --cursor                                                exit=0 out=<silent>
+script default (grok/codex shape)                              exit=0 out=<silent>
+script --command (pi/opencode)                                 exit=0 out=<silent>
+-- S2 real primary: plain checkout, no FM_TASK_ID
+agy registration, cd projects/foo                              exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+claude registration, cd projects/foo                           exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+script --cursor                                                exit=0 out={"permission":"deny","user_message":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would mo
+script default                                                 exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+script --command                                               exit=2 out={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+agy, with FM_HOME+FM_ROOT_OVERRIDE=primary                     exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+agy, subshell (cd projects/foo && ls) [must allow]             exit=0 out=<silent>
+-- S3 adversarial: things that must NOT stand the guard down
+primary, FM_TASK_ID='' (empty), agy                            exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+primary, FM_TASK_INBOX set but no FM_TASK_ID, agy              exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+primary, payload claims FM_TASK_ID in command text             exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+unmarked linked worktree + override=primary, agy               exit=0 out={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the s
+
