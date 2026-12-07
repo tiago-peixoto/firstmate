@@ -1198,7 +1198,7 @@ until [ "$(ps -o state= -p "$STALL_REPLACEMENT_PID" 2>/dev/null | cut -c1)" = Z 
 done
 [ "$(ps -o state= -p "$STALL_REPLACEMENT_PID" 2>/dev/null | cut -c1)" = Z ] \
   || ! kill -0 "$STALL_REPLACEMENT_PID" 2>/dev/null \
-  || fail "the replacement did not finish its own TERM shutdown"
+  || fail "the replacement did not finish its own TERM shutdown (stderr: $(cat "$TMP_ROOT/stall-replacement.err"))"
 wait "$STALL_REPLACEMENT_PID" 2>/dev/null || true
 STALL_REPLACEMENT_PID=
 STALL_JOB_GROUP=
