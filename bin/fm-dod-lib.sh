@@ -117,7 +117,10 @@
 # backup namespace.
 # The two PR-based blocks require a non-draft pull request before the done
 # report, read back from the forge; a lane that deliberately holds a draft
-# declares a paused wait instead. bin/fm-pr-check.sh refuses to arm merge
+# declares a paused wait instead. The direct-PR block also waits, bounded, for a
+# check to start on the PR's latest commit and reports blocked when none does:
+# a done on a PR with no check once went unnoticed for hours, and no-mistakes
+# owns its own CI wait. bin/fm-pr-check.sh refuses to arm merge
 # monitoring on a draft through the same reading bin/fm-pr-merge.sh uses.
 # This file is the one owner of the no-mistakes `--intent` contract: only the
 # brief's `## Captain's intent` subsection plus later captain words, never
@@ -645,7 +648,7 @@ EOF
 
 fm_dod_block() {  # <mode> <task-id> [branch] [<forge>] [<base>] [<consent>] [<pr>] [<closes>] [<limits>]
   local mode=$1 id=$2 forge=${4:-none} base=${5:-} consent=${6:-} pr=${7:-auto} closes=${8:-} limits=${9:-}
-  local branch=${3:-fm/$id} pr_base='' nm_base='' nm_closes='' nm_closes_manual='' contract_closes='' base_q contract_forge='' contract_consent='' forge_cli=gh-axi draft_check adapter
+  local branch=${3:-fm/$id} pr_base='' nm_base='' nm_closes='' nm_closes_manual='' contract_closes='' base_q contract_forge='' contract_consent='' forge_cli=gh-axi draft_check checks_read adapter
   fm_forge_valid_for_mode "$forge" "$mode" fm_dod_block || return 1
   fm_base_branch_valid "$base" "$mode" "$forge" fm_dod_block || return 1
   fm_pr_text_valid "$pr" "$mode" "$forge" fm_dod_block || return 1
@@ -668,9 +671,11 @@ fm_dod_block() {  # <mode> <task-id> [branch] [<forge>] [<base>] [<consent>] [<p
     contract_consent=" upstream-consent=$consent"
   fi
   draft_check="(\`gh-axi pr view <number>\` must print \`draft: no\`, where <number> is the PR number from your PR URL); if it is a draft, mark it ready with \`gh-axi pr ready <number>\`."
+  checks_read="\`gh-axi pr checks <number>\` lists it, and \`no check results reported for the PR head commit\` means none has started"
   if [ "$forge" = forgejo ]; then
     contract_forge=' forge=forgejo'
     forge_cli=tea
+    checks_read="\`tea api --repo <owner>/<repo> /repos/{owner}/{repo}/commits/<sha>/status\` lists it under \`statuses\`, where <sha> is your latest commit, and an empty \`statuses\` list means none has started"
     draft_check="(\`tea api --repo <owner>/<repo> /repos/{owner}/{repo}/pulls/<number>\` must show \`draft\` as false, where <owner>/<repo> and <number> come from your PR URL); Forgejo marks a draft by a work-in-progress title prefix such as \`WIP:\`, so if it is a draft, remove that prefix with \`tea pulls edit <number> --repo <owner>/<repo> --title '<title without the prefix>'\`."
   fi
   if [ -n "$base" ]; then
@@ -768,6 +773,8 @@ The task is complete only when committed on your branch.
 When it is implemented and committed, push your branch and open a PR with \`$forge_cli\` that is ready for review, not a draft$pr_base.
 Before you report done, read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
+Next, wait until the PR shows at least one check, running or finished, on the latest commit: $checks_read.
+Recheck about once a minute for up to 10 minutes; if no check has started by then, append \`blocked -- "no checks started on PR {url}"\` instead of done and stop, because a done with no check leaves nothing to show the change works.
 Then append \`done -- "PR {url}"\` to the status file and stop.
 That \`done\` is accepted only when this copy's HEAD - your latest commit - is pushed to your PR branch; the check tests that commit, not merely that a branch moved.
 If you deliberately keep the PR a draft, append \`${FM_CLASSIFY_PAUSED_VERB:-paused} -- "{why the draft is held} until <YYYY-MM-DDTHH:MMZ>"\` instead of done, naming when to recheck the hold.
