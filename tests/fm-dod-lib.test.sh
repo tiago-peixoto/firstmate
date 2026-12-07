@@ -680,6 +680,36 @@ test_pr_based_dod_draft_check_uses_gh_axi() {
   pass "PR-based DoD draft check uses gh-axi"
 }
 
+# A direct-PR worker once reported done on a PR whose latest commit had no
+# check at all, and that went unnoticed for 7.5 hours. The done report must wait
+# for a check, running or finished, on the latest commit, and a bounded wait that
+# sees none must end in a blocked report instead of done.
+test_direct_pr_done_needs_a_started_check() {
+  local forge out checks done_line blocked
+  for forge in none forgejo; do
+    out="$TMP_ROOT/dod-checks-$forge.md"
+    fm_dod_block direct-PR dod-checks-task fm/dod-checks-task "$forge" > "$out"
+    checks=$(grep -n 'at least one check, running or finished, on the latest commit' "$out" | head -1 | cut -d: -f1)
+    # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
+    done_line=$(grep -n 'Then append `done -- "PR {url}"`' "$out" | head -1 | cut -d: -f1)
+    [ -n "$checks" ] || fail "$forge: a direct-PR done does not wait for a check on the latest commit"
+    [ -n "$done_line" ] || fail "$forge: fixture lost the done line"
+    [ "$checks" -lt "$done_line" ] || fail "$forge: the check wait comes after the done line"
+    # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
+    blocked='append `blocked -- "no checks started'
+    assert_grep "$blocked" "$out" "$forge: a wait that sees no check does not end in a blocked report"
+    assert_grep 'up to 10 minutes' "$out" "$forge: the wait for a first check is not bounded"
+  done
+  # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
+  assert_grep '`gh-axi pr checks <number>`' "$TMP_ROOT/dod-checks-none.md" "GitHub: the check read is not the gh-axi path"
+  assert_grep '/commits/<sha>/status' "$TMP_ROOT/dod-checks-forgejo.md" "Forgejo: the check read does not name the commit status"
+  for forge in no-mistakes local-only; do
+    fm_dod_block "$forge" dod-checks-task > "$TMP_ROOT/dod-checks-$forge.md"
+    assert_no_grep 'no checks started' "$TMP_ROOT/dod-checks-$forge.md" "$forge: the direct-PR check wait leaked into another mode"
+  done
+  pass "a direct-PR done waits for a started check and otherwise reports blocked"
+}
+
 # A no-mistakes worker whose PR is green but held as a draft, waiting only on
 # hosted checks, once sat idle holding its pipeline's heavy slot and its run
 # still monitoring CI, because nothing told it to finish its side before the
@@ -762,6 +792,7 @@ EOF
 }
 
 test_scout_done_is_not_gated
+test_direct_pr_done_needs_a_started_check
 test_green_pr_hands_off_and_releases_before_done_or_draft_hold
 test_unpushed_ship_done_is_refused
 test_no_mistakes_prevalidation_done_is_not_gated
