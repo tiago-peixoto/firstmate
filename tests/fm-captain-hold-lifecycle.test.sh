@@ -1234,9 +1234,9 @@ test_completion_requires_recommended_work_account() {
     fi
   done
   tasks_in "$home" add export-fix "Fix export" --kind ship --repo sample \
-    --report "data/$id/report.md" >/dev/null
+    --report "data/$id/report.md" --pr https://github.com/o/r/pull/11 >/dev/null
   tasks_in "$home" add validation-fix "Fix validation" --kind ship --repo sample \
-    --report "data/$id/report.md" >/dev/null
+    --report "data/$id/report.md" --pr https://github.com/o/r/pull/12 >/dev/null
   # A row that links no report, links another origin's report, or is already
   # done is not this review's filed work.
   tasks_in "$home" add unlinked-fix "Fix something unrelated" --kind ship --repo sample >/dev/null
@@ -1278,6 +1278,43 @@ test_completion_requires_recommended_work_account() {
     FM_CONFIG_OVERRIDE="$home/config" "$ROOT/bin/fm-decision-hold.sh" complete "$id" --none --work export-fix >/dev/null \
     || fail "legacy completion mapped a work id as a decision key"
   pass "completion requires and records a recommended-work account"
+}
+
+# A review once accounted for its recommended work with rows that were only
+# queued in the home, so nobody owned them and the work never moved. A queued
+# row counts only with owner evidence: an order correlation id, a PR or issue
+# URL, or a dispatched task's state/<id>.meta.
+test_queued_work_row_needs_owner_evidence() {
+  local home id=review-owner row
+  home=$(make_home queued-owner)
+  mkdir -p "$home/data/$id"
+  write_origin_meta "$home" "$id"
+  printf '# Review\n\nFix the export.\n' > "$home/data/$id/report.md"
+  tasks_in "$home" add unowned-fix "Fix export" --kind ship --repo sample \
+    --report "data/$id/report.md" --body 'Filed from the review; corr=123 is not an order id.' >/dev/null
+  if run_captain_raw "$home" complete "$id" --none --work unowned-fix > "$home/out" 2> "$home/err"; then
+    fail "completion accepted a row that is only queued, with no owner evidence"
+  fi
+  assert_grep 'unowned-fix' "$home/err" "the refusal must name the unowned row"
+  assert_grep 'owner evidence' "$home/err" "the refusal must say owner evidence is missing"
+  [ ! -e "$home/data/$id/recommended-work" ] || fail "a refused unowned row was recorded"
+
+  tasks_in "$home" add ordered-fix "Fix export (ordered)" --kind ship --repo sample \
+    --report "data/$id/report.md" --body 'Ordered by main, corr=0123456789abcdef.' >/dev/null
+  tasks_in "$home" add pr-fix "Fix export (PR)" --kind ship --repo sample \
+    --report "data/$id/report.md" --pr https://github.com/o/r/pull/21 >/dev/null
+  tasks_in "$home" add issue-fix "Fix export (issue)" --kind ship --repo sample \
+    --report "data/$id/report.md" --body 'Tracked as https://github.com/o/r/issues/22.' >/dev/null
+  tasks_in "$home" add dispatched-fix "Fix export (dispatched)" --kind ship --repo sample \
+    --report "data/$id/report.md" >/dev/null
+  printf 'kind=ship\n' > "$home/state/dispatched-fix.meta"
+  for row in ordered-fix pr-fix issue-fix dispatched-fix; do
+    run_captain_raw "$home" complete "$id" --none --work "$row" > "$home/out" 2> "$home/err" \
+      || fail "completion refused $row, which carries owner evidence: $(cat "$home/err")"
+  done
+  assert_grep 'work_ids=dispatched-fix,issue-fix,ordered-fix,pr-fix' "$home/data/$id/recommended-work" \
+    "owned rows were not recorded"
+  pass "a queued work row counts only with owner evidence"
 }
 
 test_visual_review_uses_shared_completion_owner() {
@@ -3193,6 +3230,7 @@ test_interrupted_answer_preserves_hold_age
 test_deferral_leaves_captains_call_until_due
 test_out_of_band_close_is_recordable
 test_completion_requires_recommended_work_account
+test_queued_work_row_needs_owner_evidence
 test_visual_review_uses_shared_completion_owner
 test_none_inventory_and_resolved_prose_do_not_create_holds
 test_completion_keeps_an_armed_pr_identity_last
