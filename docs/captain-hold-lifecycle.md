@@ -131,6 +131,7 @@ The [lifecycle policy](../.agents/skills/captain-hold-lifecycle/SKILL.md#policy)
 `tests/fm-brief.test.sh` pins that the scout brief's outside-worktree rule names exactly that `complete --none` command, so the write boundary and the completion step cannot drift apart again.
 
 Each `--work` row must be open and carry `data/<origin>/report.md` as its structured report link, so an unrelated or finished row is refused.
+A row that is only queued must also carry owner evidence: an order correlation id (`corr=<id>`), a PR or issue URL, or a dispatched task's `state/<id>.meta`, so a filed row nobody owns cannot stand in for the review's work.
 `complete` accepts `--none` as an explicit semantic inventory result.
 `--none` is refused while the origin still has a lifecycle-open keyed status decision.
 Before recording completion, `complete` verifies every listed task against tasks-axi.
