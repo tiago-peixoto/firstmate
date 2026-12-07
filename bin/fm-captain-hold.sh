@@ -187,6 +187,9 @@
 # --no-work attesting that this review has no recommended work to file.
 # Each --work row must be open and link data/<origin>/report.md as its
 # structured report link, so an unrelated or finished row cannot stand in.
+# A row that is only queued must also carry owner evidence: an order
+# correlation id, a PR or issue URL, or a dispatched task's state/<id>.meta,
+# because a queued row nobody owns let a review's work sit unmoved.
 # Question ids precede the work option. Work ids are not captain-held calls.
 # The reviewed work inventory is unioned into data/<origin>/recommended-work
 # atomically, including after teardown; --no-work never erases earlier ids.
@@ -569,6 +572,14 @@ task_show_or_fail() {  # <id> <absence-message>; sets show
     fail "$2"
   }
   show=$TASK_SHOW_OUTPUT
+}
+
+# The corr=<16 hex> shape is owned by bin/fm-pending-reply-lib.sh
+# (FM_PENDING_REPLY_CORR_RE); that library is not sourced here.
+work_row_has_owner() {  # <task-id> <show-output>
+  [ -f "$STATE/$1.meta" ] && return 0
+  grep -qE '(^|[^[:alnum:]_])corr=[A-Fa-f0-9]{16}([^[:alnum:]_]|$)|https?://[^] )>"'"'"',;]+/(pull|issues|-/merge_requests)/[0-9]+' \
+    <<<"$(show_field_value "$2" title)"$'\n'"$(show_field_value "$2" body)"$'\n'"$(show_field_value "$2" links)"
 }
 
 show_field() {  # <show-output> <field>
@@ -2384,6 +2395,8 @@ command_complete() {
               *",report:data/$origin/report.md,"*) ;;
               *) fail "recommended work task $1 does not link data/$origin/report.md; add it with tasks-axi update $1 --report data/$origin/report.md" ;;
             esac
+            [ "$(show_field "$show" state)" != queued ] || work_row_has_owner "$1" "$show" \
+              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), or dispatch it so state/$1.meta exists"
             work_ids="${work_ids}${work_ids:+ }$1"
             ;;
           --no-work) fail "--no-work cannot be combined with task ids" ;;
