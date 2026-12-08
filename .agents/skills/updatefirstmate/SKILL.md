@@ -54,6 +54,18 @@ This touches only the firstmate repo and its own worktrees, never anything under
    A mate reaches neither set only because its home was skipped, because it has no live endpoint recorded here, or because its endpoint was positively classified as dead or missing.
    A skipped genuine divergence still requires attention through its durable reconciliation record; the other two cases need no update action from you.
 
+   **To update to one named commit, run it as one command instead:**
+   ```sh
+   FM_HOME=<this-firstmate-home> bin/fm-update.sh --commit <full-commit-id>
+   ```
+   Use this route whenever a home must not follow its origin's default branch, and always when a remote second mate's code root is shared with another fleet: this run syncs each remote home to the commit and never moves that code root.
+   That code root then needs only an ordinary `git fetch` that brings the commit in, run before this command.
+   The run does steps 3 and 4 below itself, so skip them, and it prints no `restart-secondmates:` or `nudge-secondmates:` line.
+   It ends with a report of every home and every second mate, and its exit status says whether the update is finished: 0 complete, 3 finished with a named home skipped or a named mate not restarted, 4 incomplete.
+   Never call the update done while it exits 4.
+   If the run was interrupted, or your conversation restarted during it, run `bin/fm-update.sh --status` before you report anything; it reads the same record and exits the same way.
+   The script header owns the record, its outcome words, and the exit codes.
+
 2. **Re-read AGENTS.md if your own instructions changed.**
    When the updater printed `reread-firstmate: yes`, the tracked instruction surface (`AGENTS.md`, `bin/`, or `.agents/skills/`) just advanced under you.
    **Read `AGENTS.md` now** (CLAUDE.md is a real `@AGENTS.md` pointer to it) to refresh your operating instructions before doing anything else, so you are acting on the new instructions rather than the stale ones you were started with.
@@ -92,6 +104,7 @@ This touches only the firstmate repo and its own worktrees, never anything under
    Summarize what landed under `AGENTS.md` section 9 without firstmate's internal vocabulary: which parts of the fleet are now on the latest, and which were left as-is and why.
    For example: "Captain, firstmate and both second mates are now on the latest."
    Say plainly when a mate got the message rather than a clean reload, and why - never let a partial reload read as a full one.
+   After a named-commit run, report from its closing report, mate by mate, and name every mate it lists as nudged, unreached, skipped, or still pending.
    Surface any skipped target whose reason needs the captain's attention - for instance a home with its own un-landed changes (diverged) or local edits (dirty), which were left untouched on purpose.
 
 ## Safety

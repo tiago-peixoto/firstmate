@@ -691,7 +691,80 @@ test_self_update_source_rewrite_is_skipped() {
   pass "T15 a non-fast-forward self-update source is skipped, never forced"
 }
 
+# --- T16: a named-commit run syncs each home and never moves a code root ----
+# On a shared server the code root behind a remote home may belong to another
+# fleet, so a named commit reaches that home through `sync <id> <commit>` alone.
+# Every mate the run did not restart is recorded with its reason, and a commit id
+# that is not a full one is refused before anything moves or is recorded.
+test_named_commit_syncs_homes_and_records_each_mate() {
+  local w out rc commit fake_ssh before
+  w=$(new_world t16-named-commit)
+  add_sm "$w" sm1
+  bump_origin "$w" instr
+  commit=$(git -C "$w/seed" rev-parse HEAD)
+  printf 'uncommitted local edit\n' >> "$w/sm1/AGENTS.md"
+  fake_ssh="$w/fakebin/fake-ssh"
+  cat > "$fake_ssh" <<'SH'
+#!/usr/bin/env bash
+set -u
+cat > /dev/null
+while [ "$#" -gt 0 ]; do
+  case "$1" in -o) shift 2 ;; --) shift; break ;; *) exit 90 ;; esac
+done
+shift 2
+argv_b64=$4
+decode() { printf '%s' "$1" | base64 --decode 2>/dev/null || printf '%s' "$1" | base64 -D; }
+rargs=()
+while IFS= read -r -d '' a; do rargs+=("$a"); done < <(decode "$argv_b64")
+printf '%s\n' "${rargs[*]:1}" >> "$FM_FAKE_DIR/remote-calls"
+case "${rargs[1]:-}" in
+  sync) printf 'synced: %s instr=AGENTS.md\n' "${rargs[3]}" ;;
+  state) printf 'dead\n' ;;
+  *) exit 91 ;;
+esac
+SH
+  chmod +x "$fake_ssh"
+  cat > "$w/home/state/rm1.meta" <<EOF
+window=remote:rm1
+endpoint_task_id=rm1
+worktree=/srv/rm1
+project=/srv/rm1
+harness=claude
+kind=secondmate
+home=/srv/rm1
+remote_host=remote-mac
+remote_backend=herdr
+EOF
+  printf -- '- rm1 - remote domain (host: remote-mac; root: /srv/fm; home: /srv/rm1; scope: things; projects: p; added 2026-12-08)\n' \
+    > "$w/home/data/secondmates.md"
+  before=$(git -C "$w/main" rev-parse HEAD)
+
+  out=$(PATH="$w/fakebin:$PATH" FM_FAKE_DIR="$w/fake" FM_SSH_BIN="$fake_ssh" \
+    FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --commit "${commit%?}" 2>&1); rc=$?
+  expect_code 1 "$rc" "a commit id that is not a full one must be refused"$'\n'"$out"
+  [ "$(git -C "$w/main" rev-parse HEAD)" = "$before" ] || fail "a refused commit id moved the primary"
+  assert_absent "$w/home/state/fleet-update" "a refused commit id must not start a record"
+  out=$(FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --status 2>&1); rc=$?
+  expect_code 0 "$rc" "--status with no named-commit run must not read as a failure"$'\n'"$out"
+
+  out=$(PATH="$w/fakebin:$PATH" FM_FAKE_DIR="$w/fake" FM_SSH_BIN="$fake_ssh" \
+    FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --commit "$commit" 2>&1); rc=$?
+
+  expect_code 3 "$rc" "a run that left a home skipped must not finish clean"$'\n'"$out"
+  [ "$(git -C "$w/main" rev-parse HEAD)" = "$commit" ] || fail "the primary did not move to the named commit"
+  assert_grep "sync rm1 $commit" "$w/fake/remote-calls" "the remote home must be synced to the named commit"
+  assert_no_regex '^update ' "$w/fake/remote-calls" "a named-commit run must never update a remote code root"
+  assert_contains "$out" "  sm1: skipped: dirty working tree" "a skipped home's mate must be recorded with its reason"
+  assert_contains "$out" "  rm1: skipped: no running agent to restart" "a mate with no running agent must be recorded"
+  assert_contains "$out" "fleet-update: finished, but not a clean reload for: sm1 rm1" "the run must name every mate it did not restart"
+  grep -q 'uncommitted local edit' "$w/sm1/AGENTS.md" || fail "the dirty edit was discarded"
+  out=$(FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --status 2>&1); rc=$?
+  expect_code 3 "$rc" "--status must read the finished run the same way"$'\n'"$out"
+  pass "T16 a named-commit run syncs each home to the commit and records every mate it did not restart"
+}
+
 test_updates_main_and_secondmate
+test_named_commit_syncs_homes_and_records_each_mate
 test_reread_gate_is_instruction_only
 test_bin_only_advance_restarts
 test_unprovable_runtime_gets_fallback_nudge
