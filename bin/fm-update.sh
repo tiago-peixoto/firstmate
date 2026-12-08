@@ -84,7 +84,39 @@
 # fm-procevent-when.sh rebind-all to republish those bindings against the new
 # bytes; a failure there is swallowed rather than failing the update.
 #
-# Usage: fm-update.sh [--help]
+# NAMED-COMMIT RUN (--commit <full-commit-id>). One run that moves every home to
+# that exact commit and then finishes the restarts itself, so "updated" can never
+# be reported while a second mate's outcome is still open:
+#   - the primary imports the commit from its origin (a read; no ref there moves)
+#     and fast-forwards to it; config/self-update-source is not read;
+#   - local secondmates import it from the primary and fast-forward to it;
+#   - a remote secondmate runs `fm-remote-secondmate-control.sh sync <id>
+#     <commit>` on its host, which imports the commit into that home from the
+#     host's code root or the home's own origin and never moves the code root.
+#     So a shared code root needs nothing but an ordinary `git fetch` that brings
+#     the commit in, done before the run; when no source has the commit, that
+#     home is skipped and the run does not read as complete;
+#   - every live mate the pass left on the commit then goes, in one call, to
+#     bin/fm-secondmate-restart.sh, which owns the saved-work request, the wait
+#     for each mate's answer, and every rule that refuses a restart.
+# The run keeps one record, state/fleet-update, rewritten at the start of each
+# named-commit run and only appended after that: `target <commit> <started>`,
+# `firstmate <its status line>`, `mate <id> pending` for each mate sent to the
+# restart command, then `mate <id> <outcome line>` - the restart command's own
+# restarted:/nudged:/unreached: line, or `skipped: <reason>` for a mate whose
+# home was skipped or that has no running agent - and `finished <time>` last.
+# The record only stores which outcome happened; nothing reads meaning into what
+# a mate wrote. The run ends by printing that record's report, which
+# `fm-update.sh --status` prints again at any later time, and both exit:
+#   0  finished; every home is on the commit and every live mate restarted
+#   3  finished; at least one home was skipped or one mate was not restarted
+#      (nudged, unreached, or skipped), each named with its reason
+#   4  incomplete; the run stopped before recording every outcome, and the
+#      mates still without one are named
+# A stock run (no --commit) leaves the record untouched and keeps the caller
+# action lines below.
+#
+# Usage: fm-update.sh [--commit <full-commit-id> | --status | --help]
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,13 +131,106 @@ SECONDMATES_MD="$FM_HOME/data/secondmates.md"
 
 "$SCRIPT_DIR/fm-guard.sh" || true
 
-usage() { echo "usage: fm-update.sh [--help]" >&2; }
+usage() { echo "usage: fm-update.sh [--commit <full-commit-id> | --status | --help]" >&2; }
 
-if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
-  usage
-  exit 0
-fi
-[ $# -eq 0 ] || { usage; exit 1; }
+# --- named-commit run record (see header) ------------------------------------
+
+TARGET_COMMIT=""
+FLEET_UPDATE_RECORD="$STATE/fleet-update"
+FLEET_NOTED=""
+
+fleet_update_note() {  # <record line>
+  [ -n "$TARGET_COMMIT" ] || return 0
+  printf '%s\n' "$1" >> "$FLEET_UPDATE_RECORD" \
+    || echo "error: could not record '$1' in $FLEET_UPDATE_RECORD" >&2
+}
+
+note_mate() {  # <id> <outcome>
+  [ -n "$TARGET_COMMIT" ] || return 0
+  FLEET_NOTED="$FLEET_NOTED $1 "
+  fleet_update_note "mate $1 $2"
+}
+
+fleet_update_report() {
+  [ -f "$FLEET_UPDATE_RECORD" ] || { echo "fleet-update: no named-commit run recorded in $FLEET_UPDATE_RECORD"; return 0; }
+  awk '
+    $1 == "target" { target = $2; started = $3; next }
+    $1 == "firstmate" { primary = substr($0, 11); next }
+    $1 == "mate" { if (!($2 in last)) order[++n] = $2; last[$2] = substr($0, length($2) + 7); next }
+    $1 == "finished" { finished = 1 }
+    END {
+      printf "fleet update to %s, started %s\n", target, started
+      if (primary == "") missing = " firstmate"
+      else if (primary ~ /^skipped/) partial = " firstmate"
+      printf "  firstmate: %s\n", (primary == "" ? "no outcome recorded" : primary)
+      for (i = 1; i <= n; i++) {
+        id = order[i]
+        printf "  %s: %s\n", id, last[id]
+        if (last[id] == "pending") missing = missing " " id
+        else if (last[id] !~ /^restarted:/) partial = partial " " id
+      }
+      if (!finished || missing != "") {
+        printf "fleet-update: INCOMPLETE - no outcome recorded for:%s\n", \
+          (missing == "" ? " any second mate not listed above; the run stopped before it listed them all" : missing)
+        exit 4
+      }
+      if (partial != "") {
+        printf "fleet-update: finished, but not a clean reload for:%s\n", partial
+        exit 3
+      }
+      printf "fleet-update: complete - every home is on %s and every live second mate restarted\n", target
+    }' "$FLEET_UPDATE_RECORD"
+}
+
+# Run one fast-forward call of the shared library in THIS shell, because it sets
+# the FF_* globals, and on a named-commit run record each home it reported that
+# no restart claimed. The library gives a skipped home's reason only in its
+# printed status line, so that line is where the reason is read.
+run_and_note_homes() {  # <library call...>
+  local capture line id rest
+  [ -n "$TARGET_COMMIT" ] || { "$@"; return 0; }
+  capture=$(mktemp "${TMPDIR:-/tmp}/fm-update.XXXXXX") || { echo "error: cannot stage the update output" >&2; exit 1; }
+  "$@" > "$capture"
+  cat "$capture"
+  while IFS= read -r line; do
+    case "$line" in
+      "firstmate: "*) fleet_update_note "firstmate ${line#firstmate: }" ;;
+      "secondmate "*": "*)
+        rest=${line#secondmate }
+        id=${rest%%: *}
+        rest=${rest#*: }
+        case " $FLEET_NOTED " in *" $id "*) continue ;; esac
+        case "$rest" in
+          skipped:*) note_mate "$id" "$rest" ;;
+          *) note_mate "$id" "skipped: no running agent to restart" ;;
+        esac
+        ;;
+    esac
+  done < "$capture"
+  rm -f "$capture"
+}
+
+case "${1:-}" in
+  --help|-h) usage; exit 0 ;;
+  --status)
+    [ $# -eq 1 ] || { usage; exit 1; }
+    rc=0
+    fleet_update_report || rc=$?
+    exit "$rc"
+    ;;
+  --commit)
+    [ $# -eq 2 ] || { usage; exit 1; }
+    case "$2" in
+      *[!0-9a-f]*|'') echo "error: --commit needs a full 40-character commit id: $2" >&2; exit 1 ;;
+    esac
+    [ "${#2}" -eq 40 ] || { echo "error: --commit needs a full 40-character commit id: $2" >&2; exit 1; }
+    TARGET_COMMIT=$2
+    printf 'target %s %s\n' "$TARGET_COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$FLEET_UPDATE_RECORD" \
+      || { echo "error: cannot write the fleet update record $FLEET_UPDATE_RECORD; nothing was updated" >&2; exit 1; }
+    ;;
+  '') ;;
+  *) usage; exit 1 ;;
+esac
 
 # --- self-update source ----------------------------------------------------
 
@@ -153,12 +278,16 @@ EOF
   SELF_UPDATE_BRANCH=$branch
 }
 
-read_self_update_source
+[ -n "$TARGET_COMMIT" ] || read_self_update_source
 
 # --- main firstmate repo ---------------------------------------------------
 
 reread_firstmate="no"
-if [ -n "$SELF_UPDATE_REMOTE" ]; then
+if [ -n "$TARGET_COMMIT" ]; then
+  FF_IMPORT_FROM=origin
+  run_and_note_homes ff_target "$FM_ROOT" "firstmate" "$TARGET_COMMIT" no no
+  FF_IMPORT_FROM=""
+elif [ -n "$SELF_UPDATE_REMOTE" ]; then
   echo "self-update source: $SELF_UPDATE_REMOTE $SELF_UPDATE_BRANCH (config/self-update-source)"
   primary_base="refs/remotes/$SELF_UPDATE_REMOTE/$SELF_UPDATE_BRANCH"
   if git -C "$FM_ROOT" fetch --quiet --no-tags "$SELF_UPDATE_REMOTE" \
@@ -231,16 +360,26 @@ selector_claimed() {  # <selector>
 claim_settled_secondmate() {  # <id>
   local id=$1
   selector_claimed "fm-$id" && return 0
-  secondmate_agent_may_be_alive "$id" || return 0
+  secondmate_agent_may_be_alive "$id" || { note_mate "$id" "skipped: no running agent to restart"; return 0; }
   if fm_secondmate_restart_capable "$STATE/$id.meta"; then
     FF_RESTART_WINDOWS="$FF_RESTART_WINDOWS fm-$id"
   else
     FF_STEER_WINDOWS="$FF_STEER_WINDOWS fm-$id"
   fi
+  note_mate "$id" pending
+}
+
+claim_settled_remote_secondmate() {  # <id>
+  if [ -f "$STATE/$1.meta" ] && grep -qx 'kind=secondmate' "$STATE/$1.meta"; then
+    claim_settled_secondmate "$1"
+  else
+    note_mate "$1" "skipped: no running agent to restart"
+  fi
 }
 
 # bin/fm-ff-lib.sh calls this for each local home it left AT the base with a live
 # endpoint - status "updated" or "current" alike. A skipped home never gets here.
+# shellcheck disable=SC2329 # Invoked by the library's sweep, which runs through run_and_note_homes.
 fm_ff_after_secondmate_settled() {  # <id> <home> <window> <status> <instr>
   # Same bin/-changed-out-from-under-a-watch problem as the primary home
   # above, for a local secondmate's own worktree; "current" means bin/ did
@@ -257,7 +396,10 @@ fm_ff_after_secondmate_settled() {  # <id> <home> <window> <status> <instr>
 # The local secondmate target: origin by default, or the primary's resulting
 # default-branch commit under a configured self-update source (see header).
 secondmate_base=origin
-if [ -n "$SELF_UPDATE_REMOTE" ]; then
+if [ -n "$TARGET_COMMIT" ]; then
+  secondmate_base=$TARGET_COMMIT
+  FF_IMPORT_FROM="$FM_ROOT"
+elif [ -n "$SELF_UPDATE_REMOTE" ]; then
   if secondmate_base=$(primary_head_commit "$FM_ROOT"); then
     FF_IMPORT_FROM="$FM_ROOT"
   else
@@ -268,7 +410,7 @@ fi
 # Live direct reports first: state/<id>.meta with kind=secondmate carries the
 # authoritative home= path.
 if [ -n "$secondmate_base" ]; then
-  sweep_live_secondmate_metas "$STATE" "$secondmate_base" yes
+  run_and_note_homes sweep_live_secondmate_metas "$STATE" "$secondmate_base" yes
 else
   echo "local secondmates: skipped: primary default-branch commit cannot be resolved"
 fi
@@ -288,7 +430,11 @@ if [ -f "$SECONDMATES_MD" ]; then
     id=$SECONDMATE_REGISTRY_ID
     home=$SECONDMATE_REGISTRY_HOME
     if [ "$SECONDMATE_REGISTRY_REMOTE" -eq 1 ]; then
-      if remote_out=$("$SCRIPT_DIR/fm-on.sh" "$id" fm-remote-secondmate-control.sh update "$id" < /dev/null 2>&1); then
+      # A named commit syncs the home alone; `update` would first move the
+      # host's code root, which may be shared with another fleet.
+      remote_verb=(update "$id")
+      [ -z "$TARGET_COMMIT" ] || remote_verb=(sync "$id" "$TARGET_COMMIT")
+      if remote_out=$("$SCRIPT_DIR/fm-on.sh" "$id" fm-remote-secondmate-control.sh "${remote_verb[@]}" < /dev/null 2>&1); then
         remote_result=$(printf '%s\n' "$remote_out" | tail -1)
         case "$remote_result" in
           synced:*)
@@ -310,25 +456,25 @@ if [ -f "$SECONDMATES_MD" ]; then
             else
               echo "remote secondmate $id: updated on $SECONDMATE_REGISTRY_HOST ($remote_commit)"
             fi
-            if [ -f "$STATE/$id.meta" ] && grep -qx 'kind=secondmate' "$STATE/$id.meta"; then
-              claim_settled_secondmate "$id"
-            fi
+            claim_settled_remote_secondmate "$id"
             ;;
           current:*)
             echo "remote secondmate $id: already current on $SECONDMATE_REGISTRY_HOST (${remote_result#current: })"
             # Already on the target commit is a SUCCESSFUL update of that home,
             # so it earns the same restart as one that had to advance.
-            if [ -f "$STATE/$id.meta" ] && grep -qx 'kind=secondmate' "$STATE/$id.meta"; then
-              claim_settled_secondmate "$id"
-            fi
+            claim_settled_remote_secondmate "$id"
             ;;
-          *) echo "remote secondmate $id: skipped on $SECONDMATE_REGISTRY_HOST: malformed update result" >&2 ;;
+          *)
+            echo "remote secondmate $id: skipped on $SECONDMATE_REGISTRY_HOST: malformed update result" >&2
+            note_mate "$id" "skipped: malformed update result from $SECONDMATE_REGISTRY_HOST"
+            ;;
         esac
       else
         echo "remote secondmate $id: skipped on $SECONDMATE_REGISTRY_HOST: ${remote_out%%$'\n'*}" >&2
+        note_mate "$id" "skipped on $SECONDMATE_REGISTRY_HOST: ${remote_out%%$'\n'*}"
       fi
     elif [ -n "$secondmate_base" ]; then
-      process_secondmate "$id" "$home" "" "$secondmate_base" yes
+      run_and_note_homes process_secondmate "$id" "$home" "" "$secondmate_base" yes
     fi
   done < "$SECONDMATES_MD"
 fi
@@ -340,5 +486,39 @@ fi
 # then also steered about the instructions it just relaunched on.
 
 echo "reread-firstmate: $reread_firstmate"
-echo "restart-secondmates:${FF_RESTART_WINDOWS:- none}"
-echo "nudge-secondmates:${FF_STEER_WINDOWS:- none}"
+if [ -z "$TARGET_COMMIT" ]; then
+  echo "restart-secondmates:${FF_RESTART_WINDOWS:- none}"
+  echo "nudge-secondmates:${FF_STEER_WINDOWS:- none}"
+  exit 0
+fi
+
+# --- named-commit run: finish every restart before reporting -----------------
+# Both sets go to the restart command: it re-checks capability on its own argv,
+# so a mate in the nudge set gets the re-read message there with the reason no
+# restart was possible. Each outcome line it prints is recorded as it arrives,
+# so an interrupted run leaves the mates still waiting recorded as pending.
+record_restart_outcomes() {
+  local line id
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    case "$line" in
+      'restarted: '*|'nudged: '*|'unreached: '*)
+        id=${line#*: }
+        id=${id%%[ :]*}
+        fleet_update_note "mate $id $line"
+        ;;
+    esac
+  done
+}
+if [ -n "$FF_RESTART_WINDOWS$FF_STEER_WINDOWS" ]; then
+  # The restart runs the scripts beside this one, never the checkout this run
+  # moved, so an outer FM_ROOT_OVERRIDE must not leak into it.
+  # shellcheck disable=SC2086 # one fm-<id> selector per word
+  FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" FM_ROOT_OVERRIDE='' \
+    "$SCRIPT_DIR/fm-secondmate-restart.sh" $FF_RESTART_WINDOWS $FF_STEER_WINDOWS 2>&1 \
+    | record_restart_outcomes
+fi
+fleet_update_note "finished $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+rc=0
+fleet_update_report || rc=$?
+exit "$rc"
