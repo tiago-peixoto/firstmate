@@ -116,7 +116,9 @@ case "${1:-}" in
         *pane_current_command*)
           if [ -f "$D/command.$target" ]; then cat "$D/command.$target"; else cat "$D/command"; fi
           printf '\n'; exit 0 ;;
-        *pane_current_path*) cat "$D/cwd"; printf '\n'; exit 0 ;;
+        *pane_current_path*)
+          if [ -f "$D/cwd.$target" ]; then cat "$D/cwd.$target"; else cat "$D/cwd"; fi
+          printf '\n'; exit 0 ;;
       esac
       prev=$a
     done
@@ -228,6 +230,7 @@ add_repo_backed_mate() {  # <case-dir> <id> [harness] [backend]
   } > "$home/state/$id.meta"
   printf '%s\n' "fm-$id" >> "$dir/fake/windows"
   printf '%s' "$smhome" > "$dir/fake/cwd"
+  printf '%s' "$smhome" > "$dir/fake/cwd.fmses:fm-$id"
 }
 
 # run_update_in_case <case-dir>: the real /updatefirstmate mechanics over that world.
@@ -995,6 +998,150 @@ w = { tokens: [],
   pass "T17 a T3 mate is routed to the re-read message by both passes, never restarted"
 }
 
+# --- Named-commit update runs: one run updates, persists, restarts, records ---
+# bin/fm-update.sh --commit drives the restart pass itself, so "updated" cannot
+# be reported while a mate's outcome is open. These drive that one entry point.
+
+# commit_tests_only <case-dir>: advance origin by a commit that touches only
+# tests/, and print its full id.
+commit_tests_only() {
+  local dir=$1
+  mkdir -p "$dir/seed/tests"
+  printf 'echo t\n' > "$dir/seed/tests/only.test.sh"
+  git -C "$dir/seed" add -A
+  git -C "$dir/seed" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' commit -qm tests-only
+  git -C "$dir/seed" push -q origin main
+  git -C "$dir/seed" rev-parse HEAD
+}
+
+# run_commit_update <case-dir> <commit> [extra args...]: the real named-commit
+# run over that world, with the restart pass's timing knobs shortened.
+run_commit_update() {
+  local dir=$1 commit=$2
+  shift 2
+  env PATH="$dir/fakebin:$PATH" FM_FAKE_DIR="$dir/fake" \
+    FM_ROOT_OVERRIDE="$dir/fmrepo" FM_HOME="$dir/home" \
+    FM_SPAWN_NO_GUARD=1 FM_SECONDMATE_PERSIST_POLL=1 \
+    FM_SECONDMATE_PERSIST_WAIT="${FM_TEST_PERSIST_WAIT:-30}" \
+    FM_CONTROL_POLL=0.01 FM_CONTROL_EXIT_WAIT=0.05 FM_CONTROL_LAUNCH_WAIT=0.05 \
+    FM_SSH_BIN="${FM_TEST_SSH_BIN:-ssh}" \
+    "$ROOT/bin/fm-update.sh" --commit "$commit" "$@" 2>&1
+}
+
+run_update_status() {  # <case-dir>
+  env FM_ROOT_OVERRIDE="$1/fmrepo" FM_HOME="$1/home" "$ROOT/bin/fm-update.sh" --status 2>&1
+}
+
+# arm_answer_each <case-dir>: every modelled mate answers the persist request in
+# its own steering inbox, named by the doorbell, on its own parent status log.
+arm_answer_each() {
+  local state="$1/home/state"
+  cat > "$1/fake/on-doorbell" <<SH
+#!/usr/bin/env bash
+name=\$(printf '%s' "\$1" | sed -n "s/.* in your '\\(.*\\)\\.inbox' steering inbox.*/\\1/p")
+[ -n "\$name" ] || exit 0
+corr=\$(cat "$state/\$name.inbox"/*.msg 2>/dev/null | grep -oE 'corr=[0-9a-f]{16}' | head -1)
+[ -z "\$corr" ] || printf 'done [%s]: open records written down\n' "\$corr" >> "$state/\$name.status"
+SH
+  chmod +x "$1/fake/on-doorbell"
+}
+
+# --- T18: a test-only named-commit update still restarts every live mate -----
+test_named_commit_test_only_update_restarts_every_mate() {
+  local dir commit out rc
+  dir=$(new_case named-tests-only)
+  add_repo_backed_mate "$dir" sm1
+  add_repo_backed_mate "$dir" sm2
+  arm_answer_each "$dir"
+  commit=$(commit_tests_only "$dir")
+
+  out=$(run_commit_update "$dir" "$commit"); rc=$?
+
+  expect_code 0 "$rc" "a named-commit run whose mates all restarted must finish clean"$'\n'"$out"
+  assert_contains "$out" "secondmate sm1: updated " "the first home must move to the named commit"
+  assert_contains "$out" "secondmate sm2: updated " "the second home must move to the named commit"
+  assert_contains "$out" "reread-firstmate: no" "a tests-only commit changes no instruction surface"
+  assert_grep 'Open-record persistence' "$dir/home/state/sm1.inbox/001.msg" "the first mate was never asked to save its open work"
+  assert_grep 'Open-record persistence' "$dir/home/state/sm2.inbox/001.msg" "the second mate was never asked to save its open work"
+  assert_contains "$out" "  sm1: restarted: sm1" "the record must show the first mate restarted"
+  assert_contains "$out" "  sm2: restarted: sm2" "the record must show the second mate restarted"
+  assert_contains "$out" "fleet-update: complete - every home is on $commit" "a clean run must say it is complete"
+  assert_not_contains "$out" "restart-secondmates:" "a named-commit run leaves no restart for the caller to run"
+  [ "$(git -C "$dir/sm1-home" rev-parse HEAD)" = "$commit" ] || fail "the first home is not on the named commit"
+  out=$(run_update_status "$dir"); rc=$?
+  expect_code 0 "$rc" "--status must read a clean finished run as complete"$'\n'"$out"
+  pass "T18 a tests-only named-commit update asks every live mate to save its work and restarts each"
+}
+
+# --- T19: a mate that never answers is recorded, never read as a reload ------
+test_named_commit_unanswered_mate_is_not_a_reload() {
+  local dir commit out rc
+  dir=$(new_case named-unanswered)
+  add_repo_backed_mate "$dir" sm1
+  commit=$(commit_tests_only "$dir")
+
+  out=$(FM_TEST_PERSIST_WAIT=0 run_commit_update "$dir" "$commit"); rc=$?
+
+  expect_code 3 "$rc" "a mate that never answered must leave the run short of a clean reload"$'\n'"$out"
+  assert_contains "$out" "  sm1: nudged: sm1: it did not confirm" "the record must name the unanswered mate's outcome and reason"
+  assert_contains "$out" "fleet-update: finished, but not a clean reload for: sm1" "the run must name the mate that did not reload"
+  assert_no_regex '^/exit$' "$dir/fake/literal" "a mate that never answered was stopped"
+  out=$(run_update_status "$dir"); rc=$?
+  expect_code 3 "$rc" "--status must keep reading the unanswered mate as no clean reload"$'\n'"$out"
+  pass "T19 a mate that never answers the saved-work request is recorded as not reloaded"
+}
+
+# --- T20: an unsafe restart stays refused and never reads as a reload --------
+test_named_commit_unsafe_restart_stays_refused() {
+  local dir commit out rc before
+  dir=$(new_case named-unsafe)
+  # zellij can never establish "the old agent stopped and the replacement came up".
+  add_repo_backed_mate "$dir" sm1 claude zellij
+  arm_answer_each "$dir"
+  before=$(cat "$dir/fake/command")
+  commit=$(commit_tests_only "$dir")
+
+  out=$(run_commit_update "$dir" "$commit"); rc=$?
+
+  expect_code 3 "$rc" "an unsafe restart must not finish clean"$'\n'"$out"
+  assert_contains "$out" "  sm1: nudged: sm1:" "the refused restart must be recorded as a nudge"
+  assert_contains "$out" "cannot prove an agent stopped" "the record must keep the refusal's reason"
+  assert_not_contains "$out" "restarted: sm1" "an unsafe restart must never read as a reload"
+  assert_no_regex '^/exit$' "$dir/fake/literal" "an unsafe restart stopped the agent"
+  [ "$(cat "$dir/fake/command")" = "$before" ] || fail "the unsafe mate's agent was replaced"
+  assert_no_grep 'Open-record persistence' "$dir/home/state/sm1.inbox/001.msg" \
+    "a mate that cannot be restarted should not be asked to persist first"
+  pass "T20 an unsafe restart stays refused and is recorded as a nudge, never a reload"
+}
+
+# --- T21: an interrupted run stays incomplete and names the open mates -------
+test_named_commit_interrupted_run_reads_incomplete() {
+  local dir commit out rc pid waited
+  dir=$(new_case named-interrupted)
+  add_repo_backed_mate "$dir" sm1
+  commit=$(commit_tests_only "$dir")
+
+  set -m
+  FM_TEST_PERSIST_WAIT=600 run_commit_update "$dir" "$commit" > "$dir/run.out" &
+  pid=$!
+  set +m
+  waited=0
+  until grep -qs 'Open-record persistence' "$dir/home/state/sm1.inbox/001.msg"; do
+    waited=$((waited + 1))
+    [ "$waited" -lt 300 ] || { kill -KILL -- "-$pid" 2>/dev/null; fail "the run never asked the mate to save its open work"; }
+    /bin/sleep 0.1
+  done
+  kill -KILL -- "-$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+
+  out=$(run_update_status "$dir"); rc=$?
+
+  expect_code 4 "$rc" "an interrupted run must read as incomplete"$'\n'"$out"
+  assert_contains "$out" "  sm1: pending" "the record must show the mate still waiting for an outcome"
+  assert_contains "$out" "fleet-update: INCOMPLETE - no outcome recorded for: sm1" "the report must name the mate with no outcome"
+  pass "T21 an interrupted named-commit run reads as incomplete and names the mate with no outcome"
+}
+
 test_persist_gates_and_asks_only_for_open_records
 test_persist_precedes_restart
 test_arrived_answer_precedes_deadline_check
@@ -1019,5 +1166,9 @@ test_result_published_while_reaping_is_honored
 test_already_current_mate_restarts_end_to_end
 test_already_current_unprovable_mate_stays_on_the_nudge_path
 test_t3_mate_stays_on_the_nudge_path
+test_named_commit_test_only_update_restarts_every_mate
+test_named_commit_unanswered_mate_is_not_a_reload
+test_named_commit_unsafe_restart_stays_refused
+test_named_commit_interrupted_run_reads_incomplete
 
 echo "# all fm-secondmate-restart tests passed"
