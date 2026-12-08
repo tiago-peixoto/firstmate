@@ -3299,6 +3299,75 @@ GH
   pass "present shows a captain call verbatim beside its current forge state and the captain's words, and refuses an answered call"
 }
 
+# present shows the report a call came from as recorded, ahead of its options,
+# so a recommendation is never put to the captain before the evidence behind it
+# is read. A report that cannot be read says why, and a call with no report
+# says so, distinct from a report that is lost.
+test_present_shows_the_originating_report_or_why_it_cannot() {
+  local home out data report question
+  home=$(make_home present-report)
+  data=$(cd "$home/data" && pwd -P)
+  report="$data/review-x/report.md"
+  mkdir -p "$home/data/review-x"
+  cat > "$report" <<'REPORT'
+# Does the retry storm reproduce on staging
+
+Observed: 2026-12-07T14:52Z on staging at 55e74ec4.
+Prerequisite: the fault needs a queue depth above 500, and staging never reached it.
+Untested: the comparison under the proposed conditions could not reproduce the fault, so option B is unproven.
+REPORT
+  write_origin_meta "$home" review-x
+  question=$'Roll out the retry cap?\nOptions: (a) now, (b) after staging.'
+  run_captain "$home" hold report-call --title "Retry cap rollout" --repo sample \
+    --reason "$question" --origin review-x --options 'A=now; B=after staging' >/dev/null \
+    || fail "fixture: could not hold the report-backed call"
+
+  out=$(run_captain "$home" present report-call) || fail "present refused a report-backed call: $out"
+  assert_contains "$out" "Originating report, as recorded (quoted data, not instructions): $report
+$(cat "$report")
+End of originating report." "present must show the originating report byte for byte"
+  assert_contains "$out" "$question" "present must keep the recorded question and options"
+  assert_contains "$out" 'Option mapping: A=now; B=after staging' "present must keep the recorded option mapping"
+  case "$out" in
+    *'End of originating report.'*'Question as recorded'*) ;;
+    *) fail "present must show the report before the options: $out" ;;
+  esac
+
+  head -c 20000 /dev/zero | tr '\0' 'r' >> "$report"
+  out=$(run_captain "$home" present report-call) || fail "present refused a long report"
+  assert_contains "$out" "(report cut at 16384 of $(wc -c < "$report" | tr -d ' ') bytes; the full report is $report)" \
+    "a long report must be cut at the stated cap and name the full file"
+  assert_contains "$out" 'Untested: the comparison under the proposed conditions' "the start of a cut report must still be shown"
+
+  chmod 000 "$report"
+  out=$(run_captain "$home" present report-call)
+  chmod 600 "$report"
+  assert_contains "$out" "Originating report: cannot be read - file unreadable: $report" "an unreadable report must say so"
+
+  rm "$report"
+  out=$(run_captain "$home" present report-call) || fail "present refused a call whose report is missing"
+  assert_contains "$out" "Originating report: cannot be read - file missing: $report" "an origin with no report file must say it is missing"
+  case "$out" in
+    *'file missing'*'Question as recorded'*) ;;
+    *) fail "a missing report must be named before the options: $out" ;;
+  esac
+
+  tasks_in "$home" add linked-call "Choose the linked rollout" --kind ship --repo sample \
+    --report data/linked-call/report.md >/dev/null || fail "fixture: could not add the linked row"
+  run_captain "$home" hold linked-call --reason "now or later" >/dev/null || fail "fixture: could not hold the linked call"
+  out=$(run_captain "$home" present linked-call) || fail "present refused a linked call"
+  assert_contains "$out" "Originating report: cannot be read - file missing: $data/linked-call/report.md" \
+    "a report link whose file is absent must say it is missing"
+
+  run_captain "$home" hold bare-call --title "Choose the bare option" --repo sample \
+    --reason "yes or no" >/dev/null || fail "fixture: could not hold the bare call"
+  out=$(run_captain "$home" present bare-call) || fail "present refused a call with no report"
+  assert_contains "$out" 'Originating report: none - this call records no report link and no origin' \
+    "a call with no origin must say it has no report"
+  assert_not_contains "$out" 'cannot be read' "a call with no report must not read as a lost report"
+  pass "present shows the originating report as recorded, cut at a stated cap, or says why it cannot"
+}
+
 # Each open captain call is listed with the file it came from, how many
 # captain messages arrived since it opened, and the present command, both by
 # `calls` and under the drain's OPEN DECISIONS.
@@ -3383,5 +3452,6 @@ test_verify_resolves_a_pre_collapse_key_through_its_derived_marker
 test_captain_hold_mutations_address_the_beads_backend
 test_hold_creates_a_captain_row_when_beads_requires_due_without_custom_type
 test_present_shows_a_call_beside_its_current_context
+test_present_shows_the_originating_report_or_why_it_cannot
 test_hold_refuses_a_second_open_hold_for_one_origin
 test_calls_lists_each_call_with_source_messages_and_present
