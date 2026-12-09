@@ -1,0 +1,6 @@
+[b9f97fa5] zero-call window with background reply-source reads: before=0 after=5 -> check FAILS (stray count)
+[b9f97fa5] negative control, command makes 1 call: before=5 after=9 -> check FAILS (control caught)
+[b9f97fa5] reply-source counter: none
+[e9d4ae18] zero-call window with background reply-source reads: before=0 after=0 -> check passes
+[e9d4ae18] negative control, command makes 1 call: before=0 after=1 -> check FAILS (control caught)
+[e9d4ae18] reply-source counter: 8
