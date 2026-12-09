@@ -1,0 +1,33 @@
+fixture: plain clone of e024c1b1 = primary checkout, linked worktree = task worktree
+
+### primary checkout, unmarked, persistent cd -> deny
+$ (cd /tmp/tmp.UM76vJ7etd/primary) env FM_HOME=/tmp/tmp.UM76vJ7etd/primary bin/fm-cd-pretool-check.sh --claude <<< '{"tool_name":"Bash","tool_input":{"command":"cd projects/foo"}}'
+exit=2 output={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+
+### primary checkout, unmarked, cd-free command -> fast allow
+$ (cd /tmp/tmp.UM76vJ7etd/primary) env FM_HOME=/tmp/tmp.UM76vJ7etd/primary bin/fm-cd-pretool-check.sh --claude <<< '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}'
+exit=0 output=<none>
+
+### task worktree, inherited FM_ROOT_OVERRIDE naming primary, no FM_TASK_ID -> deny (override trusted)
+$ (cd /tmp/tmp.UM76vJ7etd/task) env FM_HOME=/tmp/tmp.UM76vJ7etd/primary FM_ROOT_OVERRIDE=/tmp/tmp.UM76vJ7etd/primary bin/fm-cd-pretool-check.sh --claude <<< '{"tool_name":"Bash","tool_input":{"command":"cd projects/foo"}}'
+exit=2 output={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+
+### task worktree, inherited FM_ROOT_OVERRIDE, FM_TASK_ID set -> stand down
+$ (cd /tmp/tmp.UM76vJ7etd/task) env FM_HOME=/tmp/tmp.UM76vJ7etd/primary FM_ROOT_OVERRIDE=/tmp/tmp.UM76vJ7etd/primary FM_TASK_ID=task-probe bin/fm-cd-pretool-check.sh --claude <<< '{"tool_name":"Bash","tool_input":{"command":"cd projects/foo"}}'
+exit=0 output=<none>
+
+### mode --cursor task worker
+exit=0 output=<none>
+  unmarked: exit=0 output={"permission":"deny","user_message":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+
+### mode --agy task worker
+exit=0 output=<none>
+  unmarked: exit=0 output={"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+
+### mode default(grok) task worker
+exit=0 output=<none>
+  unmarked: exit=2 output={"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+{"decision":"deny","reason":"[persistent-cd] a persistent top-level directory change in the primary firstmate checkout is blocked; it would move the shell out of the home so a later firstmate-owned command runs inside a project clone. Reach the target without moving the shell - use git -C <dir> or an absolute path on the command itself - or scope the cd to a subshell like (cd <dir> && ...)."}
+
+### --command mode task worker
+exit=0 output=<none>
