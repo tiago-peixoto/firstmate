@@ -1,0 +1,3 @@
+1..1
+ok - host+hook: a close that turns main-only at its turn rewakes main and leaves a successor watcher that catches the next event
+FM_TEST_COMPLETE

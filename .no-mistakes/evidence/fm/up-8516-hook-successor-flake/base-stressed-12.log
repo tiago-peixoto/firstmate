@@ -1,0 +1,2 @@
+1..1
+not ok - hook turns-main-only: the pass-through left no successor watcher

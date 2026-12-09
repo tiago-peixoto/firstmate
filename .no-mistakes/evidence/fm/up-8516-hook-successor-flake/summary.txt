@@ -1,0 +1,8 @@
+Issue 8516 flake: test_claude_stop_hook_delivers_a_close_that_turns_main_only_at_its_turn, run alone, 12 parallel copies + 12 CPU busy loops on 12 cores
+base-stressed: ok=7 not-ok=5
+fix-stressed-a: ok=12 not-ok=0
+fix-stressed-b: ok=12 not-ok=0
+base failures:
+      5 not ok - hook turns-main-only: the pass-through left no successor watcher
+mutant (successor arm group killed after detach_successor), fixed test:
+not ok - hook turns-main-only: the pass-through left no successor watcher: arm_pid=981341	watcher_pid=981460	origin=started	started_at=1796836655	ended_at=1796836657	exit_code=0	signal=none	reason=actionable-signal	beacon_age=1	lock_before=pid:981460|identity:
