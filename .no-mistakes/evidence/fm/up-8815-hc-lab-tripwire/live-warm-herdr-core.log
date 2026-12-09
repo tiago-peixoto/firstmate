@@ -1,0 +1,54 @@
+== warm the real-fleet core: one terminal ran and finished before provision
+warm
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/core.json
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/core.lock
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/core.log
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/holder.log
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/screens/t1.snap
+/tmp/fmhw.8qiq/state/herdr-core/fleetx/terminals.json
+
+== W1 provision, real core runs a new background terminal, teardown
+lab core session fm-hclab-w1 ready (server pid 3541312)
+fleet-live.txt: 3537913 /tmp/fmhw.8qiq/state/herdr-core/fleetx
+W1 teardown rc=0 (expect 0)
+
+== W2 provision, real core only rewrites terminals.json (kill of its terminal), teardown
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 12 files; after: 13 files
+13a14
+> /tmp/fmhw.8qiq/state/herdr-core/fleetx/screens/t2.snap 149060517 1796846236 1460
+W2 teardown rc=1 (expect 0)
+
+== cleanup
+retained fm-hclab-w2
+/tmp/fm-hclab-warm.sh: line 30: /proc/5856/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/5858/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/925323/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/1012659/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/1183132/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/1348116/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/1888236/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/1972784/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/3347917/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/3527832/environ: Permission denied
+/tmp/fm-hclab-warm.sh: line 30: /proc/3531221/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3542599/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3550723/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551141/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551211/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551212/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551215/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551396/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551408/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551557/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551618/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551774/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551848/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551876/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551891/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3551914/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3552015/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3552018/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3552040/environ: No such file or directory
+/tmp/fm-hclab-warm.sh: line 30: /proc/3631226/environ: Permission denied
+done

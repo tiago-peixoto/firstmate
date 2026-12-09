@@ -1,0 +1,26 @@
+herdr-core: hc 0.1.20  script: base b9f97fa5
+== start disposable real-fleet core 'fleetx' and warm it
+./core.json
+./core.lock
+./core.log
+./holder.log
+./terminals.json
+
+== A provision; fleet core starts another terminal (rewrites terminals.json); teardown -> pass
+lab core session fm-hclab-a ready (server pid 2691907)
+cat: /tmp/fmr5.UlIA/lab/fm-hclab-a/fleet-live.txt: No such file or directory
+fleet-live.txt: 
+/tmp/fmr5.UlIA/state/herdr-core/fleetx/terminals.json 149669050 1796854837 1481
+/tmp/fmr5.UlIA/state/herdr-core/fleetx/terminals.json 149669122 1796854839 2703
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+15c15
+< /tmp/fmr5.UlIA/state/herdr-core/fleetx/terminals.json 149669050 1796854837 1481
+---
+> /tmp/fmr5.UlIA/state/herdr-core/fleetx/terminals.json 149669159 1796854841 2954
+fm-hclab-a teardown rc=1 (expect 0)
+fm-hclab-a lab dir RETAINED
+
+== cleanup
+no leftover processes
+done

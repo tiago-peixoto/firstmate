@@ -1,0 +1,64 @@
+herdr-core: hc 0.1.20  HEAD: 99748769
+== start disposable real-fleet core 'fleetx' and warm it (one finished terminal)
+./core.json
+./core.lock
+./core.log
+./holder.log
+./screens/t1.snap
+./terminals.json
+
+== A provision; real fleet core starts another terminal (rewrites its terminals.json); teardown
+lab core session fm-hclab-a ready (server pid 3725189)
+fleet-live.txt: 3716786 /tmp/fmhv.VKzr/state/herdr-core/fleetx
+/tmp/fmhv.VKzr/state/herdr-core/fleetx/terminals.json 149065764 1796846368 1424
+/tmp/fmhv.VKzr/state/herdr-core/fleetx/terminals.json 149065871 1796846370 2276
+A teardown rc=0 (expect 0)
+A lab dir removed
+
+== B lab-side write to core.json of the live real session -> trips
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 12 files; after: 12 files
+9c9
+< /tmp/fmhv.VKzr/state/herdr-core/fleetx/core.json 149065722 1796846366 124
+---
+> /tmp/fmhv.VKzr/state/herdr-core/fleetx/core.json 149065722 1796846373 8
+B teardown rc=1 (expect nonzero)
+B lab dir RETAINED
+
+== C lab-side new file inside the live session folder -> trips
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 12 files; after: 13 files
+13a14
+> /tmp/fmhv.VKzr/state/herdr-core/fleetx/written-by-lab 149066007 1796846375 2
+C teardown rc=1 (expect nonzero)
+C lab dir RETAINED
+
+== D lab-side write to terminals.json of a STOPPED real session -> trips
+fleet-live.txt: 3716786 /tmp/fmhv.VKzr/state/herdr-core/fleetx
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+15c15
+< /tmp/fmhv.VKzr/state/herdr-core/stoppedx/terminals.json 149066027 1796846377 3
+---
+> /tmp/fmhv.VKzr/state/herdr-core/stoppedx/terminals.json 149066027 1796846377 10
+D teardown rc=1 (expect nonzero)
+D lab dir RETAINED
+
+== E provision; real fleet core's terminal ends (kill) -> core writes screens/<t>.snap
+killing t2
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 15 files
+13a14
+> /tmp/fmhv.VKzr/state/herdr-core/fleetx/screens/t2.snap 149066109 1796846379 1460
+E teardown rc=1 (expect 0 per issue 8815 intent)
+E lab dir RETAINED
+
+== F live real core stops during lab run -> trips (fail closed)
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: a live real session stopped or changed holder during lab work
+3716786 /tmp/fmhv.VKzr/state/herdr-core/fleetx
+F teardown rc=1 (expect nonzero)
+F lab dir RETAINED
+
+== cleanup
+no leftover processes
+done
