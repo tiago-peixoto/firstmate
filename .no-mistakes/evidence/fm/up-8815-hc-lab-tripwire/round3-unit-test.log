@@ -1,6 +1,10 @@
 lab core session fm-hclab-good ready (server pid 123)
 ok - private roots, exclusive sessions, and fail-closed tripwire
 lab core session fm-hclab-quiet ready (server pid 123)
+lab core session fm-hclab-wdir ready (server pid 123)
+lab core session fm-hclab-wsocket ready (server pid 123)
+lab core session fm-hclab-wscope ready (server pid 123)
+lab core session fm-hclab-wdelete ready (server pid 123)
 lab core session fm-hclab-livecore ready (server pid 123)
 lab core session fm-hclab-livenew ready (server pid 123)
 lab core session fm-hclab-openonly ready (server pid 123)

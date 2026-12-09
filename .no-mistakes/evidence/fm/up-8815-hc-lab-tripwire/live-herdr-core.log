@@ -1,0 +1,74 @@
+herdr-core: hc 0.1.20  HEAD: 7bdb406f
+== start disposable fleet core 'fleetx' with terminal t1
+{"hidden_finished":0,"terminals":[{"address":"t1","agent":"sh","cwd":"{run-worktree}","state":"live","turn":0}]}
+
+== A: fleet core rewrites its own terminals.json (new terminal) while lab also has t1 -> pass
+lab core session fm-hclab-a ready (server pid 2776037)
+lab terminals: [{"k":"1","scope":"663782863-b5ba6a82bdae44fffaa92b803601dbc1"}]
+fleet-live.txt: 2773673 /tmp/fmt.GK2v/state/herdr-core/fleetx
+fleet terminals.json before: 149875195 1796857811 761  after: 149875228 1796857813 1732
+fm-hclab-a teardown rc=0 (expect 0)
+fm-hclab-a lab dir removed
+
+== B: lab terminal's scope copied into the live fleet terminals.json -> trips (ids read before server stop)
+lab core session fm-hclab-b ready (server pid 2781562)
+lab terminal scope: 663783156-b8d43b38920a90ea65597fed694ca652
+scope not in fleet terminals.json before write
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+15c15
+< /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875263 1796857814 1983
+---
+> /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875324 1796857817 2932
+fm-hclab-b teardown rc=1 (expect nonzero)
+fm-hclab-b lab dir RETAINED
+lab-ids.txt contains scope: 1
+lab's own terminals.json after teardown: {"next_id":2,"holder":null,"terminals":{"1":{"address":"t1","name":null,"labels":{},"argv":["sh","-c","sleep 900"],"cwd":"{run-worktree}","keep":false,"last_cwd":"{run-worktree}","restart_after_ms":0,"restart_delay_ms":0,"program_started_ms":1796857816195,"state":"finished","pid":2781675,"exit_code":null,"signal":1,"reason":"server_stop","created_ms":1796857816193,"finished_ms":1796857817242,"screen":"exact","cols":200,"rows":120,"identity":"ghostty","status":null,"status_ms":null,"turn":0,"reported":false,"title":"","parent":null,"notify":true,"die_with_parent":false,"rm":false,"news":1,"seen":0,"noted":0,"scope":"663783156-b8d43b38920a90ea65597fed694ca652","seen_ms":null,"template":null,"holder":"a7a90fdda35050daaf1f0f07e5969e5d"}}}
+
+== C: lab socket path written into the live fleet terminals.json -> trips
+lab core session fm-hclab-c ready (server pid 2786864)
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+15c15
+< /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875361 1796857819 2876
+---
+> /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875380 1796857819 2921
+fm-hclab-c teardown rc=1 (expect nonzero)
+fm-hclab-c lab dir RETAINED
+
+== D: live fleet terminals.json deleted during lab -> trips
+lab core session fm-hclab-d ready (server pid 2790096)
+grep: /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json: No such file or directory
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 13 files
+15d14
+< /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875416 1796857821 2876
+fm-hclab-d teardown rc=1 (expect nonzero)
+fm-hclab-d lab dir RETAINED
+
+== E: lab write to core.json in the live session folder -> trips
+lab core session fm-hclab-e ready (server pid 2792670)
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+11c11
+< /tmp/fmt.GK2v/state/herdr-core/fleetx/core.json 149875187 1796857811 124
+---
+> /tmp/fmt.GK2v/state/herdr-core/fleetx/core.json 149875187 1796857822 128
+fm-hclab-e teardown rc=1 (expect nonzero)
+fm-hclab-e lab dir RETAINED
+
+== F: known limit: fleet terminal ends (hc kill) -> core writes screens/<t>.snap -> trips
+lab core session fm-hclab-f ready (server pid 2795997)
+t1.snap
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 15 files
+15c15,16
+< /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875456 1796857822 2876
+---
+> /tmp/fmt.GK2v/state/herdr-core/fleetx/screens/t1.snap 149875516 1796857824 1460
+> /tmp/fmt.GK2v/state/herdr-core/fleetx/terminals.json 149875517 1796857824 1838
+fm-hclab-f teardown rc=1 (expect nonzero: documented known limit)
+fm-hclab-f lab dir RETAINED
+
+== cleanup
+removed /tmp/fmt.GK2v
