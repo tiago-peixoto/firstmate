@@ -1,0 +1,15 @@
+shim delay=0.01s old: pass=0 fail=5
+not ok - /tmp/fm-watcher-lock-tests.mI1tcq/lock-identity-mismatch/home matching identity: live holder was not refused: rc=0 held= recovered=1597884 pid=1598864
+shim delay=0.01s new: pass=5 fail=0
+shim delay=0.03s old: pass=0 fail=5
+not ok - /tmp/fm-watcher-lock-tests.zdU6vg/lock-identity-mismatch/home matching identity: live holder was not refused: rc=0 held= recovered=1636949 pid=1638501
+shim delay=0.03s new: pass=5 fail=0
+shim delay=0.05s old: pass=0 fail=5
+not ok - /tmp/fm-watcher-lock-tests.bhZXHX/lock-identity-mismatch/home matching identity: live holder was not refused: rc=0 held= recovered=1717280 pid=1718479
+shim delay=0.05s new: pass=5 fail=0
+shim delay=0.1s old: pass=0 fail=5
+not ok - /tmp/fm-watcher-lock-tests.iFm4PR/lock-identity-mismatch/home matching identity: live holder was not refused: rc=0 held= recovered=1789595 pid=1790181
+shim delay=0.1s new: pass=5 fail=0
+shim delay=0.2s old: pass=0 fail=5
+not ok - /tmp/fm-watcher-lock-tests.Wm6GNJ/lock-identity-mismatch/home matching identity: live holder was not refused: rc=0 held= recovered=1860825 pid=1862041
+shim delay=0.2s new: pass=5 fail=0

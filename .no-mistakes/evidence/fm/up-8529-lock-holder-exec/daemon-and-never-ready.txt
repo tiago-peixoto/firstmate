@@ -1,0 +1,11 @@
+ok - live supervise-daemon lock with a stale local-time identity and no start time is not reclaimed
+daemon test, shim 0.1s, old exit=0
+ok - live supervise-daemon lock with a stale local-time identity and no start time is not reclaimed
+daemon test, shim 0.1s, new exit=0
+== never-ready guard: shim sleeps 30s before exec ==
+not ok - identity fixture holder never became ready
+test_lock_reclaims_holder_whose_identity_no_longer_recomputes exit=1 after 7s
+holder pid 1925201 killed
+not ok - fixture daemon never became ready
+test_lock_keeps_live_daemon_holder_with_stale_identity exit=1 after 8s
+holder pid 1935109 killed

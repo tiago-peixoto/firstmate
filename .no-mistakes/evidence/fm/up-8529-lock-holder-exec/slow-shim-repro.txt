@@ -1,0 +1,18 @@
+== slow python3 shim (sleep 0.5 then exec) first on PATH ==
+#!/bin/sh
+sleep 0.5
+exec ~/.local/share/mise/shims/python3 "$@"
+--- old (tests/zz-old-watcher-lock.test.sh, base c573a705 for old) ---
+ok - disposable watcher refuses inherited state outside its marked lab
+ok - lock whose recorded identity no longer recomputes is reclaimed without signalling its pid; a matching or unrecorded identity stays held
+ok - live supervise-daemon lock with a stale local-time identity and no start time is not reclaimed
+exit=0
+old test_lock_reclaims_holder_whose_identity_no_longer_recomputes exit=0
+old test_lock_keeps_live_daemon_holder_with_stale_identity exit=0
+--- new (tests/fm-watcher-lock.test.sh, base c573a705 for old) ---
+ok - disposable watcher refuses inherited state outside its marked lab
+ok - lock whose recorded identity no longer recomputes is reclaimed without signalling its pid; a matching or unrecorded identity stays held
+ok - live supervise-daemon lock with a stale local-time identity and no start time is not reclaimed
+exit=0
+new test_lock_reclaims_holder_whose_identity_no_longer_recomputes exit=0
+new test_lock_keeps_live_daemon_holder_with_stale_identity exit=0

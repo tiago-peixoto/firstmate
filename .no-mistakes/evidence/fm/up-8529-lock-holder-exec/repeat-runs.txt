@@ -1,0 +1,2 @@
+old (real mise python3 shim): pass=20 fail=0
+new (real mise python3 shim): pass=20 fail=0
