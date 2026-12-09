@@ -1,0 +1,69 @@
+== S0 baseline: OLD script, live core rewrites terminals.json during lab work
+### /tmp/fmhcv.MBMk/old-fm-hc-lab.sh :: fm-hclab-old
+lab core session fm-hclab-old ready (server pid 3401371)
+provision exit=0
+lab run exit=0
+before live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148382494 1796838162 1012
+after  live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148382982 1796838174 1732
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 14 files; after: 14 files
+15c15
+< /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148382494 1796838162 1012
+---
+> /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383058 1796838176 1983
+teardown exit=1; lab dir exists: yes
+
+== S1 NEW script, live core rewrites terminals.json during lab work
+### {run-worktree}/bin/fm-hc-lab.sh :: fm-hclab-new
+lab core session fm-hclab-new ready (server pid 3407760)
+provision exit=0
+fleet-live.txt:
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+lab run exit=0
+before live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383058 1796838176 1983
+after  live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383130 1796838178 2703
+teardown exit=0; lab dir exists: no
+
+== S2 NEW script, a lab-reachable write under the real state root (new session dir)
+### {run-worktree}/bin/fm-hc-lab.sh :: fm-hclab-leak
+lab core session fm-hclab-leak ready (server pid 3415020)
+provision exit=0
+fleet-live.txt:
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+lab run exit=0
+before live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383195 1796838180 2954
+after  live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383195 1796838180 2954
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 9 files; after: 10 files
+10a11
+> /tmp/fmhcv.MBMk/state/herdr-core/leaked/terminals.json 148383300 1796838182 2
+teardown exit=1; lab dir exists: yes
+
+== S3 NEW script, write into the real root itself while live core is up
+### {run-worktree}/bin/fm-hc-lab.sh :: fm-hclab-root
+lab core session fm-hclab-root ready (server pid 3424551)
+provision exit=0
+fleet-live.txt:
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+lab run exit=0
+before live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383195 1796838180 2954
+after  live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383195 1796838180 2954
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: real herdr-core state changed during lab work
+fm-hc-lab: before: 10 files; after: 11 files
+11a12
+> /tmp/fmhcv.MBMk/state/herdr-core/stray 148383456 1796838187 2
+teardown exit=1; lab dir exists: yes
+
+== S4 NEW script, live core stops during lab work
+### {run-worktree}/bin/fm-hc-lab.sh :: fm-hclab-stop
+lab core session fm-hclab-stop ready (server pid 3432427)
+provision exit=0
+fleet-live.txt:
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+lab run exit=0
+before live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383195 1796838180 2954
+live core lock holders:
+after  live write: /tmp/fmhcv.MBMk/state/herdr-core/fmlive/terminals.json 148383616 1796838191 2534
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: a live real session stopped or changed holder during lab work
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+teardown exit=1; lab dir exists: yes

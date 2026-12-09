@@ -1,0 +1,15 @@
+== S4 NEW script, live core stops during lab work (fm-hclab-stop provisioned in prior run, live holder recorded)
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+{"stopped":false}
+core.lock holders now: ''
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: a live real session stopped or changed holder during lab work
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+teardown exit=1; lab dir exists: yes
+
+== Cleanup: remove the stray writes, then teardown of tripped NEW labs re-verifies
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: a live real session stopped or changed holder during lab work
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+fm-hclab-leak teardown exit=1
+fm-hc-lab: FLEET-STATE TRIPWIRE FAILED: a live real session stopped or changed holder during lab work
+3365589 /tmp/fmhcv.MBMk/state/herdr-core/fmlive
+fm-hclab-root teardown exit=1

@@ -1,0 +1,8 @@
+lab core session fm-hclab-good ready (server pid 123)
+ok - private roots, exclusive sessions, and fail-closed tripwire
+lab core session fm-hclab-quiet ready (server pid 123)
+lab core session fm-hclab-newdir ready (server pid 123)
+lab core session fm-hclab-stopped ready (server pid 123)
+lab core session fm-hclab-labnamed ready (server pid 123)
+lab core session fm-hclab-restarted ready (server pid 123)
+ok - live sessions keep their own state; lab-reachable writes still trip
