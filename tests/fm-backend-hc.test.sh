@@ -73,11 +73,13 @@ setup_case() {  # <name> -> sets D, FB, HOMEDIR
 # stub. FM_HC_BIN pins the stub so an inherited FM_HC_BIN or an installed
 # herdr-core never wins; CASE_HC_BIN overrides it for binary-resolution cases,
 # and CASE_PATH_PREFIX puts stub tools such as a platform `uname` first on PATH.
-# HOMETAG is exported so the script can build matching labels.
+# HOMETAG is exported so the script can build matching labels. The runner's
+# own hc terminal markers are dropped so only a case's own claims count.
 hc_shell() {  # <script>
   FAKE_HC_DIR=$D PATH="${CASE_PATH_PREFIX:+$CASE_PATH_PREFIX:}$FB:$PATH" FM_HC_BIN=${CASE_HC_BIN:-$FB/hc} \
     FM_HOME=$HOMEDIR FM_ROOT_OVERRIDE=$HOMEDIR \
     HC_SESSION=fmtest bash -c '
+      unset HC_TERMINAL_ID HC_TERMINAL_SOCKET HC_SCOPE
       . "'"$FM_TEST_ROOT"'/bin/fm-backend.sh"
       fm_backend_source hc || { echo "source failed" >&2; exit 90; }
       HOMETAG=$(fm_backend_hometag)
@@ -284,6 +286,46 @@ test_create_task_default_preserves_space_override() {
   hc_shell 'FM_HC_SPACE=custom fm_backend_hc_create_task fmtest fm-a1 /proj ""' >/dev/null
   assert_contains "$(cat "$D/log")" "herdr.space=custom" "an empty presentation home must retain default placement"
   pass "hc: default placement preserves the configured space"
+}
+
+# The spawner's own hc terminal (HC_TERMINAL_ID on the spawn's core) lends
+# its herdr.space label when FM_HC_SPACE is unset, so workers land in the
+# firstmate's Herdr.app space instead of a new fm-<hometag> one.
+test_create_task_inherits_the_spawner_terminal_space() {
+  local tag child_tag log
+  setup_case inherit-space
+  printf '{"address":"t9"}\n' > "$D/run.json"
+  : > "$D/core.sock"; : > "$D/other.sock"
+  printf '{"address":"t10","labels":{"herdr.space":"spd-app"}}\n' > "$D/t10.json"
+  printf '{"address":"t11","labels":{"herdr.tab":"x"}}\n' > "$D/t11.json"
+  tag=$(hometag_of)
+  # spawn_with <env assignments...>: one create_task; prints its herdr.space.
+  spawn_with() {
+    : > "$D/log"
+    hc_shell "unset FM_HC_SPACE; FM_HC_SOCKET=\"\$FAKE_HC_DIR/core.sock\"; $*; fm_backend_hc_create_task fmtest fm-a1 /proj" >/dev/null \
+      || fail "create_task failed with: $*"
+    grep $'\x1frun\x1f' "$D/log" | tr '\037' '\n' | sed -n 's/^herdr\.space=//p'
+  }
+  # shellcheck disable=SC2016 # expands inside the case shell, where FAKE_HC_DIR is set
+  local here='HC_TERMINAL_SOCKET="$FAKE_HC_DIR/core.sock"'
+  assert_equals spd-app "$(spawn_with "export $here HC_TERMINAL_ID=t10")" "an unset FM_HC_SPACE inherits the spawner terminal's space"
+  assert_equals custom "$(spawn_with "export $here HC_TERMINAL_ID=t10 FM_HC_SPACE=custom")" "FM_HC_SPACE wins over the spawner terminal's space"
+  assert_equals "fm-$tag" "$(spawn_with ":")" "no HC_TERMINAL_ID falls back to fm-<hometag>"
+  log=$(cat "$D/log")
+  assert_not_contains "$log" $'\x1fget\x1f' "no HC_TERMINAL_ID must not read any terminal"
+  assert_equals "fm-$tag" "$(spawn_with "export $here HC_TERMINAL_ID=t11")" "a terminal without a space label falls back"
+  assert_equals "fm-$tag" "$(spawn_with "export $here HC_TERMINAL_ID=t12")" "an unreadable terminal record falls back"
+  assert_equals "fm-$tag" "$(spawn_with "export HC_TERMINAL_SOCKET=\"\$FAKE_HC_DIR/other.sock\" HC_TERMINAL_ID=t10")" \
+    "a terminal on another core falls back"
+  log=$(cat "$D/log")
+  assert_not_contains "$log" $'\x1fget\x1f' "a terminal on another core must not be read by its address"
+  mkdir -p "$D/child"
+  child_tag=$(FM_HOME="$D/child" FM_ROOT_OVERRIDE="$D/child" bash -c '. "'"$FM_TEST_ROOT"'/bin/fm-backend.sh"; fm_backend_source hc; fm_backend_hometag')
+  : > "$D/log"
+  hc_shell "FM_HC_SOCKET=\"\$FAKE_HC_DIR/core.sock\"; export $here HC_TERMINAL_ID=t10; fm_backend_hc_create_task fmtest fm-child /proj \"\$FAKE_HC_DIR/child\"" >/dev/null \
+    || fail "presentation create_task failed"
+  assert_contains "$(cat "$D/log")" "herdr.space=fm-$child_tag" "a presentation home still wins over the spawner terminal's space"
+  pass "hc: create_task inherits the spawner terminal's space and keeps every other placement rule"
 }
 
 test_control_interrupt_delivers_the_harness_keys() {
@@ -548,6 +590,7 @@ fm_test_run \
   test_create_task_refuses_an_unresolved_git_bash \
   test_create_task_presentation_home_preserves_parent_ownership \
   test_create_task_default_preserves_space_override \
+  test_create_task_inherits_the_spawner_terminal_space \
   test_control_interrupt_delivers_the_harness_keys \
   test_foreign_or_unlabeled_terminal_gets_no_input_and_no_close \
   test_invalid_session_never_reaches_hc \
