@@ -1,0 +1,124 @@
+## S1: keyed hold + answer close the mate's own key
+$ fm-captain-hold.sh hold api-call --title Choose the API shape --reason REST or gRPC? --repo sample --key api-shape  [FM_HOME=mate]
+api-call
+  -> exit 0
+$ fm-captain-hold.sh hold api-call --reason REST or gRPC? (repeat)  [FM_HOME=mate]
+api-call
+  -> exit 0
+--- parent channel lab-mate.status:
+needs-decision [key=api-shape]: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC? (repeat)
+---
+$ fm-captain-hold.sh answer api-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt --release  [FM_HOME=mate]
+released: api-call
+  -> exit 0
+--- parent channel lab-mate.status:
+needs-decision [key=api-shape]: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC? (repeat)
+resolved [key=api-shape]: captain hold api-call: released
+---
+open decisions on parent channel: []
+## S2: unkeyed re-hold falls back to derived key
+$ fm-captain-hold.sh hold api-call --reason a new question  [FM_HOME=mate]
+api-call
+  -> exit 0
+--- parent channel lab-mate.status:
+needs-decision [key=api-shape]: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC? (repeat)
+resolved [key=api-shape]: captain hold api-call: released
+needs-decision [key=captain-hold-api-call-2]: captain hold api-call: a new question
+---
+## S3: main home refuses --key
+$ fm-captain-hold.sh hold main-call --title Main call --reason x --repo sample --key api-shape  [FM_HOME=parent]
+fm-captain-hold: --key links a hold to a decision on the parent channel, and this main home has none
+  -> exit 1
+parent backlog mentions main-call: 0
+## S3b: invalid key slug refused
+$ fm-captain-hold.sh hold bad-call --title Bad --reason x --repo sample --key bad key/..  [FM_HOME=mate]
+fm-captain-hold: key must be a non-empty privacy-safe slug: bad key/..
+  -> exit 1
+## S4: parent resolves linked key while task held -> diverged + drain
+$ fm-captain-hold.sh hold db-call --title Choose DB --reason PG or SQLite? --repo sample --key db-engine  [FM_HOME=mate]
+db-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+db-call	lab-mate	db-engine	Choose DB
+  -> exit 0
+$ fm-wake-drain.sh  [FM_HOME=mate]
+RECORD DIVERGENCE (answered in the status log, still held in the backlog - nothing was closed automatically):
+db-call [key=db-engine] reads resolved in lab-mate's status log but is still held for the captain: Choose DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+  -> exit 0
+$ fm-captain-hold.sh answer db-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt  [FM_HOME=mate]
+answered: db-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+  -> exit 0
+## S5: answer's channel write lost -> diverged 'answered' + drain advice, retry closes
+$ fm-captain-hold.sh hold q-call --title Choose queue --reason Kafka or SQS? --repo sample --key q-kind  [FM_HOME=mate]
+q-call
+  -> exit 0
+$ fm-captain-hold.sh answer q-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt  [FM_HOME=mate]
+actionable: task q-call is held for the captain in this home but that did not reach the parent channel (rc=4)
+answered: q-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+q-call	lab-mate	q-kind	Choose queue	answered
+  -> exit 0
+$ fm-wake-drain.sh  [FM_HOME=mate]
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+q-call [key=q-kind] was answered in the backlog but still reads open in lab-mate's status log: Choose queue
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered in the backlog, re-run the same answer with its decision file to close the open key.
+  -> exit 0
+$ fm-captain-hold.sh answer q-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt  [FM_HOME=mate]
+answered: q-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+  -> exit 0
+## S6 (adversarial): reused key after release must NOT read as answered
+$ fm-captain-hold.sh hold r-call --title R --reason first? --repo sample --key r-key  [FM_HOME=mate]
+r-call
+  -> exit 0
+$ fm-captain-hold.sh answer r-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt --release  [FM_HOME=mate]
+released: r-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+  -> exit 0
+$ fm-wake-drain.sh  [FM_HOME=mate]
+  -> exit 0
+## S7: unkeyed hold on a home whose mate raised its own key stays unlinked
+$ fm-captain-hold.sh hold cache-call --title Cache --reason small or large? --repo sample  [FM_HOME=mate]
+cache-call
+  -> exit 0
+$ fm-captain-hold.sh answer cache-call --decision-file /tmp/fm-lab.hEZK77-mate/decision.txt  [FM_HOME=mate]
+answered: cache-call
+  -> exit 0
+$ fm-captain-hold.sh diverged  [FM_HOME=mate]
+  -> exit 0
+--- parent channel lab-mate.status:
+needs-decision [key=api-shape]: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC?
+needs-decision [key=api-shape]: captain hold api-call: REST or gRPC? (repeat)
+resolved [key=api-shape]: captain hold api-call: released
+needs-decision [key=captain-hold-api-call-2]: captain hold api-call: a new question
+needs-decision [key=db-engine]: PG or SQLite?
+needs-decision [key=db-engine]: captain hold db-call: PG or SQLite?
+resolved [key=db-engine]: answered: PG
+resolved [key=db-engine]: captain hold db-call: answered
+needs-decision [key=q-kind]: Kafka or SQS?
+needs-decision [key=q-kind]: captain hold q-call: Kafka or SQS?
+resolved [key=q-kind]: captain hold q-call: answered
+needs-decision [key=r-key]: first?
+needs-decision [key=r-key]: captain hold r-call: first?
+resolved [key=r-key]: captain hold r-call: released
+needs-decision [key=r-key]: follow-up?
+needs-decision [key=cache]: small or large?
+needs-decision [key=captain-hold-cache-call-1]: captain hold cache-call: small or large?
+resolved [key=captain-hold-cache-call-1]: captain hold cache-call: answered
+---
