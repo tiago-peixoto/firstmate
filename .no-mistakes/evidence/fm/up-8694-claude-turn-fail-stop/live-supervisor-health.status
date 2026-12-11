@@ -1,0 +1,2 @@
+blocked [key=claude-turn-failure] [at=1796978720]: Claude cannot complete turns (model_not_found). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1796979008]: Claude completed a turn; automatic continuations can resume.

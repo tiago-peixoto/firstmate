@@ -1,0 +1,10 @@
+ ▐▛███▛█   Claude Code v2.1.345
+▝▜██████▀  claude-nonexistent-model-9 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-lab.pVW52K/root
+❯ say hi
+∷ There's an issue with the selected model (claude-nonexistent-model-9). It may not exist or you may not have access to it. Run /model to pick a different model.
+● ultra  $0.00  last $0.00  1s                                                                                                                                        Review  Audit  Board  Details [-]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Once fixed, resend your message
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
