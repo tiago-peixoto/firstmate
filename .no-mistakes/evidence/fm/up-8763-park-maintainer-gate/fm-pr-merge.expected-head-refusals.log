@@ -1,0 +1,5 @@
+ok - fm-pr-merge keeps draft, hold, review, check, authority, and identity refusals when --expected-head matches
+
+real	0m49.122s
+user	0m14.138s
+sys	0m34.269s

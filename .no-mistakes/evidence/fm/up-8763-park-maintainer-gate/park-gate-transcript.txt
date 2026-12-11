@@ -1,0 +1,45 @@
+
+### 1. Issue 8763 reproduction: only 'Full suite' red, no list
+$ cat config/park-maintainer-checks
+(no file)
+$ fm-park.sh gate lane
+unclean: CI is failure on head 51f3b7885f55
+(exit 3)
+
+### 2. Same PR, 'Full suite' named
+$ cat config/park-maintainer-checks
+# waits for the full-ci label
+Full suite
+$ fm-park.sh gate lane
+clean head=51f3b7885f55120f9d34af5d0ba17361614e2341
+(exit 0)
+
+### 3. Adversarial: inexact, glob, prefix names
+$ cat config/park-maintainer-checks
+full suite
+Full*
+Full
+$ fm-park.sh gate lane
+unclean: CI is failure on head 51f3b7885f55
+(exit 3)
+
+### 4. Adversarial: named check red plus Lint red
+$ cat config/park-maintainer-checks
+Full suite
+$ fm-park.sh gate lane
+unclean: CI is failure on head 51f3b7885f55
+(exit 3)
+
+### 5. Adversarial: named check red plus Lint pending
+$ cat config/park-maintainer-checks
+Full suite
+$ fm-park.sh gate lane
+unclean: CI is pending on head 51f3b7885f55
+(exit 3)
+
+### 6. Adversarial: named check is required by base branch
+$ cat config/park-maintainer-checks
+Full suite
+$ fm-park.sh gate lane
+unclean: required check(s) Full suite are waiting on a maintainer on head 51f3b7885f55
+(exit 3)

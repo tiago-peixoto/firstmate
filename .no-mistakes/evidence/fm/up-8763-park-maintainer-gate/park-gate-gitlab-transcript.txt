@@ -1,0 +1,12 @@
+### GitLab MR, failed pipeline, list: none
+$ fm-park.sh gate lane
+unclean: CI is failure on head 422608b1fb9f
+(exit 3)
+### GitLab MR, failed pipeline, list: named
+Full suite
+pipeline
+test
+failed
+$ fm-park.sh gate lane
+unclean: CI is failure on head 422608b1fb9f
+(exit 3)
