@@ -30,8 +30,9 @@
 # Visibility in Herdr.app: the app shows a terminal that carries
 # herdr.space=<id> and herdr.tab=<id> labels, and an unknown id becomes a new
 # space or tab. create_task sets herdr.space from fm_backend_hc_space and
-# herdr.tab=<scoped label>, so tasks group in one space per home (default) or
-# per home and project (config/hc-spaces `project`), with one tab each. An
+# herdr.tab=<scoped label>, so tasks group beside the firstmate that spawned
+# them (default) or per home and project (config/hc-spaces `project`), with one
+# tab each. An
 # optional presentation home places a secondmate in its child's default space
 # without transferring control ownership.
 # Firstmate never names a space: an unnamed space is called after its first
@@ -194,14 +195,15 @@ fm_backend_hc_parse_target() {  # <target>
 
 # fm_backend_hc_space: the herdr.space id for a new task of <project-dir>.
 # FM_HC_SPACE pins one id for every task. Otherwise config/hc-spaces picks:
-# absent, empty, or `home` gives fm-<hometag>; `project` gives
+# absent, empty, or `home` gives the space of the hc terminal the spawner runs
+# in on <session>'s core, else fm-<hometag>; `project` gives
 # fm-<hometag>-<project>-<hash>: the project directory's name with every
 # character outside [A-Za-z0-9._-] replaced by `-`, then a short hash of the
 # exact directory name, so names that sanitize alike keep apart. `#` comments, blank lines, and
 # surrounding whitespace are ignored. Any other value, including more than one
 # value line, is refused, so a typo never silently regroups the window.
-fm_backend_hc_space() {  # [project-dir]
-  local project=${1:-} file mode dir name
+fm_backend_hc_space() {  # [project-dir] [session]
+  local project=${1:-} session=${2:-} file mode dir name space=
   if [ -n "${FM_HC_SPACE:-}" ]; then
     printf '%s' "$FM_HC_SPACE"
     return 0
@@ -213,7 +215,10 @@ fm_backend_hc_space() {  # [project-dir]
     [ -n "$mode" ] || mode=home
   fi
   case "$mode" in
-    home) printf 'fm-%s' "$(fm_backend_hometag)" ;;
+    home)
+      [ -z "$session" ] || space=$(fm_backend_hc_spawner_space "$session")
+      printf '%s' "${space:-fm-$(fm_backend_hometag)}"
+      ;;
     project)
       dir=$(basename -- "${project%/}" 2>/dev/null)
       case "$dir" in ''|.|..|/) echo "error: config/hc-spaces is 'project' but no project directory was given" >&2; return 1 ;; esac
@@ -318,6 +323,18 @@ fm_backend_hc_windows_host() {
   return 1
 }
 
+# fm_backend_hc_spawner_space: the herdr.space label of the hc terminal this
+# process runs in (HC_TERMINAL_ID), or nothing. The address is read only when
+# that terminal lives on <session>'s core: on another core the same address
+# names an unrelated terminal.
+fm_backend_hc_spawner_space() {  # <session>
+  if [ -z "${HC_TERMINAL_ID:-}" ] || [ -z "${HC_TERMINAL_SOCKET:-}" ]; then
+    return 0
+  fi
+  [ "$HC_TERMINAL_SOCKET" -ef "$(HC_SESSION=$1 fm_backend_detect_hc_core_sock)" ] || return 0
+  fm_backend_hc_get "$1:$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"] // ""' 2>/dev/null
+}
+
 # fm_backend_hc_create_task: start a login shell terminal in <cwd> for
 # <window-label>, refusing a live duplicate in this home. Prints the address.
 # <project-dir> only chooses the Herdr.app space.
@@ -346,7 +363,7 @@ fm_backend_hc_create_task() {  # <session> <window-label> <cwd> <project-dir> [p
   if [ -n "$presentation_home" ]; then
     space="fm-$(FM_HOME="$presentation_home" FM_ROOT="$presentation_home" fm_backend_hometag)"
   else
-    space=$(fm_backend_hc_space "$project") || return 1
+    space=$(fm_backend_hc_space "$project" "$session") || return 1
   fi
   dup=$(fm_backend_hc_cli "$session" ls --json --label "firstmate.task=$label" --label "firstmate.home=$home" 2>/dev/null) \
     || { echo "error: 'hc ls' failed for session '$session'; cannot create $label" >&2; return 1; }

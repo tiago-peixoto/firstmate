@@ -181,7 +181,7 @@ It is not inherited into secondmate homes.
 
 | File content | Space id |
 | --- | --- |
-| Absent, empty, or `home` | `fm-<hometag>`: one space for every task of the home. |
+| Absent, empty, or `home` | The `herdr.space` of the hc terminal the spawner itself runs in, when that terminal is on the same core and carries the label, else `fm-<hometag>`: one space for every task of the home. |
 | `project` | `fm-<hometag>-<project>-<hash>`: one space per project. `<project>` is the project directory's name with characters outside `A-Za-z0-9._-` replaced by `-`, and `<hash>` is 8 hex digits hashing the exact directory name the same way the home tag hashes its path, so `My Proj` and `My-Proj` get different spaces. |
 
 `#` comments, blank lines, and surrounding whitespace are ignored.
