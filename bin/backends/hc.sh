@@ -29,10 +29,12 @@
 #
 # Visibility in Herdr.app: the app shows a terminal that carries
 # herdr.space=<id> and herdr.tab=<id> labels, and an unknown id becomes a new
-# space or tab. create_task sets herdr.space=FM_HC_SPACE (default
-# fm-<hometag>) and herdr.tab=<scoped label>, so a home's tasks group in one
-# space with one tab each. An optional presentation home places a secondmate
-# in its child's default space without transferring control ownership.
+# space or tab. create_task sets herdr.space=FM_HC_SPACE, else the space of
+# the hc terminal the spawner runs in, else fm-<hometag>, and
+# herdr.tab=<scoped label>, so workers appear beside the firstmate that
+# spawned them with one tab each. An optional presentation home places a
+# secondmate in its child's default space without transferring control
+# ownership.
 # Naming the space needs the app window and is not done.
 #
 # Measured limits on hc 0.1.13 and 0.1.14 (docs/hc-backend.md "Limits"):
@@ -284,6 +286,18 @@ fm_backend_hc_windows_host() {
   return 1
 }
 
+# fm_backend_hc_spawner_space: the herdr.space label of the hc terminal this
+# process runs in (HC_TERMINAL_ID), or nothing. The address is read only when
+# that terminal lives on <session>'s core: on another core the same address
+# names an unrelated terminal.
+fm_backend_hc_spawner_space() {  # <session>
+  if [ -z "${HC_TERMINAL_ID:-}" ] || [ -z "${HC_TERMINAL_SOCKET:-}" ]; then
+    return 0
+  fi
+  [ "$HC_TERMINAL_SOCKET" -ef "$(HC_SESSION=$1 fm_backend_detect_hc_core_sock)" ] || return 0
+  fm_backend_hc_get "$1:$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"] // ""' 2>/dev/null
+}
+
 # fm_backend_hc_create_task: start a login shell terminal in <cwd> for
 # <window-label>, refusing a live duplicate in this home. Prints the address.
 # --no-parent and --outlive-parent keep the terminal independent of whichever
@@ -308,10 +322,12 @@ fm_backend_hc_create_task() {  # <session> <window-label> <cwd> [presentation-ho
   fi
   home=$(fm_backend_hometag)
   scoped=$(fm_backend_hc_scoped_label "$label")
-  space=${FM_HC_SPACE:-fm-$home}
+  space=${FM_HC_SPACE:-}
   if [ -n "$presentation_home" ]; then
     space="fm-$(FM_HOME="$presentation_home" FM_ROOT="$presentation_home" fm_backend_hometag)"
   fi
+  [ -n "$space" ] || space=$(fm_backend_hc_spawner_space "$session")
+  [ -n "$space" ] || space=fm-$home
   dup=$(fm_backend_hc_cli "$session" ls --json --label "firstmate.task=$label" --label "firstmate.home=$home" 2>/dev/null) \
     || { echo "error: 'hc ls' failed for session '$session'; cannot create $label" >&2; return 1; }
   if [ -n "$(printf '%s' "$dup" | jq -r '.terminals[]?.address' 2>/dev/null)" ]; then
