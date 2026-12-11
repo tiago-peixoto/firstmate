@@ -10,7 +10,8 @@
 #   A. app-terminal: the spawn env carries HC_TERMINAL_ID/HC_TERMINAL_SOCKET
 #      of a live, herdr.space-labeled lab terminal - the exact claim an
 #      app-created terminal makes. The label is verified through the core and
-#      hc is selected, and meta records backend_detect=app-terminal.
+#      hc is selected, meta records backend_detect=app-terminal, and the
+#      worker joins that terminal's herdr.space.
 #   B. app-window is not a signal: a live herdr-app.sock under a scratch
 #      HERDR_APP_HOME with a live pinned core keeps a marker-less process on
 #      the default backend - silently - because an open window cannot tell
@@ -138,13 +139,13 @@ teardown_one() {  # <id>
   WT=
 }
 
-assert_task_labels() {  # <id> <terminal-addr>
+assert_task_labels() {  # <id> <terminal-addr> <herdr-space>
   local labels
   labels=$("$ROOT/bin/fm-hc-lab.sh" run "$HC_TEST_SES" get "$2" --json \
     | jq -r '.labels["herdr.space"], .labels["herdr.tab"], .labels["firstmate.task"], .labels["firstmate.home"]' 2>/dev/null) \
     || fail "hc get on the spawned task terminal failed for $1"
-  [ "$(printf '%s\n' "$labels" | sed -n 1p)" = "fm-$HOMETAG" ] \
-    || fail "$1's herdr.space must be fm-$HOMETAG, got: $labels"
+  [ "$(printf '%s\n' "$labels" | sed -n 1p)" = "$3" ] \
+    || fail "$1's herdr.space must be $3, got: $labels"
   [ "$(printf '%s\n' "$labels" | sed -n 2p)" = "$HOMETAG-fm-$1" ] \
     || fail "$1's herdr.tab must be $HOMETAG-fm-$1, got: $labels"
   [ "$(printf '%s\n' "$labels" | sed -n 3p)" = "fm-$1" ] \
@@ -176,9 +177,9 @@ grep -q '^backend_detect=app-terminal$' "$META" \
 grep -q "^hc_session=$HC_TEST_SES\$" "$META" || fail "meta must record hc_session"$'\n'"$(cat "$META")"
 WORKER_TERM=$(grep '^hc_terminal=' "$META" | cut -d= -f2-)
 [ -n "$WORKER_TERM" ] || fail "meta must record hc_terminal"
-assert_task_labels "$ID" "$WORKER_TERM"
+assert_task_labels "$ID" "$WORKER_TERM" fm-app
 teardown_one "$ID"
-pass "app-terminal: spawn env claiming a herdr.space-labeled terminal auto-selects hc, notices, records backend_detect=app-terminal, and labels the worker"
+pass "app-terminal: spawn env claiming a herdr.space-labeled terminal auto-selects hc, notices, records backend_detect=app-terminal, and labels the worker into the terminal's space"
 
 # --- Case B: a live app window never selects hc for a marker-less process --
 # The dropped app-window signal: a live herdr-app.sock under the resolved
