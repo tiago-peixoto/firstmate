@@ -1,0 +1,2 @@
+blocked [key=claude-turn-failure] [at=1796967342]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1796967455]: Claude completed a turn; automatic continuations can resume.
