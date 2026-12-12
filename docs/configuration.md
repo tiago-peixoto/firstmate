@@ -2240,12 +2240,19 @@ Snapshots and their metadata live under `<home>/.lavish/snapshots/`; `bin/fm-lav
 
 The optional local, gitignored `config/brief-include.md` adds standing worker instructions to every ship and scout brief.
 This keeps private brief content out of tracked files.
-When the file exists, `bin/fm-brief.sh` appends its text verbatim as the scaffold's last section, `# Home brief additions`, which defers to every other section of the brief, including the ship contract a later scout promotion appends below it.
+When the file exists, `bin/fm-brief.sh` appends its text verbatim after every generated section, as `# Home brief additions`, which defers to every other section of the brief, including the ship contract a later scout promotion appends below it.
 
 An absent or blank file changes nothing, while a present path that is not a readable regular file, or text carrying its own `Delivery contract: mode=` line, stops the scaffold before anything is written.
 The text is static and never executed or expanded; secondmate charters never take it, and the file is local to each home rather than part of secondmate inherited configuration.
 
 `bin/fm-brief.sh`'s header owns the placement rule and its safety argument.
+
+## Project brief include (config/brief-include/<repo>.md)
+
+The optional local, gitignored `config/brief-include/<repo>.md` adds standing worker instructions to the ship and scout briefs of one project, where `<repo>` is the repository name passed to `bin/fm-brief.sh`.
+Its format is the same plain Markdown text as `config/brief-include.md`, under the same rules: it is appended verbatim, an absent or blank file changes nothing, and an unreadable path or a `Delivery contract: mode=` line stops the scaffold.
+It lands as `# Project brief additions`, after the home's additions, and defers to every other section of the brief.
+A brief with no repository, or a repository name that starts with a dot or contains a slash, takes no project file.
 
 ## Home branch prompt include (config/branch-prompt-include.md)
 

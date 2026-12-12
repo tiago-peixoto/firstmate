@@ -1391,3 +1391,98 @@ fm_dod_accept_ship_done() {  # <kind> <mode> <worktree> <project> <line> [<state
   printf '%s\n' "named head $sha is unreachable outside the worker copy"
   return 1
 }
+
+# fm_heavy_slot_config <config-dir> <task-id> reads the home's heavy-run slot
+# numbers and load bar (docs/configuration.md "Heavy-run slots") and sets
+# HEAVY_LOAD, HEAVY_SLOT_BASE, HEAVY_SLOT_ARGS, HEAVY_SLOT_LIST, and
+# HEAVY_ADMIT_ARGS; on an unusable value it prints the problem and returns 1.
+# bin/fm-brief.sh's capacity rule and bin/fm-promote.sh's pipeline rules both
+# read it here, so a promoted worker claims exactly the slots its brief names.
+# Every slot path is spelled in full: a bare suffix once resolved to two
+# different paths, so two lanes each held a genuine lock and ran heavy suites
+# together.
+fm_heavy_config_words() {
+  FM_HEAVY_WORDS=()
+  { [ -f "$1" ] && [ -r "$1" ]; } || {
+    echo "error: $1 must be a readable regular file" >&2
+    return 1
+  }
+  read -r -d '' -a FM_HEAVY_WORDS < "$1" || true
+}
+fm_heavy_slot_config() {
+  local slots_file="$1/heavy-suite-slots" load_file="$1/heavy-suite-load" task=$2
+  local heavy_n heavy_path heavy_seen=' '
+  local -a numbers=(1 2)
+  HEAVY_SLOT_BASE=/tmp/fm-heavy-suite.lock
+  if [ -e "$slots_file" ] || [ -L "$slots_file" ]; then
+    fm_heavy_config_words "$slots_file" || return 1
+    [ "${#FM_HEAVY_WORDS[@]}" -ge 1 ] || {
+      echo "error: $slots_file must list at least one slot number, such as '3 4'" >&2
+      return 1
+    }
+    for heavy_n in "${FM_HEAVY_WORDS[@]}"; do
+      case "$heavy_n" in
+        0*|*[!0-9]*)
+          echo "error: $slots_file must hold positive slot numbers, such as '3 4' (got '$heavy_n')" >&2
+          return 1 ;;
+      esac
+      case "$heavy_seen" in
+        *" $heavy_n "*) echo "error: $slots_file lists slot $heavy_n twice" >&2; return 1 ;;
+      esac
+      heavy_seen="$heavy_seen$heavy_n "
+    done
+    numbers=("${FM_HEAVY_WORDS[@]}")
+  fi
+  if [ -e "$load_file" ] || [ -L "$load_file" ]; then
+    fm_heavy_config_words "$load_file" || return 1
+    HEAVY_LOAD=
+    [ "${#FM_HEAVY_WORDS[@]}" -ne 1 ] || HEAVY_LOAD=${FM_HEAVY_WORDS[0]}
+    if ! printf '%s\n' "$HEAVY_LOAD" | grep -Eq '^[0-9]+([.][0-9]+)?$' \
+      || ! awk -v bar="$HEAVY_LOAD" 'BEGIN { exit !(bar + 0 > 0) }'; then
+      echo "error: $load_file must hold one positive 1-minute load, such as 10" >&2
+      return 1
+    fi
+  else
+    HEAVY_LOAD=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || HEAVY_LOAD=
+    case "$HEAVY_LOAD" in
+      ''|0*|*[!0-9]*)
+        echo "error: cannot count this machine's processors for the default heavy-run load bar; write the bar into $load_file" >&2
+        return 1 ;;
+    esac
+  fi
+  HEAVY_SLOT_ARGS=
+  HEAVY_SLOT_LIST=
+  for heavy_n in "${numbers[@]}"; do
+    if [ "$heavy_n" = 1 ]; then heavy_path=$HEAVY_SLOT_BASE; else heavy_path="$HEAVY_SLOT_BASE-$heavy_n"; fi
+    HEAVY_SLOT_ARGS="$HEAVY_SLOT_ARGS --slot $heavy_path"
+    HEAVY_SLOT_LIST="$HEAVY_SLOT_LIST${HEAVY_SLOT_LIST:+, then }\`$heavy_path\`"
+  done
+  HEAVY_ADMIT_ARGS="--task $task --load $HEAVY_LOAD$HEAVY_SLOT_ARGS"
+}
+
+# The no-mistakes pipeline lines a ship worker needs and a scout never uses.
+# bin/fm-brief.sh renders them into every ship brief, and bin/fm-promote.sh into
+# a scout promoted to a no-mistakes ship, whose brief was scaffolded without
+# them. fm_pipeline_daemon_checks prints the daemon-error checks indented to sit
+# under the shared-infrastructure rule's daemon item.
+fm_pipeline_daemon_checks() {
+  cat <<'PIPELINE'
+     Before you append `blocked` about the pipeline, run `no-mistakes daemon status` and
+     `no-mistakes axi status`. If the daemon socket refuses connections or is missing, append
+     `blocked -- "{the daemon error}"` and stop even when the local run record still says running or
+     fixing, because that record can be stale after the daemon exits. A run record failed with a
+     daemon error is also a real block.
+     Only after ruling out socket refusal, if the run is still running or fixing, reattach and keep
+     going. A drive-call error, timeout, slow read, or generic unreachability is NOT a daemon error:
+     the daemon accepts `respond` immediately and runs the round in the background, so a killed or
+     timed-out call was only waiting for a read while the run kept working.
+PIPELINE
+}
+# fm_pipeline_slot_lines <quoted-slot-helper> <task-id> prints the pipeline
+# run's slot claim; fm_heavy_slot_config must have run first.
+fm_pipeline_slot_lines() {
+  printf '%s\n' \
+    "- Pipeline run: before you start or resume it, run \`$1 claim $HEAVY_ADMIT_ARGS\`." \
+    "  Drive the run with each \`no-mistakes\` call wrapped in the Full suite form of the Machine capacity section, which keeps your claimed slot." \
+    "  As soon as the run parks at a gate, waits only on hosted CI, or ends, run \`$1 release --task $2$HEAVY_SLOT_ARGS\`."
+}

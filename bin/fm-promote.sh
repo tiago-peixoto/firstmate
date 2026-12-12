@@ -11,7 +11,8 @@
 # bin/fm-dod-lib.sh, the single owner an ordinary ship brief also uses - the
 # mode-specific Definition of done, so a promoted worker receives exactly the same
 # delivery contract as a briefed one, including the no-mistakes mode's ask-user
-# escalation rule and --yes ban. The instructions also carry `# Task` with
+# escalation rule and --yes ban, plus the pipeline's daemon-error checks and
+# heavy-slot claim that a scout brief is scaffolded without. The instructions also carry `# Task` with
 # `## Captain's intent` preserved from the scout brief and promotion's ship-time
 # instructions under `## Firstmate spec`; the scout-time spec remains context but
 # is not relabeled as the ship spec. Promotion refuses leftover `{TASK}` /
@@ -329,6 +330,9 @@ INSTRUCTIONS="$DATA/$ID/ship-instructions.md"
 PROMOTION_ASK_USER_BLOCK=
 if [ "$MODE" = no-mistakes ]; then
   PROMOTION_ASK_USER_BLOCK=$(fm_ask_user_escalation_block "$DATA" "$ID")
+  # A scout brief is scaffolded without the pipeline rules, so the promotion
+  # hands them over; the slot values are read before anything is written.
+  fm_heavy_slot_config "$CONFIG" "$ID" || exit 1
 fi
 IFS= read -r -d '' PROMOTION_SHIP_SPEC <<EOF || true
 If these promotion steps were already completed before a relaunch, preserve the existing \`$BRANCH_Q\` branch and continue from its current state; do not repeat them destructively.
@@ -359,6 +363,16 @@ EOF
   if [ -n "$PROMOTION_ASK_USER_BLOCK" ]; then
     printf '\nThe no-mistakes ask-user escalation below supersedes the scout rule 6 escalation shape.\n'
     printf '%s\n' "$PROMOTION_ASK_USER_BLOCK"
+  fi
+  if [ "$MODE" = no-mistakes ]; then
+    printf '\n# No-mistakes pipeline rules\n'
+    printf '%s\n' 'These join rule 7 and the Machine capacity section of your scout instructions, which carry no pipeline rules.'
+    printf '%s\n' "- The \`no-mistakes\` daemon:"
+    fm_pipeline_daemon_checks
+    printf '%s\n' '- A no-mistakes pipeline run is a heavy run, whose Test step runs a suite inside the no-mistakes daemon.'
+    heavy_helper="$FM_ROOT/bin/fm-heavy-slot.sh"
+    # The same single-quoted form fm-brief.sh prints in the Machine capacity section.
+    fm_pipeline_slot_lines "'${heavy_helper//\'/\'\\\'\'}'" "$ID"
   fi
   printf '\n'
   fm_dod_block "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH" "$UPSTREAM_CONSENT" "$PR_TEXT" "$CLOSES"
