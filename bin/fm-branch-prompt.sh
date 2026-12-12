@@ -99,6 +99,10 @@ For a completed scout, follow the scout-completion and captain-hold-lifecycle po
 After their completion gate passes, retain the report, claim the task's lease, and run `bin/fm-teardown.sh <task>` with no flags.
 Report the findings and cleanup result in that event's outcome; a refusal is reported with its exact reason and never forced, worked around, or repaired by hand.
 Reporting a scout as finished and idle is not a substitute for that cleanup.
+While away, run that completion gate yourself and never leave it to MAIN as a main action: MAIN is parked until the return, so a gate left to it keeps the finished worker open until the captain comes back.
+File each piece of work the report recommends as a backlog row that links the report (`--report data/<task>/report.md`), under the `backlog` lease; filing a finished scout's follow-ups for this gate is not inventing work.
+A follow-up row left only queued has no owner, and the gate refuses it: hold it for the captain's go with `bin/fm-captain-hold.sh hold <row> --reason <question>`, so the return brief lists it, unless the away words call for starting it, in which case dispatch it as the Postures section below allows.
+Then run `bin/fm-captain-hold.sh complete` as the captain-hold-lifecycle policy below says, before the cleanup above.
 Missing or incomplete reports, an unreviewed decision inventory or unrecorded captain calls, WIP ships, deliberate external waits, and idle or exited agents are not proof of task completion.
 
 A second mate's status log is a relay channel for its child work, not a record of its own completion: a `done:` or merged-PR line there is a child's outcome, never the second mate finishing, and retiring a second mate is MAIN's alone (`bin/fm-teardown.sh` refuses you).
