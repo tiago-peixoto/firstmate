@@ -3391,22 +3391,79 @@ test_calls_lists_each_call_with_source_messages_and_present() {
     "$((now - 600))" "$((now + 5))" "$((now + 6))" "$((now + 7))" > "$home/state/.host-mirror.jsonl"
 
   out=$(run_captain "$home" calls) || fail "calls failed: $out"
-  assert_contains "$out" "origin-call: source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
+  assert_contains "$out" "origin-call: decision 1; source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
     "an origin call must name its origin's report, the captain's message count and the present command"
-  assert_contains "$out" "linked-call: source $data/linked-call/report.md;" "a row's own report link must be its source"
-  assert_contains "$out" "bare-call: source none recorded; 2 captain message(s)" "a call with no known source must say so"
+  assert_contains "$out" "linked-call: decision 2; source $data/linked-call/report.md;" "a row's own report link must be its source"
+  assert_contains "$out" "bare-call: decision 3; source none recorded; 2 captain message(s)" "a call with no known source must say so"
   assert_not_contains "$out" 'queued-work' "a row not held for the captain is not a captain call"
 
   printf 'working: reviewing\n' > "$home/state/review-x.status"
   drain=$(run_drain "$home") || fail "the drain failed while listing held calls"
   assert_contains "$drain" 'OPEN DECISIONS, HELD FOR THE CAPTAIN (backlog):' "the drain must list held calls under OPEN DECISIONS"
-  assert_contains "$drain" "origin-call: source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
+  assert_not_contains "$drain" '**1. ' "the drain must leave the full decision card to present"
+  assert_contains "$drain" "origin-call: decision 1; source $data/review-x/report.md; 2 captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present origin-call" \
     "the drain must show each held call's source, message count and present command"
 
   rm "$home/state/.host-mirror.jsonl"
   out=$(run_captain "$home" calls) || fail "calls failed without a dialog record"
-  assert_contains "$out" 'bare-call: source none recorded; unknown captain message(s)' "an unreadable dialog record must read unknown, not zero"
+  assert_contains "$out" 'bare-call: decision 3; source none recorded; unknown captain message(s)' "an unreadable dialog record must read unknown, not zero"
   pass "calls and the drain name each held call's source, the captain's messages since it opened, and the present command"
+}
+
+# Each open captain call holds the lowest decision number no other open call
+# holds, so the captain can answer by number across messages; a number is free
+# again only once its call is answered. present and calls print the stored
+# number on the decision card, with its fields in the card's order.
+test_hold_numbers_calls_and_prints_the_decision_card() {
+  local home out card
+  home=$(make_home numbered-calls)
+  run_captain "$home" hold codebase-call --title "Codebase approach" --repo mesaTCG \
+    --reason "One codebase or two?" --waits "both app workers wait on it" \
+    --option "A: two native codebases. Every later feature is built three times." \
+    --option "B: one shared codebase. Cost not stated." --pick "A." \
+    --price "three builds for every later feature" --change "B gets a native camera plugin" \
+    --checked "the iOS build runs" --not-checked "the Android build" \
+    --no-answer "both app workers stay parked" >/dev/null || fail "fixture: could not hold the first call"
+  run_captain "$home" hold region-call --title "Launch region" --repo sample \
+    --reason "East or west?" >/dev/null || fail "fixture: could not hold the second call"
+  card='**1. Codebase approach** - mesaTCG - both app workers wait on it
+- Question: One codebase or two?
+- A: two native codebases. Every later feature is built three times.
+- B: one shared codebase. Cost not stated.
+- My pick: A.
+- Price of my pick: three builds for every later feature
+- What would change my pick: B gets a native camera plugin
+- Checked: the iOS build runs
+- Not checked: the Android build
+- If you do not answer: both app workers stay parked'
+
+  out=$(run_captain "$home" present codebase-call) || fail "present refused the first call: $out"
+  assert_contains "$out" "$card" "present must print the first call's card with number 1 and its fields in order"
+  out=$(run_captain "$home" present region-call) || fail "present refused the second call: $out"
+  assert_contains "$out" $'**2. Launch region** - sample\n- Question: East or west?\n- Price of my pick: not stated\n' \
+    "the second call must take number 2 and keep only the price among its empty fields"
+  assert_not_contains "$out" '- My pick:' "an empty card field must be left out"
+
+  out=$(run_captain "$home" calls) || fail "calls failed: $out"
+  assert_contains "$out" "$card" "calls must print the first call's card"
+  assert_contains "$out" 'codebase-call: decision 1; source none recorded;' "calls must name the first call's number"
+  assert_contains "$out" 'region-call: decision 2; source none recorded;' "calls must name the second call's number"
+
+  run_captain "$home" hold region-call --reason "East or west, now?" >/dev/null || fail "fixture: could not re-hold the second call"
+  out=$(run_captain "$home" present region-call) || fail "present refused the re-held call"
+  assert_contains "$out" '**2. Launch region**' "a re-hold of an open call must keep its number"
+
+  run_captain "$home" hold budget-call --title "Budget cap" --repo sample --reason "Raise the cap?" >/dev/null \
+    || fail "fixture: could not hold the third call"
+  out=$(run_captain "$home" present budget-call) || fail "present refused the third call"
+  assert_contains "$out" '**3. Budget cap**' "an open call's number must not be reused"
+  printf 'go with A\n' > "$home/decision.txt"
+  run_captain "$home" answer codebase-call --decision-file "$home/decision.txt" >/dev/null || fail "fixture: could not answer the first call"
+  run_captain "$home" hold scope-call --title "Scope cut" --repo sample --reason "Cut the export?" >/dev/null \
+    || fail "fixture: could not hold the fourth call"
+  out=$(run_captain "$home" present scope-call) || fail "present refused the fourth call"
+  assert_contains "$out" '**1. Scope cut**' "a call held after number 1 closed must take number 1 again"
+  pass "hold numbers each open call with the lowest free number, and present and calls print it on the decision card"
 }
 
 # One origin's questions belong on one held task, so a second open hold for the
@@ -3455,3 +3512,4 @@ test_present_shows_a_call_beside_its_current_context
 test_present_shows_the_originating_report_or_why_it_cannot
 test_hold_refuses_a_second_open_hold_for_one_origin
 test_calls_lists_each_call_with_source_messages_and_present
+test_hold_numbers_calls_and_prints_the_decision_card
