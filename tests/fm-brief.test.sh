@@ -1619,6 +1619,53 @@ test_home_brief_include_is_appended_last() {
   pass "fm-brief.sh: the home brief include lands last on ship and scout, verbatim, and fails closed"
 }
 
+# A project's standing instructions live in config/brief-include/<repo>.md, so
+# they reach only that project's briefs, after the home's additions. A scout
+# never runs the no-mistakes pipeline, so its brief carries none of the
+# pipeline paragraphs a ship brief still carries.
+test_project_brief_include_and_scout_pipeline_paragraphs() {
+  local home config brief out rc
+  home="$TMP_ROOT/project-include-home"
+  config="$home/config"
+  mkdir -p "$config/brief-include"
+  printf '%s\n' 'Home rule.' > "$config/brief-include.md"
+  printf '%s\n' 'Alpha rule.' > "$config/brief-include/alpha.md"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-scout alpha --scout >/dev/null || fail "scout scaffold failed with a project include"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-ship alpha --mode no-mistakes >/dev/null || fail "ship scaffold failed with a project include"
+  for brief in "$home/data/pi-scout/brief.md" "$home/data/pi-ship/brief.md"; do
+    assert_grep 'Alpha rule.' "$brief" "the project include did not reach an alpha brief"
+    assert_equals '# Home brief additions,# Project brief additions' \
+      "$(grep -x '# Home brief additions\|# Project brief additions' "$brief" | paste -sd, -)" \
+      "the project additions did not follow the home additions"
+    assert_equals '# Project brief additions' "$(grep '^# ' "$brief" | tail -n 1)" \
+      "the project additions were not the last section"
+  done
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-other beta --scout >/dev/null || fail "scout scaffold failed for a project without an include"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-none --scout >/dev/null || fail "scout scaffold failed without a repository"
+  printf '%s\n' 'Escaped rule.' > "$config/escape.md"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-dots ../escape --scout >/dev/null || fail "scout scaffold failed for a path-like repository name"
+  for brief in "$home/data/pi-other/brief.md" "$home/data/pi-none/brief.md" "$home/data/pi-dots/brief.md"; do
+    assert_grep 'Home rule.' "$brief" "the home include stopped reaching every brief"
+    assert_no_grep '# Project brief additions' "$brief" "a brief took another project's include, or a path outside the include folder"
+  done
+
+  mkdir "$config/brief-include/gamma.md"
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" pi-bad gamma --scout 2>&1); rc=$?
+  expect_code 1 "$rc" "an unusable project include must stop the scaffold"
+  assert_contains "$out" "brief-include/gamma.md must be a readable regular file" "the refusal did not name the project include"
+  assert_absent "$home/data/pi-bad" "an unusable project include left a partial scaffold behind"
+
+  brief="$home/data/pi-scout/brief.md"
+  assert_grep 'only firstmate manages the daemon' "$brief" "the scout lost the ban on administering the daemon"
+  for line in 'no-mistakes daemon status' 'Pipeline run:' 'so is a no-mistakes pipeline run'; do
+    assert_no_grep "$line" "$brief" "the scout brief still carries the pipeline paragraph with '$line'"
+    assert_grep "$line" "$home/data/pi-ship/brief.md" "the ship brief lost the pipeline paragraph with '$line'"
+  done
+  pass "fm-brief.sh: a project include reaches only its project's briefs, and a scout brief drops the pipeline paragraphs"
+}
+
 # --base-branch names the branch a task starts from and lands on: a ship's PR
 # targets it, and a local-only ship is fast-forwarded onto it. It is recorded as
 # a Base branch line under # Setup, which fm-spawn reads back, and is refused
@@ -2021,13 +2068,14 @@ test_crewmate_scaffolds_forbid_pool_administration() {
   # shellcheck disable=SC2016 # Literal backticks and braces must remain unexpanded.
   assert_grep 'blocked -- "{what you need}"' "$brief" "scout brief gave the prohibition no exit"
 
-  # One shared string, not two copies: the emitted rule must be byte-identical
-  # across the ship and scout scaffolds so a later edit cannot fix one and miss
+  # One shared string, not two copies: the scout's rule must be the ship's with
+  # only the pipeline lines left out, so a later edit cannot fix one and miss
   # the other.
   ship_rule=$(awk '/^7\. Never administer/,/^$/' "$home/data/brief-pool-no-mistakes/brief.md")
   scout_rule=$(awk '/^7\. Never administer/,/^$/' "$brief")
   [ -n "$ship_rule" ] || fail "ship brief emitted no shared-infrastructure rule to compare"
-  [ "$ship_rule" = "$scout_rule" ] \
+  [ "$ship_rule" != "$scout_rule" ] || fail "scout brief kept the ship's pipeline lines in the shared-infrastructure rule"
+  ! diff <(printf '%s\n' "$scout_rule") <(printf '%s\n' "$ship_rule") | grep -q '^<' \
     || fail "ship and scout shared-infrastructure rules have drifted apart"
 
   ship_cd_rule=$(awk '/^8\. Never start a shell command with/,/^$/' "$home/data/brief-pool-no-mistakes/brief.md")
@@ -2037,11 +2085,11 @@ test_crewmate_scaffolds_forbid_pool_administration() {
     || fail "scout brief leading-cd rule is missing or differs from the ship brief"
   assert_grep "every sub-agent you launch" "$brief" "scout brief did not pass the leading-cd rule to sub-agents"
 
-  # The daemon half of the rule survived the fold.
-  assert_grep "no-mistakes" "$brief" "scout brief lost the shared no-mistakes daemon rule"
+  # The daemon half of the rule survived the fold, without the pipeline checks.
+  assert_grep "only firstmate manages the daemon" "$brief" "scout brief lost the shared no-mistakes daemon rule"
   # shellcheck disable=SC2016 # Literal backticks and braces must remain unexpanded.
-  assert_grep 'blocked -- "{the daemon error}"' "$brief" \
-    "scout brief lost the daemon-error reporting instruction"
+  assert_grep 'blocked -- "{the daemon error}"' "$home/data/brief-pool-no-mistakes/brief.md" \
+    "ship brief lost the daemon-error reporting instruction"
 
   # A secondmate runs its own home and legitimately allocates and returns slots
   # for its own crewmates, so the crewmate prohibition must NOT reach its charter.
@@ -2098,17 +2146,22 @@ test_capacity_rule_reaches_every_crewmate_brief() {
     assert_contains "$section" "at or below $cpus." "$kind: default load bar is not this machine's processor count"
     assert_contains "$section" "'$ROOT/bin/fm-heavy-slot.sh' run --task cap-$kind --load $cpus --slot /tmp/fm-heavy-suite.lock --slot /tmp/fm-heavy-suite.lock-2 -- " \
       "$kind: full-suite claim command is missing or inexact"
-    assert_contains "$section" "fm-heavy-slot.sh' claim --task cap-$kind --load $cpus --slot /tmp/fm-heavy-suite.lock --slot /tmp/fm-heavy-suite.lock-2\`" \
-      "$kind: pipeline claim command is missing or inexact"
-    assert_contains "$section" "fm-heavy-slot.sh' release --task cap-$kind --slot /tmp/fm-heavy-suite.lock --slot /tmp/fm-heavy-suite.lock-2\`" \
-      "$kind: release command is missing or inexact"
+    if [ "$kind" = scout ]; then
+      assert_not_contains "$section" "fm-heavy-slot.sh' claim" "scout: a scout runs no pipeline, so its brief needs no pipeline claim"
+      assert_not_contains "$section" "pipeline run" "scout: the capacity rule still describes a pipeline run"
+    else
+      assert_contains "$section" "fm-heavy-slot.sh' claim --task cap-$kind --load $cpus --slot /tmp/fm-heavy-suite.lock --slot /tmp/fm-heavy-suite.lock-2\`" \
+        "$kind: pipeline claim command is missing or inexact"
+      assert_contains "$section" "fm-heavy-slot.sh' release --task cap-$kind --slot /tmp/fm-heavy-suite.lock --slot /tmp/fm-heavy-suite.lock-2\`" \
+        "$kind: release command is missing or inexact"
+      assert_contains "$section" "As soon as the run parks at a gate, waits only on hosted CI, or ends" "$kind: release on park or end is missing"
+    fi
     assert_contains "$section" "a task holds at most one slot" "$kind: one slot per task is missing"
     # shellcheck disable=SC2016 # Literal backticks in the expected brief text.
     assert_contains "$section" 'A slot is a directory claimed by one atomic `mkdir` of its full path' "$kind: slot shape or atomic claim is missing"
     # shellcheck disable=SC2016 # Literal backticks in the expected brief text.
     assert_contains "$section" '`task=<task-id> pid=<pid>`: the pid is the process running the heavy command, alive while it runs' \
       "$kind: owner contents with a live pid are missing"
-    assert_contains "$section" "As soon as the run parks at a gate, waits only on hosted CI, or ends" "$kind: release on park or end is missing"
     assert_contains "$section" "do not also wrap it: wrapped, it would wait on the slot its own wrapper holds" \
       "$kind: a project's own slot-claiming script would deadlock inside the helper"
     # shellcheck disable=SC2016 # Literal backticks in the expected brief text.
@@ -2129,12 +2182,20 @@ test_capacity_rule_reaches_every_crewmate_brief() {
     assert_slots_spelled_in_full "$brief" "$kind"
     section=${section//cap-$kind/<id>}
     [ -n "$first_section" ] || first_section=$section
-    [ "$section" = "$first_section" ] || fail "$kind capacity rule drifted from the other crewmate briefs"
+    if [ "$kind" = scout ]; then
+      # The scout rule is the ship rule without its pipeline-run text.
+      [ "$section" = "$(printf '%s\n' "$first_section" | sed \
+        -e 's/, and so is a no-mistakes pipeline run, whose Test step runs a suite inside the no-mistakes daemon\././' \
+        -e '/^- Pipeline run:/,/^  As soon as the run parks/d')" ] \
+        || fail "scout capacity rule drifted from the ship briefs' rule"
+    else
+      [ "$section" = "$first_section" ] || fail "$kind capacity rule drifted from the other crewmate briefs"
+    fi
   done
   FM_HOME="$home" FM_SECONDMATE_CHARTER='Supervise assigned work.' \
     "$ROOT/bin/fm-brief.sh" cap-mate --secondmate --no-projects >/dev/null || fail "secondmate scaffold failed"
   assert_no_grep '# Machine capacity' "$home/data/cap-mate/brief.md" "a secondmate charter took the crewmate capacity rule"
-  pass "fm-brief: every ship mode and the scout carry one exact capacity rule with every slot spelled in full"
+  pass "fm-brief: every ship mode and the scout carry one exact capacity rule with every slot spelled in full, the pipeline run only for a ship"
 }
 
 test_capacity_rule_follows_home_config() {
@@ -2233,6 +2294,7 @@ test_workers_wait_without_spending_turns
 test_wait_no_turns_absent_keeps_the_previous_brief
 test_inbox_guidance_explains_marked_body_terminator
 test_home_brief_include_is_appended_last
+test_project_brief_include_and_scout_pipeline_paragraphs
 test_base_branch_is_rendered_and_bounded
 test_validation_limits_hold_every_round_and_refuse_no_mistakes
 test_closes_is_rendered_only_when_set
