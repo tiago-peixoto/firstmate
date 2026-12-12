@@ -46,6 +46,15 @@ Ship a change through the review tool.
 ## Firstmate spec
 Exercise the external review spawn path.
 
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
+
 # Definition of done
 Delivery contract: mode=direct-PR forge=external
 Ship branch: fm/$id

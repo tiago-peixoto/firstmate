@@ -14,8 +14,8 @@
 # cases that are meant to get past them, so no window or worktree is ever created.
 set -u
 
-# shellcheck source=tests/lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=tests/fixtures.sh
+. "$(dirname "${BASH_SOURCE[0]}")/fixtures.sh"
 
 SPAWN="$ROOT/bin/fm-spawn.sh"
 BRIEF="$ROOT/bin/fm-brief.sh"
@@ -48,7 +48,8 @@ write_brief() {  # <home> <id> [<recorded-mode>]
   local home=$1 id=$2 mode=${3:-}
   mkdir -p "$home/data/$id"
   {
-    printf 'You are a crewmate.\n\n# Task\n## Captain'\''s intent\nExercise the delivery contract.\n\n## Firstmate spec\nVerify the selected delivery behavior.\n\n# Definition of done\n'
+    printf 'You are a crewmate.\n\n# Task\n## Captain'\''s intent\nExercise the delivery contract.\n\n## Firstmate spec\nVerify the selected delivery behavior.\n\n'
+    printf '### The owner'\''s words this task answers\nExercise the delivery contract.\n\n### Limits I added\nnone\n\n### Premise checked\nThe path under test exists.\n\n# Definition of done\n'
     [ -z "$mode" ] || printf 'Delivery contract: mode=%s\n' "$mode"
   } > "$home/data/$id/brief.md"
 }
@@ -59,6 +60,7 @@ fill_brief_subsections() {  # <file> <intent> <spec>
   content=${content//'{TASK}'/$intent}
   content=${content//'{FIRSTMATE_SPEC}'/$spec}
   printf '%s\n' "$content" > "$file"
+  fm_test_fill_spec_form "$file"
 }
 
 run_spawn() {  # <home> <fakebin> <spawn-args...>
@@ -875,7 +877,7 @@ STUB
 # public brief/spawn/promote path. Filling both subsections lets the spawn
 # delivery checks proceed (the fake tmux still fails later).
 test_spawn_and_promote_require_filled_task_subsections() {
-  local rec home proj fakebin out status id brief meta intent_body spec_body authorized
+  local rec home proj fakebin out status id brief meta intent_body spec_body authorized content
   rec=$(make_home subsections)
   IFS='|' read -r home proj fakebin <<EOF
 $rec
@@ -893,6 +895,34 @@ EOF
     "unfilled ship spawn did not name the intent subsection to fill"
   assert_absent "$home/state/$id.meta" "unfilled ship spawn wrote task metadata"
 
+  # Each spec-form heading must carry text; the refusal names the first empty one.
+  id=delivery-empty-spec-form
+  FM_HOME="$home" "$BRIEF" "$id" proj --mode direct-PR >/dev/null 2>&1 \
+    || fail "spec-form ship brief should scaffold"
+  content=$(cat "$home/data/$id/brief.md")
+  content=${content//'{TASK}'/Fix the pager.}
+  content=${content//'{FIRSTMATE_SPEC}'/Touch pager.sh only.}
+  printf '%s\n' "$content" > "$home/data/$id/brief.md"
+  out=$(run_spawn "$home" "$fakebin" "$id" "$proj" claude --mode direct-PR --yolo off)
+  status=$?
+  [ "$status" -ne 0 ] || fail "spawn with empty spec-form headings should exit non-zero"
+  assert_contains "$out" "has an empty '### The owner's words this task answers' heading" \
+    "empty spec-form refusal did not name the first empty heading"
+  assert_absent "$home/state/$id.meta" "empty spec-form spawn wrote task metadata"
+  content=${content//$'### The owner\'s words this task answers\n'/$'### The owner\'s words this task answers\nFix the pager.\n'}
+  content=${content//$'### Limits I added\n'/$'### Limits I added\nnone\n'}
+  printf '%s\n' "$content" > "$home/data/$id/brief.md"
+  out=$(run_spawn "$home" "$fakebin" "$id" "$proj" claude --mode direct-PR --yolo off)
+  status=$?
+  [ "$status" -ne 0 ] || fail "spawn with an empty premise heading should exit non-zero"
+  assert_contains "$out" "has an empty '### Premise checked' heading" \
+    "empty spec-form refusal did not name the remaining empty heading"
+  content=${content//$'### Premise checked\n'/$'### Premise checked\nThe pager bug reproduces on main, read today.\n'}
+  printf '%s\n' "$content" > "$home/data/$id/brief.md"
+  out=$(run_spawn "$home" "$fakebin" "$id" "$proj" claude --mode direct-PR --yolo off)
+  assert_not_contains "$out" "## Firstmate spec has an empty" \
+    "a spec with all three headings filled was refused"
+
   id=delivery-herdr-lifecycle-unguarded
   mkdir -p "$home/data/$id"
   cat > "$home/data/$id/brief.md" <<'EOF'
@@ -902,6 +932,15 @@ Run `herdr session stop` to reproduce the lifecycle operation.
 
 ## Firstmate spec
 Use the existing task setup.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 
 # Definition of done
 Delivery contract: mode=direct-PR
@@ -963,6 +1002,15 @@ Example intent
 Example specification
 ```
 
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
+
 # Definition of done
 Delivery contract: mode=direct-PR
 EOF
@@ -1010,6 +1058,15 @@ Fix the migrated dispatch boundary.
 ## Firstmate spec
 Preserve the existing compatibility path.
 
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
+
 # Definition of done
 Delivery contract: mode=no-mistakes
 Pass the entire Task and every Firstmate requirement as --intent.
@@ -1047,6 +1104,15 @@ Delivery contract: mode=no-mistakes
 Unrelated notes must not become task intent.
 ## Firstmate spec
 Unrelated notes must not satisfy task validation.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   out=$(run_spawn "$home" "$fakebin" "$id" "$proj" claude --mode no-mistakes --yolo off)
   status=$?
@@ -1120,6 +1186,15 @@ Keep this Firstmate constraint out of captain intent.
 Unrelated notes are not the original ask.
 ## Firstmate spec
 Unrelated notes are not the task specification.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   out=$(FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" "$PROMOTE" "$id" --mode direct-PR --yolo off 2>&1)
   status=$?
@@ -1166,6 +1241,15 @@ Ship the parser without losing detailed requirements.
 
 ## Firstmate spec
 Keep this opening requirement.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 
 ### Acceptance criteria
 Keep this nested requirement too.
@@ -1259,7 +1343,7 @@ EOF
   words=$(printf '%s\n' "Keep the literal example \`Captain, hello\` in the documentation." \
     "Stop composing Captain:, Captain's words:, Captain's ask:, and Captain's intent: into PR bodies.")
   write_brief "$home" intent-literal no-mistakes
-  printf '# Task\n## Captain'"'"'s intent\n%s\n\n## Firstmate spec\nDo not paraphrase.\n\n# Definition of done\nDelivery contract: mode=no-mistakes\n' "$words" > "$home/data/intent-literal/brief.md"
+  printf '# Task\n## Captain'"'"'s intent\n%s\n\n## Firstmate spec\nDo not paraphrase.\n\n### The owner'"'"'s words this task answers\nThe behavior under test.\n### Limits I added\nnone\n### Premise checked\nThe path under test exists.\n\n# Definition of done\nDelivery contract: mode=no-mistakes\n' "$words" > "$home/data/intent-literal/brief.md"
   out=$(run_spawn "$home" "$fakebin" intent-literal "$proj" claude --mode no-mistakes --yolo off)
   assert_not_contains "$out" "operator-address line" "labels mentioned mid-line were refused as address"
   authorized=$(awk '$0 == "## Captain intent authorized for --intent" { emit=1; next } emit { print }' "$home/data/intent-literal/launch-brief.md")
@@ -1268,7 +1352,7 @@ EOF
   # The bare word is a product term, and quoted samples are examples, not framing.
   words=$(printf '%s\n' 'Make the captain inbox reader skip empty notes.' '```' "Captain's answer: a fenced sample." '```' "    The captain decided an indented sample.")
   write_brief "$home" intent-term no-mistakes
-  printf '# Task\n## Captain'"'"'s intent\n%s\n\n## Firstmate spec\nDo not paraphrase.\n\n# Definition of done\nDelivery contract: mode=no-mistakes\n' "$words" > "$home/data/intent-term/brief.md"
+  printf '# Task\n## Captain'"'"'s intent\n%s\n\n## Firstmate spec\nDo not paraphrase.\n\n### The owner'"'"'s words this task answers\nThe behavior under test.\n### Limits I added\nnone\n### Premise checked\nThe path under test exists.\n\n# Definition of done\nDelivery contract: mode=no-mistakes\n' "$words" > "$home/data/intent-term/brief.md"
   out=$(run_spawn "$home" "$fakebin" intent-term "$proj" claude --mode no-mistakes --yolo off)
   assert_not_contains "$out" "operator-address line" "product term or quoted sample was refused as framing"
   assert_present "$home/data/intent-term/launch-brief.md" "product term intent was not serialized"

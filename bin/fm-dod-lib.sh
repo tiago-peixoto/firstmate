@@ -402,15 +402,46 @@ fm_ship_rule_one() {  # <no-mistakes|direct-PR|local-only> <task-id> [branch] [<
   esac
 }
 
-# Return 0 when a Task subsection still consists only of its scaffold
-# placeholder. A missing file and legacy briefs carry no such placeholders.
+# Return 0 when a Task subsection still holds its scaffold placeholder. The
+# spec placeholder sits above the spec-form headings, so it is found as a line.
+# A missing file and legacy briefs carry no such placeholders.
 fm_brief_task_placeholders_present() {  # <file>
   local file=$1 intent spec
   [ -f "$file" ] || return 1
   intent=$(fm_brief_task_heading_body "$file" "## Captain's intent")
   spec=$(fm_brief_task_heading_body "$file" "## Firstmate spec")
   [ "$(printf '%s' "$intent" | tr -d '[:space:]')" = '{TASK}' ] && return 0
-  [ "$(printf '%s' "$spec" | tr -d '[:space:]')" = '{FIRSTMATE_SPEC}' ] && return 0
+  printf '%s\n' "$spec" | grep -qx '[[:space:]]*{FIRSTMATE_SPEC}[[:space:]]*' && return 0
+  return 1
+}
+
+# The spec form: three headings every `## Firstmate spec` carries, so the
+# captain can see which words were theirs, which limits Firstmate added, and
+# which fact the task rests on. bin/fm-brief.sh scaffolds them empty and its
+# help says what each holds; a fresh bin/fm-spawn.sh refuses one left empty.
+FM_BRIEF_SPEC_FORM_HEADINGS=(
+  "### The owner's words this task answers"
+  "### Limits I added"
+  "### Premise checked"
+)
+
+# Print the first spec-form heading that is missing or has an empty body under
+# `## Firstmate spec`; fail when all three carry text. A brief without
+# `## Firstmate spec` predates the two-subsection layout and is not checked.
+fm_brief_spec_form_empty_heading() {  # <file>
+  local spec heading body
+  fm_brief_task_heading_present "$1" "## Firstmate spec" || return 1
+  spec=$(fm_brief_task_heading_body "$1" "## Firstmate spec")
+  for heading in "${FM_BRIEF_SPEC_FORM_HEADINGS[@]}"; do
+    body=
+    if fm_brief_heading_parse - "$heading" present <<<"$spec" >/dev/null; then
+      body=$(fm_brief_heading_parse - "$heading" body <<<"$spec")
+    fi
+    if [ -z "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
+      printf '%s\n' "$heading"
+      return 0
+    fi
+  done
   return 1
 }
 

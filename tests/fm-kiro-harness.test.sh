@@ -438,6 +438,15 @@ Exercise Kiro dispatch.
 
 ## Firstmate spec
 Verify launch and hook wiring.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   printf 'kiro\n' > "$home/config/crew-harness"
   fm_git_worktree "$proj" "$wt" "wt-$name"
