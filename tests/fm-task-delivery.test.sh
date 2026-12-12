@@ -447,6 +447,13 @@ STUB
     "promoted no-mistakes worker did not receive the --yes prohibition"
   assert_grep "It is banned fleet-wide" "$payload" \
     "promoted no-mistakes worker did not receive the fleet-wide ban wording"
+  # A scout brief carries no pipeline rules, so a no-mistakes promotion supplies them.
+  assert_grep "# No-mistakes pipeline rules" "$payload" \
+    "promoted no-mistakes worker did not receive the pipeline rules its scout brief lacks"
+  assert_grep "fm-heavy-slot.sh' claim --task promote-dod-no-mistakes" "$payload" \
+    "promoted no-mistakes worker was not told to claim a heavy slot for the pipeline run"
+  assert_grep "Before you append \`blocked\` about the pipeline" "$payload" \
+    "promoted no-mistakes worker did not receive the pipeline daemon checks"
 
   payload="$TMP_ROOT/promote-dod/payload-promote-dod-direct-pr"
   assert_grep "supersede the scout delivery rules and report-based Definition of done" "$payload" \
@@ -461,6 +468,8 @@ STUB
     "promoted local-only worker lost its no-remote contract"
   assert_no_grep "no-mistakes axi respond" "$TMP_ROOT/promote-dod/payload-promote-dod-direct-pr" \
     "promoted direct-PR worker received the pipeline gate contract"
+  assert_no_grep "# No-mistakes pipeline rules" "$TMP_ROOT/promote-dod/payload-promote-dod-direct-pr" \
+    "promoted direct-PR worker received the pipeline rules"
   pass "fm-promote: a promoted worker receives the same mode-specific delivery contract a briefed one does"
 }
 
