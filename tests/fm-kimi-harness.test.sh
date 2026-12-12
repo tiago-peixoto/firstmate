@@ -278,6 +278,15 @@ Exercise Kimi dispatch.
 
 ## Firstmate spec
 Verify launch and delivery behavior.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   printf 'kimi\n' > "$home/config/crew-harness"
   fm_git_worktree "$proj" "$wt" "wt-$name"

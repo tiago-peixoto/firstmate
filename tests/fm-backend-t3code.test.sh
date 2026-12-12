@@ -158,6 +158,15 @@ Exercise T3 dispatch.
 
 ## Firstmate spec
 Verify the T3 lifecycle behavior under test.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
 }
 

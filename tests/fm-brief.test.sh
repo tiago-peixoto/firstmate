@@ -26,6 +26,12 @@ mkdir -p "$BRIEF_HOME/data"
 # CI and locally, where the issue #958/#1069 parser bug does not fire, so this
 # is a weak guard on its own; test_no_heredoc_in_command_substitution and the
 # macos-stock-bash CI job carry the real cross-version enforcement.
+# The three spec-form headings a scaffold prints under `## Firstmate spec`, in order.
+spec_form_headings() {  # <brief>
+  awk '$0 == "## Firstmate spec" { emit=1; next } emit && /^#{1,2} / { exit } emit && /^### / { print }' "$1"
+}
+SPEC_FORM_EXPECTED=$'### The owner\'s words this task answers\n### Limits I added\n### Premise checked'
+
 test_script_parses() {
   local out rc
   out=$(bash -n "$ROOT/bin/fm-brief.sh" 2>&1); rc=$?
@@ -270,6 +276,8 @@ test_ship_modes_generate_clean_briefs() {
     assert_grep "{FIRSTMATE_SPEC}" "$brief" "$id: brief missing the {FIRSTMATE_SPEC} placeholder"
     assert_grep "## Captain's intent" "$brief" "$id: brief missing Captain's intent subsection"
     assert_grep "## Firstmate spec" "$brief" "$id: brief missing Firstmate spec subsection"
+    assert_equals "$SPEC_FORM_EXPECTED" "$(spec_form_headings "$brief")" \
+      "$id: Firstmate spec does not carry the three spec-form headings in order"
     assert_grep 'never a bare number such as "PR 108"' "$brief" "$id: brief missing the full-PR-URL rule"
     assert_grep "mid-task \`working\` line (including setup complete) is nonterminal" "$brief" \
       "$id: brief missing nonterminal working:/setup-complete gate protection"
@@ -1391,6 +1399,8 @@ test_scout_and_secondmate_scaffold() {
   assert_grep "## Captain's intent" "$brief" "scout brief missing Captain's intent subsection"
   assert_grep "## Firstmate spec" "$brief" "scout brief missing Firstmate spec subsection"
   assert_grep "{FIRSTMATE_SPEC}" "$brief" "scout brief missing the spec placeholder"
+  assert_equals "$SPEC_FORM_EXPECTED" "$(spec_form_headings "$brief")" \
+    "scout Firstmate spec does not carry the three spec-form headings in order"
 
   FM_SECONDMATE_CHARTER='Supervise the alpha domain.' \
     FM_HOME="$BRIEF_HOME" "$ROOT/bin/fm-brief.sh" brief-sm-q6 --secondmate alpha >/dev/null 2>&1 \
