@@ -583,7 +583,8 @@ EOF
 }
 
 # Print the open captain calls held in the backlog under OPEN DECISIONS, one
-# line each from bin/fm-captain-hold.sh `calls`, so a supervisor sees where
+# line each from bin/fm-captain-hold.sh `calls` without its decision cards,
+# which `present` prints in full, so a supervisor sees where
 # each call came from and whether the captain has spoken since it opened
 # before it asks again. Bounded and silent on failure, like RECORD DIVERGENCE
 # below: a backlog tool having a bad day never blocks the wakes.
@@ -594,7 +595,7 @@ print_held_calls_section() {
   calls=$(fm_run_timed "$bound" "$SCRIPT_DIR/fm-captain-hold.sh" calls 2>/dev/null) || return 0
   [ -n "$calls" ] || return 0
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
+    case "$line" in ''|'**'*|'- '*|'  '*) continue ;; esac
     fm_cap_line_var "$line" $((item_bytes - 1))
     line=$FM_LINE_CAP_LINE
     bytes=$(( ${#line} + 1 ))
