@@ -8,8 +8,19 @@
 # report, decision, or PR the ask refers to, without added speaker labels or
 # direct address) and `{FIRSTMATE_SPEC}`
 # under `## Firstmate spec` (build instructions, which are never the captain's
-# intent). bin/fm-dod-lib.sh owns the no-mistakes `--intent` contract those
-# subsections feed; bin/fm-spawn.sh refuses leftover placeholders and a
+# intent). Below `{FIRSTMATE_SPEC}` the spec carries three empty headings
+# Firstmate fills too (FM_BRIEF_SPEC_FORM_HEADINGS in bin/fm-dod-lib.sh):
+#   ### The owner's words this task answers - the original ask in the captain's
+#       words; when the answer was only a token such as "1 A", also the
+#       decision text it answered.
+#   ### Limits I added - each limit that is neither the captain's word nor a
+#       recorded rule, one per line, or "none"; when one of them blocks the ask,
+#       the worker follows the ask and reports it.
+#   ### Premise checked - the one fact the task rests on, how Firstmate read
+#       it, and when.
+# bin/fm-dod-lib.sh owns the no-mistakes `--intent` contract those
+# subsections feed; bin/fm-spawn.sh refuses leftover placeholders, a fresh
+# spawn whose spec leaves one of those headings empty, and a
 # `## Captain's intent` line opening with a Captain label or address. Secondmate
 # charters still use a single `{TASK}` charter fill. Firstmate may adjust other
 # sections when the task genuinely deviates (e.g. working an existing external
@@ -802,6 +813,9 @@ IFS= read -r -d '' TASK_SECTION <<'EOF' || true
 ## Firstmate spec
 {FIRSTMATE_SPEC}
 EOF
+for spec_heading in "${FM_BRIEF_SPEC_FORM_HEADINGS[@]}"; do
+  TASK_SECTION+=$'\n'"$spec_heading"$'\n'
+done
 TASK_SECTION=${TASK_SECTION%$'\n'}
 
 # One shared string keeps the ship and scout infrastructure rule identical.
@@ -957,7 +971,7 @@ When the report is complete, append \`done -- "{one-line conclusion}"\` to the s
 If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.
 EOF
 append_brief_include
-echo "scaffolded: $BRIEF (scout; replace {TASK} and {FIRSTMATE_SPEC})"
+echo "scaffolded: $BRIEF (scout; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 exit 0
 fi
 
@@ -1039,11 +1053,11 @@ $DOD
 EOF
 append_brief_include
 if [ "$PR_TEXT" = manual ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE pr=manual; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE pr=manual; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 elif [ "$FORGE" = none ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 elif [ "$FORGE" = gerrit ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE shape=$SHAPE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE shape=$SHAPE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 else
-  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 fi

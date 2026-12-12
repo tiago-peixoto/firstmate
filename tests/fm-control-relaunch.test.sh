@@ -366,6 +366,21 @@ SH
   chmod +x "$dir/fakebin/tasks-axi"
 }
 
+# A brief accepted before bin/fm-brief.sh scaffolded the spec-form headings
+# must keep relaunching: only a fresh spawn requires them.
+test_relaunch_accepts_a_brief_without_the_spec_form() {
+  local dir out rc
+  dir=$(new_case spec-form rl90)
+  add_ship_task "$dir" rl90 claude
+  assert_no_grep "### Limits I added" "$dir/home/data/rl90/brief.md" \
+    "the in-flight brief fixture must lack the spec form for this case to mean anything"
+  out=$(run_control "$dir" rl90 relaunch --note "continue the task"); rc=$?
+  expect_code 0 "$rc" "a relaunch of a brief without the spec form should succeed"$'\n'"$out"
+  assert_not_contains "$out" "## Firstmate spec has an empty" \
+    "a relaunch applied the fresh-spawn spec-form check"
+  pass "relaunch: a brief without the spec-form headings keeps relaunching"
+}
+
 # --- 1. same-harness relaunch -----------------------------------------------
 
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint() {
@@ -2975,6 +2990,15 @@ Exercise a herdr reclaim safely.
 
 ## Firstmate spec
 Keep the recorded endpoint when it outlives its server.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   {
     echo "window=$ses:%7"
@@ -3771,6 +3795,7 @@ test_claude_relaunch_refuses_invalid_settings
 test_relaunch_off_opencode_removes_tracked_wiring
 test_exit_and_relaunch_remove_the_dialog_file
 test_exit_removes_the_dialog_file_before_releasing_the_lock
+test_relaunch_accepts_a_brief_without_the_spec_form
 test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint
 test_relaunch_keeps_a_recorded_pr_valid_for_the_merge_poll
 test_relaunch_refuses_before_exit_when_the_composer_holds_pending_text

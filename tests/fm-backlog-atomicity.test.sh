@@ -89,6 +89,15 @@ Exercise backlog dispatch for $id.
 ## Firstmate spec
 Verify the atomic backlog transition.
 
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
+
 # Definition of done
 Delivery contract: mode=no-mistakes
 EOF

@@ -389,6 +389,18 @@ fm_test_spawn_home() {
   fi
 }
 
+# fm_test_fill_spec_form <brief>
+# Put a line of text under each empty spec-form heading a bin/fm-brief.sh
+# scaffold carries, so a scaffold-then-fill test passes the fresh-spawn check.
+fm_test_fill_spec_form() {
+  awk -v q="'" '
+    { print }
+    $0 == "### The owner" q "s words this task answers" { print "The behavior under test." }
+    $0 == "### Limits I added" { print "none" }
+    $0 == "### Premise checked" { print "The path under test exists." }
+  ' "$1" > "$1.spec-form" && mv "$1.spec-form" "$1"
+}
+
 # fm_test_spawn_brief <home> <id> [captain-intent]
 fm_test_spawn_brief() {
   local home=$1 id=$2 intent=${3:-brief for $2}
@@ -400,6 +412,15 @@ $intent
 
 ## Firstmate spec
 Exercise the spawn behavior under test.
+
+### The owner's words this task answers
+$intent
+
+### Limits I added
+none
+
+### Premise checked
+The spawn path under test exists.
 EOF
 }
 

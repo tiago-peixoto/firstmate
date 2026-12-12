@@ -164,6 +164,15 @@ Exercise where a relaunched worker is placed.
 
 ## Firstmate spec
 Nothing to build.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
 
 mkdir -p "$PROJ"
