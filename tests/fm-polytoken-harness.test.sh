@@ -795,6 +795,15 @@ Exercise Polytoken dispatch.
 
 ## Firstmate spec
 Verify launch and delivery behavior.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
   printf 'polytoken\n' > "$home/config/crew-harness"
   printf 'version: 4\nproviders:\n  zai:\n    auth:\n      type: static_key\n      key: k\nmodels:\n  zai/glm-5.3-flash:\n    enabled: true\ndefault_permission_matcher: standard\n' \

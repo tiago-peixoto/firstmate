@@ -8,8 +8,19 @@
 # report, decision, or PR the ask refers to, without added speaker labels or
 # direct address) and `{FIRSTMATE_SPEC}`
 # under `## Firstmate spec` (build instructions, which are never the captain's
-# intent). bin/fm-dod-lib.sh owns the no-mistakes `--intent` contract those
-# subsections feed; bin/fm-spawn.sh refuses leftover placeholders and a
+# intent). Below `{FIRSTMATE_SPEC}` the spec carries three empty headings
+# Firstmate fills too (FM_BRIEF_SPEC_FORM_HEADINGS in bin/fm-dod-lib.sh):
+#   ### The owner's words this task answers - the original ask in the captain's
+#       words; when the answer was only a token such as "1 A", also the
+#       decision text it answered.
+#   ### Limits I added - each limit that is neither the captain's word nor a
+#       recorded rule, one per line, or "none"; when one of them blocks the ask,
+#       the worker follows the ask and reports it.
+#   ### Premise checked - the one fact the task rests on, how Firstmate read
+#       it, and when.
+# bin/fm-dod-lib.sh owns the no-mistakes `--intent` contract those
+# subsections feed; bin/fm-spawn.sh refuses leftover placeholders, a fresh
+# spawn whose spec leaves one of those headings empty, and a
 # `## Captain's intent` line opening with a Captain label or address. Secondmate
 # charters still use a single `{TASK}` charter fill. Firstmate may adjust other
 # sections when the task genuinely deviates (e.g. working an existing external
@@ -133,16 +144,19 @@
 # Ship briefs begin with a worktree-isolation assertion before the branch step.
 # Both crewmate scaffolds carry one shared rule against administering the
 # infrastructure every lane shares - the no-mistakes daemon and the worktree pool
-# their own slot came from - so ship and scout cannot drift apart. A secondmate
-# charter omits it: that home allocates and returns slots for its own crewmates.
+# their own slot came from - so ship and scout cannot drift apart. Only a ship's
+# copy adds the pipeline's daemon-error checks, because a scout never runs a
+# pipeline (bin/fm-dod-lib.sh owns those lines, which a promotion to a
+# no-mistakes ship hands over). A secondmate charter omits it: that home
+# allocates and returns slots for its own crewmates.
 # --mode, --forge, --shape, and --pr are refused on scout and secondmate scaffolds: a
 # scout's deliverable is a report rather than a merge, and a charter is not a
 # delivery contract.
 # There is no --yolo flag here. The worker never owns merge decisions, so yolo is
 # a spawn-time and firstmate-side input only (AGENTS.md section 7).
 # Ship and scout scaffolds also share one "# Machine capacity" section, because
-# either kind may run a full suite or a pipeline Test step on slots every home
-# on the machine shares. It spells each of this home's slot paths in full, in
+# either kind may run a full suite on slots every home on the machine shares;
+# only a ship's names the pipeline run and its slot claim. It spells each of this home's slot paths in full, in
 # claim order, states the 1-minute load bar, and sends every claim through
 # bin/fm-heavy-slot.sh, which owns the claim mechanics. The values come from
 # config/heavy-suite-slots and config/heavy-suite-load (docs/configuration.md,
@@ -173,12 +187,15 @@
 # second owner of a contract that must stay current across relaunches.
 # A home may carry standing worker instructions without editing this tracked
 # script: when config/brief-include.md exists under the active home, ship and
-# scout scaffolds append its text verbatim as their last section, "# Home brief
-# additions", which defers to every other section of the brief. It goes last
+# scout scaffolds append its text verbatim as a last section, "# Home brief
+# additions", which defers to every other section of the brief. Likewise, when
+# config/brief-include/<repo-name>.md exists for the scaffold's repository
+# argument, its text follows as "# Project brief additions"; a repository name
+# that starts with a dot or holds a slash selects no file. It goes last
 # because the machine-read `# Task` heading resolves to its first match, so
 # appended text can never shadow it; a later scout promotion appends its ship
 # contract below it, which that position-free deference already covers. An
-# absent or blank file changes nothing; a present path that is not a readable
+# absent or blank file changes nothing; for either file, a present path that is not a readable
 # regular file, or text carrying its own "Delivery contract: mode=" line (which
 # a later scout promotion could not outrank), stops the scaffold before
 # anything is written. Secondmate charters never take it.
@@ -481,83 +498,56 @@ if [ "$NO_PROJECTS" -eq 1 ] && [ "$KIND" != secondmate ]; then
   exit 1
 fi
 
-# The optional home-local include is read before anything is written, so an
-# unusable file never leaves a partial scaffold behind.
-BRIEF_INCLUDE_FILE="$CONFIG/brief-include.md"
-BRIEF_INCLUDE_BODY=
-if [ "$KIND" != secondmate ] && { [ -e "$BRIEF_INCLUDE_FILE" ] || [ -L "$BRIEF_INCLUDE_FILE" ]; }; then
-  { [ -f "$BRIEF_INCLUDE_FILE" ] && BRIEF_INCLUDE_BODY=$(cat "$BRIEF_INCLUDE_FILE" 2>/dev/null); } || {
-    echo "error: $BRIEF_INCLUDE_FILE must be a readable regular file" >&2
-    exit 1
+# The optional home-local includes, the home's and the task project's, are read
+# before anything is written, so an unusable file never leaves a partial
+# scaffold behind.
+read_brief_include() {
+  BRIEF_INCLUDE_READ=
+  { [ -e "$1" ] || [ -L "$1" ]; } || return 0
+  { [ -f "$1" ] && BRIEF_INCLUDE_READ=$(cat "$1" 2>/dev/null); } || {
+    echo "error: $1 must be a readable regular file" >&2
+    return 1
   }
-  if printf '%s\n' "$BRIEF_INCLUDE_BODY" | grep -q '^Delivery contract: mode='; then
-    echo "error: $BRIEF_INCLUDE_FILE must not carry a 'Delivery contract: mode=' line; the delivery mode is a per-task --mode decision" >&2
-    exit 1
+  if printf '%s\n' "$BRIEF_INCLUDE_READ" | grep -q '^Delivery contract: mode='; then
+    echo "error: $1 must not carry a 'Delivery contract: mode=' line; the delivery mode is a per-task --mode decision" >&2
+    return 1
   fi
-  [ -n "$(printf '%s' "$BRIEF_INCLUDE_BODY" | tr -d '[:space:]')" ] || BRIEF_INCLUDE_BODY=
+  [ -n "$(printf '%s' "$BRIEF_INCLUDE_READ" | tr -d '[:space:]')" ] || BRIEF_INCLUDE_READ=
+}
+BRIEF_INCLUDE_BODY=
+PROJECT_INCLUDE_BODY=
+if [ "$KIND" != secondmate ]; then
+  read_brief_include "$CONFIG/brief-include.md" || exit 1
+  BRIEF_INCLUDE_BODY=$BRIEF_INCLUDE_READ
+  # The repository name is a caller string, so only a plain name selects a file.
+  case "${POS[1]:-}" in
+    ''|.*|*/*) ;;
+    *)
+      read_brief_include "$CONFIG/brief-include/${POS[1]}.md" || exit 1
+      PROJECT_INCLUDE_BODY=$BRIEF_INCLUDE_READ ;;
+  esac
 fi
 
 # The machine-capacity values are read before anything is written too, so an
 # invalid one never leaves a partial scaffold behind.
-HEAVY_SLOT_BASE=/tmp/fm-heavy-suite.lock
-HEAVY_SLOTS_FILE="$CONFIG/heavy-suite-slots"
-HEAVY_LOAD_FILE="$CONFIG/heavy-suite-load"
-heavy_config_words() {
-  HEAVY_WORDS=()
-  { [ -f "$1" ] && [ -r "$1" ]; } || {
-    echo "error: $1 must be a readable regular file" >&2
-    return 1
-  }
-  read -r -d '' -a HEAVY_WORDS < "$1" || true
-}
 if [ "$KIND" != secondmate ]; then
-  HEAVY_SLOT_NUMBERS=(1 2)
-  if [ -e "$HEAVY_SLOTS_FILE" ] || [ -L "$HEAVY_SLOTS_FILE" ]; then
-    heavy_config_words "$HEAVY_SLOTS_FILE" || exit 1
-    [ "${#HEAVY_WORDS[@]}" -ge 1 ] || {
-      echo "error: $HEAVY_SLOTS_FILE must list at least one slot number, such as '3 4'" >&2
-      exit 1
-    }
-    heavy_seen=' '
-    for heavy_n in "${HEAVY_WORDS[@]}"; do
-      case "$heavy_n" in
-        0*|*[!0-9]*)
-          echo "error: $HEAVY_SLOTS_FILE must hold positive slot numbers, such as '3 4' (got '$heavy_n')" >&2
-          exit 1 ;;
-      esac
-      case "$heavy_seen" in
-        *" $heavy_n "*) echo "error: $HEAVY_SLOTS_FILE lists slot $heavy_n twice" >&2; exit 1 ;;
-      esac
-      heavy_seen="$heavy_seen$heavy_n "
-    done
-    HEAVY_SLOT_NUMBERS=("${HEAVY_WORDS[@]}")
-  fi
-  if [ -e "$HEAVY_LOAD_FILE" ] || [ -L "$HEAVY_LOAD_FILE" ]; then
-    heavy_config_words "$HEAVY_LOAD_FILE" || exit 1
-    HEAVY_LOAD=
-    [ "${#HEAVY_WORDS[@]}" -ne 1 ] || HEAVY_LOAD=${HEAVY_WORDS[0]}
-    if ! printf '%s\n' "$HEAVY_LOAD" | grep -Eq '^[0-9]+([.][0-9]+)?$' \
-      || ! awk -v bar="$HEAVY_LOAD" 'BEGIN { exit !(bar + 0 > 0) }'; then
-      echo "error: $HEAVY_LOAD_FILE must hold one positive 1-minute load, such as 10" >&2
-      exit 1
-    fi
-  else
-    HEAVY_LOAD=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || HEAVY_LOAD=
-    case "$HEAVY_LOAD" in
-      ''|0*|*[!0-9]*)
-        echo "error: cannot count this machine's processors for the default heavy-run load bar; write the bar into $HEAVY_LOAD_FILE" >&2
-        exit 1 ;;
-    esac
-  fi
+  fm_heavy_slot_config "$CONFIG" "$ID" || exit 1
 fi
 
-# Append the include as the last section of a ship or scout scaffold.
+# Append the includes as the last sections of a ship or scout scaffold.
 append_brief_include() {
-  [ -n "$BRIEF_INCLUDE_BODY" ] || return 0
-  printf '\n%s\n%s\n%s\n' \
-    '# Home brief additions' \
-    "These are this home's standing additions; every other section of this brief takes precedence over anything here that conflicts." \
-    "$BRIEF_INCLUDE_BODY" >> "$BRIEF"
+  if [ -n "$BRIEF_INCLUDE_BODY" ]; then
+    printf '\n%s\n%s\n%s\n' \
+      '# Home brief additions' \
+      "These are this home's standing additions; every other section of this brief takes precedence over anything here that conflicts." \
+      "$BRIEF_INCLUDE_BODY" >> "$BRIEF"
+  fi
+  if [ -n "$PROJECT_INCLUDE_BODY" ]; then
+    printf '\n%s\n%s\n%s\n' \
+      '# Project brief additions' \
+      "These are this home's standing additions for $REPO tasks; every other section of this brief takes precedence over anything here that conflicts." \
+      "$PROJECT_INCLUDE_BODY" >> "$BRIEF"
+  fi
 }
 
 BRIEF="$DATA/$ID/brief.md"
@@ -802,9 +792,13 @@ IFS= read -r -d '' TASK_SECTION <<'EOF' || true
 ## Firstmate spec
 {FIRSTMATE_SPEC}
 EOF
+for spec_heading in "${FM_BRIEF_SPEC_FORM_HEADINGS[@]}"; do
+  TASK_SECTION+=$'\n'"$spec_heading"$'\n'
+done
 TASK_SECTION=${TASK_SECTION%$'\n'}
 
-# One shared string keeps the ship and scout infrastructure rule identical.
+# One shared string keeps the ship and scout infrastructure rule identical,
+# except that a ship's daemon item adds the pipeline's daemon-error checks.
 # Rule 2 governs file edits, so it does not prohibit pool administration.
 # The secondmate charter deliberately omits this rule because a secondmate
 # legitimately allocates and returns slots for crewmates in its own home.
@@ -812,15 +806,6 @@ IFS= read -r -d '' SHARED_INFRA_RULE <<'EOF' || true
 7. Never administer infrastructure that every lane shares. Two things are shared:
    - The `no-mistakes` daemon - one instance serving every lane/home, so stopping, restarting, or
      updating it kills other lanes' in-flight pipeline runs; only firstmate manages the daemon.
-     Before you append `blocked` about the pipeline, run `no-mistakes daemon status` and
-     `no-mistakes axi status`. If the daemon socket refuses connections or is missing, append
-     `blocked -- "{the daemon error}"` and stop even when the local run record still says running or
-     fixing, because that record can be stale after the daemon exits. A run record failed with a
-     daemon error is also a real block.
-     Only after ruling out socket refusal, if the run is still running or fixing, reattach and keep
-     going. A drive-call error, timeout, slow read, or generic unreachability is NOT a daemon error:
-     the daemon accepts `respond` immediately and runs the round in the background, so a killed or
-     timed-out call was only waiting for a read while the run kept working.
    - The worktree pool your own worktree came from, and the repository every lane's worktree
      shares. Never create, remove, return, prune, move, or reassign a worktree or pool slot, and
      never write into a sibling slot's directory. Rule 2 does not cover this: removing a worktree
@@ -833,6 +818,7 @@ IFS= read -r -d '' SHARED_INFRA_RULE <<'EOF' || true
    `blocked -- "{what you need}"` and stop; firstmate arranges it.
 EOF
 SHARED_INFRA_RULE=${SHARED_INFRA_RULE%$'\n'}
+SHIP_INFRA_RULE=${SHARED_INFRA_RULE/"manages the daemon."$'\n'/"manages the daemon."$'\n'"$(fm_pipeline_daemon_checks)"$'\n'}
 
 # One shared string keeps the ship and scout shell-path rule identical.
 IFS= read -r -d '' SHARED_NO_CD_RULE <<'EOF' || true
@@ -849,32 +835,21 @@ else
   SETUP_BASE="You are in a disposable git worktree of ${REPO:-the task repository}, at a detached HEAD on a clean default branch."
 fi
 
-# One shared string keeps the ship and scout capacity rule identical too. Every
-# slot path is spelled in full: a bare suffix once resolved to two different
-# paths, so two lanes each held a genuine lock and ran heavy suites together.
+# The ship and scout capacity rules are one text; only a ship's carries the
+# no-mistakes pipeline run, which a scout never starts.
 HEAVY_HELPER=$(shell_quote "$FM_ROOT/bin/fm-heavy-slot.sh")
-HEAVY_SLOT_ARGS=
-HEAVY_SLOT_LIST=
-for heavy_n in "${HEAVY_SLOT_NUMBERS[@]}"; do
-  if [ "$heavy_n" = 1 ]; then heavy_path=$HEAVY_SLOT_BASE; else heavy_path="$HEAVY_SLOT_BASE-$heavy_n"; fi
-  HEAVY_SLOT_ARGS="$HEAVY_SLOT_ARGS --slot $heavy_path"
-  HEAVY_SLOT_LIST="$HEAVY_SLOT_LIST${HEAVY_SLOT_LIST:+, then }\`$heavy_path\`"
-done
-HEAVY_ADMIT_ARGS="--task $ID --load $HEAVY_LOAD$HEAVY_SLOT_ARGS"
-IFS= read -r -d '' CAPACITY_SECTION <<EOF || true
+render_capacity_section() {
+  cat <<EOF
 # Machine capacity
 This machine's heavy-run slots are shared by every Firstmate home on it.
 A remote sandbox command (such as \`boat exec\` or a Boat push) needs no local slot: run it directly, never through the slot helper.
-A full test suite is a heavy run, and so is a no-mistakes pipeline run, whose Test step runs a suite inside the no-mistakes daemon.
+A full test suite is a heavy run$1.
 Each heavy run holds one slot for as long as it works, and a task holds at most one slot.
 This home claims only these slots, tried in this order: $HEAVY_SLOT_LIST.
 Every slot path here is written in full; never shorten one to a suffix.
 A heavy run starts only when the 1-minute load is at or below $HEAVY_LOAD.
 Claim, use, and release a slot only through the slot helper, never by hand:
-- Full suite: \`$HEAVY_HELPER run $HEAVY_ADMIT_ARGS -- <suite command>\` waits for the load and a free slot, runs the suite, and releases the slot when the suite ends.
-- Pipeline run: before you start or resume it, run \`$HEAVY_HELPER claim $HEAVY_ADMIT_ARGS\`.
-  Drive the run with each \`no-mistakes\` call wrapped in the full-suite form above, which keeps your claimed slot.
-  As soon as the run parks at a gate, waits only on hosted CI, or ends, run \`$HEAVY_HELPER release --task $ID$HEAVY_SLOT_ARGS\`.
+- Full suite: \`$HEAVY_HELPER run $HEAVY_ADMIT_ARGS -- <suite command>\` waits for the load and a free slot, runs the suite, and releases the slot when the suite ends.$2
 When the project's own instructions run its suite through a script that claims one of these slots itself, run that script as the project says and do not also wrap it: wrapped, it would wait on the slot its own wrapper holds.
 A slot is a directory claimed by one atomic \`mkdir\` of its full path: that mkdir is the check and the claim in one step.
 Testing a path and then creating it is never a claim, and neither is a plain file at a slot path.
@@ -889,7 +864,11 @@ A holder it reads \`idle\` (no command run for 10 minutes), \`stale\` (no heartb
 Never delete, move, or rewrite a slot you did not claim, even one that looks abandoned, and never clear one yourself.
 Only firstmate clears a slot, through the helper's \`clear\`, which refuses unless it finds positive evidence that nothing of that claim still runs; a dead pid alone is never that evidence.
 EOF
-CAPACITY_SECTION=${CAPACITY_SECTION%$'\n'}
+}
+CAPACITY_SECTION=$(render_capacity_section \
+  ', and so is a no-mistakes pipeline run, whose Test step runs a suite inside the no-mistakes daemon' \
+  $'\n'"$(fm_pipeline_slot_lines "$HEAVY_HELPER" "$ID")")
+SCOUT_CAPACITY_SECTION=$(render_capacity_section '' '')
 
 if [ "$KIND" = scout ]; then
 if "$SCRIPT_DIR/fm-bootstrap.sh" lavish-compatible >/dev/null 2>&1; then
@@ -940,7 +919,7 @@ $CREWMATE_PAUSE_INSTRUCTIONS
 $SHARED_INFRA_RULE
 $SHARED_NO_CD_RULE
 
-$CAPACITY_SECTION
+$SCOUT_CAPACITY_SECTION
 
 $WAIT_BLOCK$INBOX_SECTION
 
@@ -957,7 +936,7 @@ When the report is complete, append \`done -- "{one-line conclusion}"\` to the s
 If your findings reveal work that should ship (e.g. you reproduced a bug and the fix is clear), say so in the report; firstmate may promote this task in place, and you would then receive mode-specific ship instructions as a follow-up message.
 EOF
 append_brief_include
-echo "scaffolded: $BRIEF (scout; replace {TASK} and {FIRSTMATE_SPEC})"
+echo "scaffolded: $BRIEF (scout; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 exit 0
 fi
 
@@ -1024,7 +1003,7 @@ $CREWMATE_PAUSE_INSTRUCTIONS
 $ASK_USER_BLOCK
    A decision or blocker you opened stays open until a \`resolved\` line carrying its exact key lands; a later \`done\` or \`working\` line never closes it, even when the answer is what started that work.
    Firstmate's reply normally writes that closing line at answer time; when a blocker or wait clears WITHOUT a firstmate reply, append \`resolved -- "{how it cleared}"\` yourself (with the same \`--key <slug>\` if you opened it with one) as you resume.
-$SHARED_INFRA_RULE
+$SHIP_INFRA_RULE
 $SHARED_NO_CD_RULE
 
 $CAPACITY_SECTION
@@ -1039,11 +1018,11 @@ $DOD
 EOF
 append_brief_include
 if [ "$PR_TEXT" = manual ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE pr=manual; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE pr=manual; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 elif [ "$FORGE" = none ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 elif [ "$FORGE" = gerrit ]; then
-  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE shape=$SHAPE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE shape=$SHAPE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 else
-  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE; replace {TASK} and {FIRSTMATE_SPEC})"
+  echo "scaffolded: $BRIEF (ship, mode=$MODE forge=$FORGE; replace {TASK} and {FIRSTMATE_SPEC} and fill the three spec headings)"
 fi

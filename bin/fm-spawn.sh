@@ -29,7 +29,10 @@
 #   guessed posture. A
 #   ship or scout spawn also refuses leftover `{TASK}` / `{FIRSTMATE_SPEC}`
 #   placeholders, an empty Task, an incomplete pair of Task subsections, or a
-#   `## Captain's intent` line opening with a Captain label or address.
+#   `## Captain's intent` line opening with a Captain label or address. A fresh
+#   ship or scout spawn also refuses a `## Firstmate spec` that leaves one of
+#   the spec-form headings bin/fm-brief.sh scaffolds missing or empty, naming
+#   it; --relaunch skips that check so a brief already in flight keeps working.
 #   When config/herdr-lifecycle-spawn-guard exists, a brief naming
 #   bin/fm-herdr-lab.sh or a listed Herdr session/server lifecycle command must
 #   carry the Herdr isolation contract emitted by bin/fm-brief.sh --herdr-lab;
@@ -4807,6 +4810,12 @@ if [ "$KIND" = ship ] || [ "$KIND" = scout ]; then
   fi
   if ADDRESS_LINE=$(fm_brief_intent_address_line "$BRIEF"); then
     echo "error: $BRIEF ## Captain's intent has an operator-address line: $ADDRESS_LINE; write the captain's actual words without a Captain label or address, and without narrating the captain's decisions, before spawn, since the heading already records provenance" >&2
+    exit 1
+  fi
+  # A relaunch replaces a worker whose brief was accepted when it first
+  # launched, so a brief written before the spec form keeps relaunching.
+  if [ "$RELAUNCH" -eq 0 ] && EMPTY_SPEC_HEADING=$(fm_brief_spec_form_empty_heading "$BRIEF"); then
+    echo "error: $BRIEF ## Firstmate spec has an empty '$EMPTY_SPEC_HEADING' heading; fill it before spawn (bin/fm-brief.sh --help says what it holds)" >&2
     exit 1
   fi
   if [ "$KIND" = ship ] && [ "$MODE" = no-mistakes ]; then

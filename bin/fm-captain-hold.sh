@@ -22,7 +22,9 @@
 # Usage:
 #   fm-captain-hold.sh hold <task-id> --reason <reason> \
 #     [--title <title>] [--repo <repo>] [--origin <origin-id> [--separate-gate]] \
-#     [--until YYYY-MM-DD] [--key <decision-key>] [--options <option-mapping>]
+#     [--until YYYY-MM-DD] [--key <decision-key>] [--options <option-mapping>] \
+#     [--waits <text>] [--option <text>]... [--pick <text>] [--price <text>] \
+#     [--change <text>] [--checked <text>] [--not-checked <text>] [--no-answer <text>]
 #   fm-captain-hold.sh answer <task-id> --decision-file <path> [--release] [--options <option-mapping>]
 #   fm-captain-hold.sh pr-policy <task-id> <PR-url> <merged|closed|terminal> <close|release>
 #   fm-captain-hold.sh settle-pr <task-id> <PR-url>
@@ -72,6 +74,17 @@
 # no cut of a long question drops it. A bare-letter answer is only
 # unambiguous against one mapping: a re-hold of the active call keeps the
 # recorded mapping, and one naming a different mapping is refused with both.
+# The decision-card flags each store one line on the reason, under the label the
+# card prints: `--waits` (`Waits on it:`), `--option` once per option with its
+# cost (`Option:`), `--pick` (`My pick:`), `--price` (`Price of my pick:`),
+# `--change` (`What would change my pick:`), `--checked` (`Checked:`),
+# `--not-checked` (`Not checked:`) and `--no-answer` (`If you do not answer:`).
+# A flag replaces any line the reason already has under its label; a reason
+# may also carry those lines itself.
+# `hold` records the lowest decision number no other open captain call holds
+# on a `Captain hold number: <n>` body line, so the captain can answer "7"
+# across messages. A number is free again once its call is answered or
+# released; a re-hold of an active call keeps its number.
 #
 # `answer` records the captain's exact words and resolves the call in the same
 # act. It requires a non-empty captain decision file of at most 8192 bytes.
@@ -188,8 +201,8 @@
 # Each --work row must be open and link data/<origin>/report.md as its
 # structured report link, so an unrelated or finished row cannot stand in.
 # A row that is only queued must also carry owner evidence: an order
-# correlation id, a PR or issue URL, or a dispatched task's state/<id>.meta,
-# because a queued row nobody owns let a review's work sit unmoved.
+# correlation id, a PR or issue URL, a dispatched task's state/<id>.meta, or a
+# captain hold awaiting the captain's go, because a queued row nobody owns let a review's work sit unmoved.
 # Question ids precede the work option. Work ids are not captain-held calls.
 # The reviewed work inventory is unioned into data/<origin>/recommended-work
 # atomically, including after teardown; --no-work never erases earlier ids.
@@ -268,13 +281,18 @@
 # naming the full file when it cuts; or it says the call records no report
 # link or origin, or that the report file is missing or unreadable. A source
 # that cannot be read is named unavailable rather than shown as unchanged, and
-# nothing is summarized or rewritten. It refuses (exit 1) a task that is closed, released,
+# nothing is summarized or rewritten. After the report it prints the decision
+# card: `**<n>. <title>** - <repo> - <what waits on it>`, then the question,
+# each option, the pick, the price of the pick, what would change it, what was
+# checked and not checked, and what happens with no answer. An empty field is
+# left out, except the price, which reads `not stated`. It refuses (exit 1) a task that is closed, released,
 # or not held for the captain, naming an already-recorded answer, so an
 # answered call is never asked again.
 #
-# `calls` is the read-only one-line-per-call index the wake drain's OPEN
-# DECISIONS and the away-return brief print: for every open captain call in
-# this home, its source (the row's report link, else its origin's
+# `calls` is the read-only index the wake drain's OPEN DECISIONS and the
+# away-return brief print: for every open captain call in this home, its
+# decision card (as `present` prints it), then one line naming the call, its
+# decision number, its source (the row's report link, else its origin's
 # data/<origin>/report.md when that file exists, as an absolute path), how many
 # captain messages the dialog mirror holds since the hold-set stamp ("unknown"
 # when that cannot be read), and the `present` command to read before asking
@@ -412,6 +430,10 @@ CAPTAIN_META_LOCK_HELD=0
 CAPTAIN_CONTROL_LOCK=
 CAPTAIN_CONTROL_LOCK_HELD=0
 captain_hold_cleanup() {
+  if [ "$CAPTAIN_NUMBER_LOCK_HELD" = 1 ]; then
+    fm_lock_release "$CAPTAIN_NUMBER_LOCK" || true
+    CAPTAIN_NUMBER_LOCK_HELD=0
+  fi
   if [ "$CAPTAIN_META_LOCK_HELD" = 1 ]; then
     fm_lock_release "$CAPTAIN_META_LOCK" || true
     CAPTAIN_META_LOCK_HELD=0
@@ -582,6 +604,7 @@ task_show_or_fail() {  # <id> <absence-message>; sets show
 # (FM_PENDING_REPLY_CORR_RE); that library is not sourced here.
 work_row_has_owner() {  # <task-id> <show-output>
   [ -f "$STATE/$1.meta" ] && return 0
+  [ "$(show_field_value "$2" hold_kind)" = captain ] && return 0
   grep -qE '(^|[^[:alnum:]_])corr=[A-Fa-f0-9]{16}([^[:alnum:]_]|$)|https?://[^] )>"'"'"',;]+/(pull|issues|-/merge_requests)/[0-9]+' \
     <<<"$(show_field_value "$2" title)"$'\n'"$(show_field_value "$2" body)"$'\n'"$(show_field_value "$2" links)"
 }
@@ -1036,6 +1059,75 @@ body_hold_key() {  # <decoded-task-body> <occurrence>
   printf '%s\n' "$1" | sed -n "s/^Captain hold key: \\([A-Za-z0-9._-]*\\) (occurrence $2)\$/\\1/p" | head -1
 }
 
+body_hold_number() {  # <decoded-task-body>
+  printf '%s\n' "$1" | sed -n 's/^Captain hold number: \([1-9][0-9]*\)$/\1/p' | head -1
+}
+
+# The decision card's labels, in the order the card prints them. A reason line
+# starting `<label>: ` is that field; every other line is the question.
+CARD_LABELS=("Waits on it" "Option" "My pick" "Price of my pick" "What would change my pick" "Checked" "Not checked" "If you do not answer")
+
+print_call_card() {  # <number> <title> <repo> <decoded-reason>
+  printf '%s\n' "$4" | CARD_LABELS="$(printf '%s\n' "${CARD_LABELS[@]}")" CARD_NUMBER=$1 CARD_TITLE=$2 CARD_REPO=$3 awk '
+    BEGIN { n = split(ENVIRON["CARD_LABELS"], label, "\n") }
+    /^Option mapping: / { next }
+    {
+      for (i = 1; i <= n; i++) {
+        p = label[i] ": "
+        if (index($0, p) == 1) { value[i] = value[i] (value[i] == "" ? "" : "\n") substr($0, length(p) + 1); next }
+      }
+      question = question (question == "" ? "" : "\n") $0
+    }
+    END {
+      sub(/^\n+/, "", question); sub(/\n+$/, "", question)
+      head = "**" (ENVIRON["CARD_NUMBER"] == "" ? "" : ENVIRON["CARD_NUMBER"] ". ") ENVIRON["CARD_TITLE"] "**"
+      if (ENVIRON["CARD_REPO"] != "") head = head " - " ENVIRON["CARD_REPO"]
+      if (value[1] != "") { gsub(/\n/, " ", value[1]); head = head " - " value[1] }
+      print head
+      if (question != "") { gsub(/\n/, "\n  ", question); print "- Question: " question }
+      for (i = 2; i <= n; i++) {
+        if (label[i] == "Option") {
+          k = split(value[i], option, "\n")
+          for (j = 1; j <= k; j++) print "- " option[j]
+          continue
+        }
+        if (value[i] == "" && label[i] == "Price of my pick") value[i] = "not stated"
+        if (value[i] == "") continue
+        gsub(/\n/, " ", value[i])
+        print "- " label[i] ": " value[i]
+      }
+    }'
+}
+
+# The lowest number no other open captain call holds, recorded on <task-id>
+# under a home-wide lock so two concurrent holds never take the same number.
+# <keep> 1 is an active re-hold, which keeps the number it already has.
+CAPTAIN_NUMBER_LOCK=
+CAPTAIN_NUMBER_LOCK_HELD=0
+record_hold_number() {  # <task-id> <keep-0-or-1>; refreshes show
+  local id=$1 keep=$2 ids other taken=' ' number=1
+  [ "$keep" = 1 ] && [ -n "$(body_hold_number "$(decode_shown_value "$(show_field "$show" body)")")" ] && return 0
+  CAPTAIN_NUMBER_LOCK="$STATE/.captain-hold-number.lock"
+  fm_lock_acquire_wait "$CAPTAIN_NUMBER_LOCK"
+  CAPTAIN_NUMBER_LOCK_HELD=1
+  ids=$(open_call_ids) || fail "could not list the open captain calls to number $id"
+  while IFS= read -r other; do
+    [ -n "$other" ] && [ "$other" != "$id" ] || continue
+    task_show "$other" || continue
+    taken="$taken$(body_hold_number "$(decode_shown_value "$(show_field "$TASK_SHOW_OUTPUT" body)")") "
+  done <<EOF
+$ids
+EOF
+  while case "$taken" in *" $number "*) true ;; *) false ;; esac; do
+    number=$((number + 1))
+  done
+  task_show_or_fail "$id" "task $id disappeared before recording its decision number"
+  write_hold_annotation "$id" "$(show_field "$show" body)" number "$number" || exit $?
+  fm_lock_release "$CAPTAIN_NUMBER_LOCK"
+  CAPTAIN_NUMBER_LOCK_HELD=0
+  task_show_or_fail "$id" "task $id disappeared while recording its decision number"
+}
+
 reason_option_mapping() {  # <decoded-reason>
   printf '%s\n' "$1" | sed -n 's/^Option mapping: //p' | tail -1
 }
@@ -1322,7 +1414,8 @@ EOF
 command_hold() {
   local id=${1:-} title='' reason='' repo='' origin='' until='' key='' show state existing_title body='' hold_kind hold_set occurrence
   local existing_hold_kind='' existing_held='' preserve_hold_set=0 stored_reason original_body='' hold_status=0
-  local separate_gate=0 duplicate options='' reason_mapping
+  local separate_gate=0 duplicate options='' reason_mapping card_label card_value card_cleared=' ' i
+  local -a card_labels=() card_values=()
   [ "$#" -ge 1 ] || { usage >&2; exit 2; }
   shift
   while [ "$#" -gt 0 ]; do
@@ -1334,6 +1427,19 @@ command_hold() {
       --until) shift; until=${1:-} ;;
       --key) shift; key=${1:-}; validate_slug key "$key" ;;
       --options) shift; options=${1:-}; validate_one_line options "$options" ;;
+      --waits|--option|--pick|--price|--change|--checked|--not-checked|--no-answer)
+        case "$1" in
+          --waits) card_label=${CARD_LABELS[0]} ;;
+          --option) card_label=${CARD_LABELS[1]} ;;
+          --pick) card_label=${CARD_LABELS[2]} ;;
+          --price) card_label=${CARD_LABELS[3]} ;;
+          --change) card_label=${CARD_LABELS[4]} ;;
+          --checked) card_label=${CARD_LABELS[5]} ;;
+          --not-checked) card_label=${CARD_LABELS[6]} ;;
+          --no-answer) card_label=${CARD_LABELS[7]} ;;
+        esac
+        shift; card_value=${1:-}; validate_one_line "$card_label" "$card_value"
+        card_labels+=("$card_label"); card_values+=("$card_value") ;;
       --separate-gate) separate_gate=1 ;;
       *) usage >&2; exit 2 ;;
     esac
@@ -1342,6 +1448,17 @@ command_hold() {
   validate_slug task-id "$id"
   [ "$separate_gate" -eq 0 ] || [ -n "$origin" ] || fail "--separate-gate needs --origin"
   [ -n "$reason" ] || fail "reason must not be empty"
+  for i in "${!card_labels[@]}"; do
+    card_label=${card_labels[$i]}
+    case "$card_cleared" in
+      *" $card_label "*) ;;
+      *)
+        reason=$(printf '%s\n' "$reason" | awk -v p="$card_label: " 'index($0, p) != 1')
+        card_cleared="$card_cleared$card_label "
+        ;;
+    esac
+    reason=$(printf '%s\n%s: %s' "$reason" "$card_label" "${card_values[$i]}")
+  done
   reason_mapping=$(reason_option_mapping "$reason")
   refuse_conflicting_mapping "$id" "$reason_mapping" "$options"
   options=${options:-$reason_mapping}
@@ -1454,6 +1571,7 @@ command_hold() {
     write_hold_annotation "$id" "$(show_field "$show" body)" key "$key (occurrence $occurrence)" || exit $?
     task_show_or_fail "$id" "task $id disappeared while recording its decision key"
   fi
+  record_hold_number "$id" "$preserve_hold_set"
   publish_parent_hold "$id" "$occurrence" needs-decision "$reason" "$until" "$origin"
   if [ -n "$origin" ]; then
     write_hold_annotation "$id" "$(show_field "$show" body)" origin "$origin" || exit $?
@@ -2400,7 +2518,7 @@ command_complete() {
               *) fail "recommended work task $1 does not link data/$origin/report.md; add it with tasks-axi update $1 --report data/$origin/report.md" ;;
             esac
             [ "$(show_field "$show" state)" != queued ] || work_row_has_owner "$1" "$show" \
-              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), or dispatch it so state/$1.meta exists"
+              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), a captain hold (fm-captain-hold.sh hold $1 --reason <question>), or dispatch it so state/$1.meta exists"
             work_ids="${work_ids}${work_ids:+ }$1"
             ;;
           --no-work) fail "--no-work cannot be combined with task ids" ;;
@@ -2754,6 +2872,8 @@ command_present() {  # <task-id>
   printf 'CAPTAIN CALL %s: %s\n' "$id" "$title"
   printf 'Opened: %s\n' "${opened:-unknown (no hold-set stamp)}"
   print_call_report "$show" "$body"
+  printf 'Decision card (put it to the captain as written):\n'
+  print_call_card "$(body_hold_number "$body")" "$title" "$(show_field_value "$show" repo)" "$reason"
   printf 'Question as recorded (present its options unchanged):\n%s\n' "$reason"
   printf 'Task notes:\n%s\n' "$body"
   printf 'Subjects, current forge state (read now):\n'
@@ -2857,26 +2977,35 @@ call_source_path() {  # <show-output> [origin, when not yet recorded in the body
 }
 
 # One line per open captain call in this home (see the header).
-command_calls() {
-  local data ids id show source count
-  [ "$#" -eq 0 ] || { usage >&2; exit 2; }
-  data=$(fm_backlog_data_absolute "$DATA") || fail "data directory cannot be resolved: $DATA"
-  ids=$(fm_backlog_row_list "$data" --state held --fields hold_kind 2>/dev/null | awk -F, '
+open_call_ids() {
+  local data
+  data=$(fm_backlog_data_absolute "$DATA") || return 1
+  fm_backlog_row_list "$data" --state held --fields hold_kind 2>/dev/null | awk -F, '
     /^  [A-Za-z0-9._-]+,/ && $NF == "captain" && $2 != "done" { id = $1; sub(/^ +/, "", id); print id }
-  ') || fail "the held rows of this home's backlog could not be listed"
+  '
+}
+
+command_calls() {
+  local ids id show source count body number
+  [ "$#" -eq 0 ] || { usage >&2; exit 2; }
+  fm_backlog_data_absolute "$DATA" >/dev/null || fail "data directory cannot be resolved: $DATA"
+  ids=$(open_call_ids) || fail "the held rows of this home's backlog could not be listed"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     task_show "$id" || continue
-    show=$TASK_SHOW_OUTPUT
+    show=$(printf '%s\n' "$TASK_SHOW_OUTPUT" | fm_hold_reason_decode_stream toon) || continue
     source=$(call_source_path "$show")
-    if captain_messages_since "$(body_hold_set_timestamp "$(show_field_value "$show" body)")"; then
+    body=$(show_field_value "$show" body)
+    number=$(body_hold_number "$body")
+    print_call_card "$number" "$(show_field_value "$show" title)" "$(show_field_value "$show" repo)" "$(show_field_value "$show" hold_reason)"
+    if captain_messages_since "$(body_hold_set_timestamp "$body")"; then
       count=$(printf '%s' "$CAPTAIN_MESSAGES" | grep -c . || true)
       [ "$CAPTAIN_MESSAGES_PARTIAL" = 0 ] || count="at least $count"
     else
       count=unknown
     fi
-    printf '%s: source %s; %s captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present %s\n' \
-      "$id" "${source:-none recorded}" "$count" "$id"
+    printf '%s: decision %s; source %s; %s captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present %s\n' \
+      "$id" "${number:-unnumbered}" "${source:-none recorded}" "$count" "$id"
   done <<EOF
 $ids
 EOF

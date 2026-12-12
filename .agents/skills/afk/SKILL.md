@@ -48,7 +48,7 @@ Hold-for-return is the default and the only reach profile: there is no phone cha
    The daemon is **presence-gated**: it injects escalations only while `state/.afk` exists, and stays quiet otherwise.
 3. **Deliver what already finished, in the entry reply.**
    Once the record exists main is parked and the away session holds every captain outcome for the return brief, so this reply is the captain's last chance before leaving to read a result that finished before `/afk`.
-   Re-read running work with `bin/fm-fleet-view.sh`, which is read-only and so takes no wake from the away session, and name each finished result: a ready PR with its full URL and the merge word it awaits, a finished investigation's findings from its report, and a failed or blocked task with its consequence.
+   Re-read running work with `bin/fm-fleet-view.sh`, which is read-only and so takes no wake from the away session, and name each finished result: a ready PR with its full URL and whether its merge waits for the return, a finished investigation's findings from its report, and a failed or blocked task with its consequence.
    Leave the wake queue to the away session; a result relayed here may appear again in the return brief.
 4. **Announce, then read back after entry.**
    Relay the announcement in spirit: hold-for-return only, no phone channel, your instructions are recorded and the away session will carry them out where it can, anything it is unsure of, or that needs you, waits for your return, and destructive, irreversible, and security-sensitive actions are never pre-authorizable whatever the words say.
@@ -57,6 +57,8 @@ Hold-for-return is the default and the only reach profile: there is no phone cha
    When `config/afk-queue-waiting-orders` exists ([configuration](../../../docs/configuration.md#away-orders-that-wait-on-a-result-configafk-queue-waiting-orders)), file each sentence you read as work to start once a named result arrives as a queued item in this same turn: `bin/fm-tasks-axi.sh add <id> "<the work>" --blocked-by <task that produces the result>`.
    List each such item in the read-back with the result that releases it, and say plainly when a result has no task in this backlog, because that order then lives only in the words.
    This read-back is informational: the record already stands, so never ask for a go or wait for a reply; a captain who wants a different reading sends `/afk` again with new words.
+   The entry reply asks the captain nothing, because the answer would wait the whole absence: it puts no question and opens no new decision.
+   A decision that surfaces in this turn is carried out and named in the reply where the captain's recorded preferences or the away words already settle it, and otherwise held through `bin/fm-captain-hold.sh hold` for the return brief.
 5. **Do not separately arm `fm-watch.sh` where the daemon runs.** The daemon manages the watcher as its child; the singleton lock no-ops a stray arm harmlessly.
    On Pi nothing changes about arming: the supervision session's own cycle continues.
 
@@ -71,6 +73,7 @@ Hold-for-return is the default and the only reach profile: there is no phone cha
 - On Pi, main is parked and the supervision branch handles every safe actionable wake under main's standing authority, through the same guarded scripts main would use: any pull request green at its live head may merge (which one the words meant is the branch's reading, and a task's standing merge permission covers its own whether or not the words name it), queued work whose holds, blockers, and date gates cleared - already queued, whether or not the words name it, or filed by the branch because the words call for it - dispatches within the spend cap, and a decision is answered with the captain's own pre-stated answer or under `ask-user-authority`.
   Anything else holds for the return, a red merge never proceeds while away, local-only landing always waits for the captain, and only a wake the branch declines (including a broken branch or unsafe scan) or a watcher failure wakes main (`docs/pi-supervision-branch.md` "Postures").
 - On a non-Pi home that runs the supervision host, the host's engine is that branch under the same rules, and a wake it hands back reaches main through that harness's own wake path (`Stop hook feedback` on Claude, a `watcher` follow-up on Cursor, OpenCode, and omp, the arm's background-task-completed notification on Grok, the checkpoint's output on Codex) with a `supervision-host:` line: that is automatic supervision, never the captain's return, so handle it under the away posture ([supervision protocol](../../../docs/supervision-protocols/supervision-host.md)).
+- The away session finishes a completed scout's completion gate itself rather than leaving it to the parked main, so the finished worker is cleaned up before the return (`bin/fm-branch-prompt.sh` owns the procedure).
 - The session-start digest reports the posture under its AFK subsection, so a restart re-enters the posture from the record, not from memory.
 
 ## How to exit: the return

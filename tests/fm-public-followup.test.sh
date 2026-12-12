@@ -40,6 +40,15 @@ Promote the selected scout.
 
 ## Firstmate spec
 Verify promotion preserves the behavior under test.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
 }
 

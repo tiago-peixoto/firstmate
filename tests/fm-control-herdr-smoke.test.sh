@@ -89,6 +89,15 @@ Exercise Herdr lifecycle control safely.
 
 ## Firstmate spec
 Keep the isolated endpoint and worktree intact.
+
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
 EOF
 
 # A real git worktree so the control plane's checkpoint has a real local copy.

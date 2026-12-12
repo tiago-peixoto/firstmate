@@ -133,6 +133,10 @@ test_branch_prompt_routes_completed_scouts_through_guarded_cleanup() {
   assert_contains "$prompt" \
     "Reporting a scout as finished and idle is not a substitute for that cleanup." \
     "branch prompt permits stopping after an idle assessment of a completed scout"
+  case "$prompt" in
+    *"While away, run that completion gate yourself and never leave it to MAIN as a main action"*"hold it for the captain's go with \`bin/fm-captain-hold.sh hold <row> --reason <question>\`"*) ;;
+    *) fail "branch prompt lets an away session leave a finished scout's completion gate to the parked MAIN" ;;
+  esac
   assert_contains "$prompt" \
     "Missing or incomplete reports, an unreviewed decision inventory or unrecorded captain calls, WIP ships, deliberate external waits, and idle or exited agents are not proof of task completion." \
     "branch prompt lost the incomplete-work and agent-lifetime boundaries"

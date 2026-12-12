@@ -67,6 +67,15 @@ Run a short task for $2.
 
 Exercise lane capacity admission.
 
+### The owner's words this task answers
+The behavior under test.
+
+### Limits I added
+none
+
+### Premise checked
+The path under test exists.
+
 Delivery contract: mode=no-mistakes
 EOF
 }
