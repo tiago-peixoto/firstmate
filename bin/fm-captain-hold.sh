@@ -201,8 +201,8 @@
 # Each --work row must be open and link data/<origin>/report.md as its
 # structured report link, so an unrelated or finished row cannot stand in.
 # A row that is only queued must also carry owner evidence: an order
-# correlation id, a PR or issue URL, or a dispatched task's state/<id>.meta,
-# because a queued row nobody owns let a review's work sit unmoved.
+# correlation id, a PR or issue URL, a dispatched task's state/<id>.meta, or a
+# captain hold awaiting the captain's go, because a queued row nobody owns let a review's work sit unmoved.
 # Question ids precede the work option. Work ids are not captain-held calls.
 # The reviewed work inventory is unioned into data/<origin>/recommended-work
 # atomically, including after teardown; --no-work never erases earlier ids.
@@ -604,6 +604,7 @@ task_show_or_fail() {  # <id> <absence-message>; sets show
 # (FM_PENDING_REPLY_CORR_RE); that library is not sourced here.
 work_row_has_owner() {  # <task-id> <show-output>
   [ -f "$STATE/$1.meta" ] && return 0
+  [ "$(show_field_value "$2" hold_kind)" = captain ] && return 0
   grep -qE '(^|[^[:alnum:]_])corr=[A-Fa-f0-9]{16}([^[:alnum:]_]|$)|https?://[^] )>"'"'"',;]+/(pull|issues|-/merge_requests)/[0-9]+' \
     <<<"$(show_field_value "$2" title)"$'\n'"$(show_field_value "$2" body)"$'\n'"$(show_field_value "$2" links)"
 }
@@ -2517,7 +2518,7 @@ command_complete() {
               *) fail "recommended work task $1 does not link data/$origin/report.md; add it with tasks-axi update $1 --report data/$origin/report.md" ;;
             esac
             [ "$(show_field "$show" state)" != queued ] || work_row_has_owner "$1" "$show" \
-              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), or dispatch it so state/$1.meta exists"
+              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), a captain hold (fm-captain-hold.sh hold $1 --reason <question>), or dispatch it so state/$1.meta exists"
             work_ids="${work_ids}${work_ids:+ }$1"
             ;;
           --no-work) fail "--no-work cannot be combined with task ids" ;;

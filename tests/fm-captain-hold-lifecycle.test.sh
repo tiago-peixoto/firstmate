@@ -1283,7 +1283,7 @@ test_completion_requires_recommended_work_account() {
 # A review once accounted for its recommended work with rows that were only
 # queued in the home, so nobody owned them and the work never moved. A queued
 # row counts only with owner evidence: an order correlation id, a PR or issue
-# URL, or a dispatched task's state/<id>.meta.
+# URL, a dispatched task's state/<id>.meta, or a captain hold.
 test_queued_work_row_needs_owner_evidence() {
   local home id=review-owner row
   home=$(make_home queued-owner)
@@ -1314,7 +1314,16 @@ test_queued_work_row_needs_owner_evidence() {
   done
   assert_grep 'work_ids=dispatched-fix,issue-fix,ordered-fix,pr-fix' "$home/data/$id/recommended-work" \
     "owned rows were not recorded"
-  pass "a queued work row counts only with owner evidence"
+
+  # Holding the unowned row for the captain's go makes the captain its owner,
+  # which is how an away supervision session finishes the gate without MAIN.
+  run_captain_raw "$home" hold unowned-fix --reason 'Build the export fix the review recommends?' \
+    > "$home/out" 2> "$home/err" || fail "holding the unowned row failed: $(cat "$home/err")"
+  run_captain_raw "$home" complete "$id" --none --work unowned-fix > "$home/out" 2> "$home/err" \
+    || fail "completion refused a row held for the captain's go: $(cat "$home/err")"
+  assert_grep 'work_ids=dispatched-fix,issue-fix,ordered-fix,pr-fix,unowned-fix' "$home/data/$id/recommended-work" \
+    "the held row was not recorded"
+  pass "a queued work row counts only with owner evidence or a captain hold"
 }
 
 test_visual_review_uses_shared_completion_owner() {
