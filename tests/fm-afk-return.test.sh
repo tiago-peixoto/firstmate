@@ -1381,7 +1381,7 @@ test_return_holds_each_away_captain_outcome_for_the_captain() {
   out=$(run_return "$dir" begin) || fail "the return did not clear: $out"
   assert_contains "$out" "away-outcome-$seq,queued,captain,widget,Away-time captain outcome $seq for widget-fix,captain" \
     "the away-time captain outcome was not listed as a held task under waiting on you"
-  assert_contains "$out" "away-outcome-$seq: source none recorded; unknown captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present away-outcome-$seq" \
+  assert_contains "$out" "away-outcome-$seq: decision 1; source none recorded; unknown captain message(s) since it opened; before asking again read bin/fm-captain-hold.sh present away-outcome-$seq" \
     "the brief must name each held call's source, the captain's messages since it opened, and the present command"
   outcome_in "$dir" mark-read --through "$seq" >/dev/null || fail "could not mark the outcome rows read"
   outcome_in "$dir" mark-processed --through "$seq" >/dev/null || fail "could not mark the captain row processed"
