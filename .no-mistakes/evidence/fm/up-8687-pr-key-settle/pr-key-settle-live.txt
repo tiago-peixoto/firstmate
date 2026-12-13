@@ -1,0 +1,9 @@
+# Scenario A: merged/closed/off PR closes only the mate's open keys (tests/fm-contributions.test.sh::test_terminal_pr_closes_the_mates_keys_about_it, run alone against bin/fm-contributions.sh at e7e2fabb)
+ok - a merged or closed PR closes only the mate's open parent keys that name it, and only with the switch on
+exit=0
+
+# Scenario B: main-home status key stays open after merge
+main-home status after merge:
+needs-decision [key=pr8-main]: PR https://github.com/o/r/pull/8 is ready to merge
+ok - main-home status keys are left open (documented secondmate-only scope)
+exit=0
