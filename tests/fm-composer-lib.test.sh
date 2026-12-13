@@ -494,6 +494,18 @@ test_matrix_codex_dim_hint_row() {
   pass "matrix: codex's dim hint is empty when styling proves it, unknown (never pending) when it cannot"
 }
 
+test_matrix_codex_0170_idle_capture() {
+  # A real 160x45 Codex 0.170 idle pane: the dim hint row sits above a blank
+  # row and two footer rows that carry bold glyphs of their own.
+  local screen cy
+  screen=$(<"$ROOT/tests/fixtures/codex-0.170.0-idle/idle.ansi")
+  cy=$(printf '%s\n' "$screen" | awk '/Ask Codex to do anything/ { print NR - 1; exit }')
+  [ -n "$cy" ] || fail "the Codex 0.170 fixture lost its composer row"
+  assert_screen "codex 0.170 idle on tmux" empty "$CAPS_TMUX" "$screen" "$cy"
+  assert_screen "codex 0.170 idle on herdr" empty "$CAPS_STYLED" "$screen"
+  pass "matrix: a real Codex 0.170 idle pane reads empty on styled backends"
+}
+
 test_matrix_muse_truecolor_glyph_survives_signal_loss() {
   # Real idle muse: truecolor `⟩` (38;2;90;160;255, luminance ~149.9) under a
   # TITLED rule. Two independent signals prove emptiness: the glyph surviving
@@ -1760,6 +1772,7 @@ test_composer_footer_zone_refuses_rather_than_allows
 test_claude_slash_popup_marked_row_is_not_a_second_composer
 test_claude_slash_popup_demotion_only_ever_refuses
 test_matrix_codex_dim_hint_row
+test_matrix_codex_0170_idle_capture
 test_matrix_muse_truecolor_glyph_survives_signal_loss
 test_matrix_cursor_reverse_video_placeholder_remnant
 test_matrix_cursor_fully_dim_placeholder
@@ -1831,6 +1844,20 @@ exit_picker_screen() {
     '  2. Move to background and exit' \
     '  3. Stay' \
     'Enter to confirm · Esc to cancel'
+}
+
+# A live Claude Code 2.1.346 picker lists the tasks above the options and
+# lowercases the footer.
+test_claude_2_1_346_exit_picker_is_named_on_every_read() {
+  local FM_COMPOSER_DIALOG_SINK='' screen caps
+  screen=$(<"$ROOT/tests/fixtures/claude-2.1.346-exit-picker/picker.ansi")
+  for caps in "$CAPS_TMUX" "$CAPS_STYLED" "$CAPS_PLAIN"; do
+    fm_composer_dialog_sink_prepare || fail 'could not prepare the dialog sink'
+    fm_composer_classify_screen "$caps" "$screen" 23 probe-absent >/dev/null
+    [ "$(fm_composer_blocking_dialog_noted)" = 'Claude background-task exit picker' ] \
+      || fail "the 2.1.346 picker was not named with caps: ${caps//$'\n'/ }"
+  done
+  pass "the live Claude Code 2.1.346 exit picker is named on styled, cursorless, and plain reads"
 }
 
 fm_test_picker_send() {
@@ -2019,6 +2046,7 @@ test_codex_hook_screens_hide_the_composer() {
 }
 
 test_background_exit_picker_stays_pending_and_blocks_retry
+test_claude_2_1_346_exit_picker_is_named_on_every_read
 test_codex_hook_screens_hide_the_composer
 test_dialog_heading_and_footer_must_be_the_recorded_lines
 test_dialog_classification_without_a_sink
