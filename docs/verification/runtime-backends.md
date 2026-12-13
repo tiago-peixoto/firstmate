@@ -1128,6 +1128,14 @@ ok - claude-named (2.1.284 (Claude Code)): real idle composer classifies empty
 ok - claude-named (2.1.284 (Claude Code)): the same idle pane read cursorless is not pending (verdict: empty)
 ```
 
+### 2026-12-13 codex-cli 0.170.0 idle composer
+
+Verified on 2026-12-13 on Linux against codex-cli 0.170.0 in an isolated 160x45 tmux server, after closing its update and hook-review startup screens with Escape.
+The idle composer row is a bold `›` and the SGR-2 dim `Ask Codex to do anything` placeholder, above a blank row and two footer rows; the capture is pinned in `tests/fixtures/codex-0.170.0-idle/idle.ansi`.
+The live `fm_tmux_composer_state` read of that pane answered `empty`, and the pinned capture reads `empty` with the tmux and Herdr capability descriptors.
+A plain read, as the hc backend takes, reads `unknown`, because without styling the placeholder cannot be told from typed text.
+On the same host `tests/fm-composer-codex-idle-live-e2e.test.sh` failed with `idle screen never classified empty (tmux read: unknown, cursorless styled read: unknown)`, because Codex opened an update screen and then a hook-review screen, and the guard sends at most one Escape.
+
 ### 2026-09-15 codex-cli 0.154.0 idle starfield and status footer through Herdr
 
 Verified on 2026-09-15 on macOS arm64 (Darwin 25.5.0) against codex-cli 0.154.0 (model gpt-6-astra, fast mode) running as a Codex second mate inside a Herdr pane, read through Herdr's ANSI capture with its exact capability descriptor (`styled=1`, `cursor=0`, `identity=1`, `rows=20`).
@@ -1768,21 +1776,25 @@ The real control and steer paths, run by hand against Claude Code 2.1.291 in the
 Measured 2026-10-05 against Claude Code 2.1.289 in an isolated tmux session.
 The Herdr lab was not running, so the Herdr path is covered by the existing fakes.
 Typing `/exit` while a background shell is still running opens a picker whose selected row is "Exit and stop tasks" and whose footer is "Enter to confirm · Esc to cancel".
+Measured again 2026-12-13 against Claude Code 2.1.346 in an isolated tmux server, with a Haiku session that started `sleep 300` as a background shell.
+The 2.1.346 picker lists the tasks above the numbered rows and lowercases the footer to "enter to confirm · esc to cancel"; before the matcher accepted that footer, the picker was not named on any read.
+One Enter on that picker stopped Claude Code and the background `sleep 300`, checked with `tmux list-panes` and `pgrep -x sleep`.
+The capture is pinned in `tests/fixtures/claude-2.1.346-exit-picker/picker.ansi`.
 That screen still classifies as pending, the same verdict as unsubmitted composer text.
 A second Enter would confirm the selected row.
-The picker is recognised by its recorded structure only: the heading on its own line, then the selected row alone on its row, with `Enter to confirm · Esc to cancel` as the last non-blank row.
+The picker is recognised by its recorded structure only: the heading on its own line, then the selected row alone on its row, with either recorded footer as the last non-blank row.
 The same strings quoted above a normal composer, as a diff, this note, or a test fixture shows them, are not a picker.
 Submit retries now stop after the Enter that opened the picker and report unknown.
 A typed submit to a pane that already shows the picker types nothing and sends no Enter.
-Exit reports that the worker is blocked on the Claude background-task exit picker and does not type another Enter.
-A submit can return before any read sees the picker, so exit reads the screen once more when its wait for the agent to stop times out, and names the picker there too.
+Exit answers the picker with one Enter on its selected "Exit and stop tasks" row, and refuses if the picker still shows after that Enter.
+A submit can return before any read sees the picker, so exit reads the screen once more when its wait for the agent to stop times out, and answers the picker there too.
 Exit does not report a stopped agent whose pane still shows the picker text as blocked on a prompt.
 The watcher reads the picker with the same matcher on the stale-path capture it already takes for a worker.
 A worker pane parked on it keeps the ordinary stale triage and schedule, and its plain stale reason and its final wedge escalation reason name the picker after `blocked-on-prompt:`; the deferral, dead-record, and declared-wait recheck reasons do not.
 A second mate stays off that path, and a finished worker in away mode is handled as before.
 That watcher and away-daemon reporting is covered by fakes in `tests/fm-watch-triage.test.sh` and `tests/fm-daemon.test.sh`, not by a live measurement.
 No recorded screen was available for a model-downgrade confirmation, an MCP approval, or a Claude exit confirmation other than this picker, so those dialogs are not covered.
-Refusing an Enter that would confirm a dialog restores an existing safety path, so it is not gated behind a flag.
+The submit path still refuses an Enter that would confirm a dialog; only exit answers this one picker, because stopping the agent is what exit was asked to do.
 
 ### Prune and respawn
 
