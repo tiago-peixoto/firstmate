@@ -2005,7 +2005,7 @@ test_static_poll_contract() {
   dir=$(make_case poll-contract)
   make_poll_fixture "$dir"
 
-  for state in OPEN CLOSED EMPTY MALFORMED; do
+  for state in OPEN EMPTY MALFORMED; do
     case "$state" in
       EMPTY) value= ;;
       MALFORMED) value='not-a-state' ;;
@@ -2016,6 +2016,8 @@ test_static_poll_contract() {
   done
   out=$(FM_TEST_GH_STATE=MERGED run_poll "$dir")
   [ "$out" = merged ] || fail "static poll did not emit exactly one merged line"
+  out=$(FM_TEST_GH_STATE=CLOSED run_poll "$dir")
+  [ "$out" = closed ] || fail "static poll did not emit exactly one closed line: $out"
   out=$(FM_TEST_GH_FAIL=1 run_poll "$dir")
   [ -z "$out" ] || fail "static poll emitted after gh failure"
 
@@ -2051,7 +2053,7 @@ test_static_poll_contract() {
   set -e
   [ "$rc" -eq 0 ] || fail "watcher did not surface merged poll"
   [ "$(grep -c '^check: .*: merged$' "$dir/watch.out")" -eq 1 ] || fail "watcher did not convert merged output into exactly one wake"
-  pass "static poll is silent except for one merged line and remains watcher-bounded"
+  pass "static poll is silent except for one merged or closed line and remains watcher-bounded"
 }
 
 test_degraded_watch_opt_in_absent_preserves_merged_only_behavior() {
@@ -2215,8 +2217,8 @@ test_github_degraded_poll() {
   [ "$out" = 'degraded head=0123456789abcdef0123456789abcdef01234567 jobs=ci:FAILURE,lint:TIMED_OUT url=https://ci.example/run/1' ] \
     || fail "GitHub poll did not name every failing check and the first check's URL: $out"
 
-  # A merged, pending, skipped, or green rollup, a non-open pull request, an
-  # unreadable head, and a gh failure all stay silent.
+  # A pending, skipped, or green rollup, an unreadable head, and a gh failure
+  # all stay silent; a merged or closed pull request reports only that.
   for rollup in \
     '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]' \
     '[{"__typename":"CheckRun","name":"ci","status":"IN_PROGRESS","conclusion":null}]' \
@@ -2228,7 +2230,7 @@ test_github_degraded_poll() {
   out=$(FM_TEST_GH_POLL_STATE=MERGED FM_TEST_GH_ROLLUP='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]' run_poll "$dir")
   [ "$out" = merged ] || fail "GitHub poll did not keep the merged wake unchanged"
   out=$(FM_TEST_GH_POLL_STATE=CLOSED FM_TEST_GH_ROLLUP='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]' run_poll "$dir")
-  [ -z "$out" ] || fail "GitHub poll emitted a degraded line for a closed pull request"
+  [ "$out" = closed ] || fail "GitHub poll did not report a closed pull request as closed rather than degraded: $out"
   out=$(FM_TEST_GH_HEAD=not-a-head FM_TEST_GH_ROLLUP='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]' run_poll "$dir")
   [ -z "$out" ] || fail "GitHub poll emitted a degraded line for an unreadable head"
   out=$(FM_TEST_GH_FAIL=1 run_poll "$dir")
@@ -3312,13 +3314,15 @@ gerrit.example
 group/apps/console
 4201" ] || fail "published Gerrit sidecar bytes were not exact"
 
-  # Only an exact MERGED status wakes firstmate. Every other reading, including
-  # an abandoned change, a lowercase spelling, and a changed format, stays
-  # silent rather than reporting a merge.
-  for value in NEW ABANDONED merged Merged MERGED_LATER '' not-a-status; do
+  # Only an exact MERGED status reports a merge and an exact ABANDONED status a
+  # close. Every other reading, including a lowercase spelling and a changed
+  # format, stays silent rather than reporting either.
+  for value in NEW merged Merged MERGED_LATER abandoned '' not-a-status; do
     out=$(FM_TEST_GERRIT_STATUS="$value" run_poll "$dir")
     [ -z "$out" ] || fail "Gerrit poll emitted for status '$value'"
   done
+  out=$(FM_TEST_GERRIT_STATUS=ABANDONED run_poll "$dir")
+  [ "$out" = closed ] || fail "Gerrit poll did not report an abandoned change as closed: $out"
 
   # Readiness is not merge. A change that is fully submittable - nothing in its
   # blocked_on list, submit OK, submittable true - is exactly what an approved
@@ -3713,9 +3717,9 @@ test_gerrit_nm_ready_gate_requires_recovered_custody() {
 # docs/gitlab-merge-watch.md; this exercises the same paths hermetically.
 # A Forgejo pull request is followed by number through "tea api" on the one
 # login registered for its host. Only a boolean merged field of true wakes the
-# poll: tea api exits 0 on an HTTP error with the error body as output, so an
-# error body, an unmerged record, a tea failure, and an ambiguous login all
-# stay silent, and the read never depends on how many newer pull requests the
+# poll, and a closed one with merged false reports closed: tea api exits 0 on
+# an HTTP error with the error body as output, so an error body, an open
+# record, a tea failure, and an ambiguous login all stay silent, and the read never depends on how many newer pull requests the
 # repository has.
 test_forgejo_merge_watch() {
   local dir state out url value
@@ -3738,6 +3742,7 @@ fi
 [ -z "${FM_TEST_TEA_FAIL:-}" ] || exit 1
 case "${FM_TEST_TEA_PULL:-open}" in
   merged) printf '{"state":"closed","merged":true,"head":{"sha":"abc"}}\n' ;;
+  closed) printf '{"state":"closed","merged":false,"head":{"sha":"abc"}}\n' ;;
   error) printf '{"message":"The target couldn'"'"'t be found.","url":"x"}\n' ;;
   *) printf '{"state":"open","merged":false,"head":{"sha":"abc"}}\n' ;;
 esac
@@ -3761,12 +3766,14 @@ SH
   [ -z "$out" ] || fail "Forgejo poll emitted with an ambiguous tea login"
   out=$(FM_TEST_TEA_LOG="$dir/tea.log" FM_TEST_TEA_PULL=merged run_poll "$dir")
   [ "$out" = merged ] || fail "Forgejo poll did not emit exactly one merged line"
+  out=$(FM_TEST_TEA_LOG="$dir/tea.log" FM_TEST_TEA_PULL=closed run_poll "$dir")
+  [ "$out" = closed ] || fail "Forgejo poll did not emit exactly one closed line for an unmerged closed pull request: $out"
 
   grep -qF -- "api --login main --repo o/r /repos/{owner}/{repo}/pulls/7" "$dir/tea.log" \
     || fail "the poll did not read the one pull request by number on the host's login"
   ! grep -qF -- "pulls list" "$dir/tea.log" \
     || fail "the poll scanned a pull request list instead of reading by number"
-  pass "Forgejo poll reads one pull request by number through tea api and wakes only on merged true"
+  pass "Forgejo poll reads one pull request by number through tea api and reports only merged true or an unmerged close"
 }
 
 # The one tea login for a Forgejo host is found by parsing
@@ -3871,12 +3878,15 @@ gitlab.example
 group/subgroup/project
 7" ] || fail "published GitLab sidecar bytes were not exact"
 
-  # Only an exact merged state wakes firstmate. Every other reading, including
-  # an unreadable merge request and a changed output format, stays silent.
-  for value in opened closed locked '' not-a-state MERGED merged-but-not; do
+  # Only an exact merged or closed state is reported. Every other reading,
+  # including an unreadable merge request and a changed output format, stays
+  # silent.
+  for value in opened locked '' not-a-state MERGED merged-but-not; do
     out=$(FM_TEST_GLAB_STATE="$value" run_poll "$dir")
     [ -z "$out" ] || fail "GitLab poll emitted for a non-merged state"
   done
+  out=$(FM_TEST_GLAB_STATE=closed run_poll "$dir")
+  [ "$out" = closed ] || fail "GitLab poll did not emit exactly one closed line: $out"
   out=$(FM_TEST_GLAB_STATE=merged run_poll "$dir")
   [ "$out" = merged ] || fail "GitLab poll did not emit exactly one merged line"
   out=$(FM_TEST_GLAB_FAIL=1 run_poll "$dir")
@@ -4023,7 +4033,7 @@ EOF
     [ -z "$out" ] || fail "GitLab poll emitted for a non-failed head pipeline"
   done
   out=$(FM_TEST_GLAB_STATE=closed FM_TEST_GLAB_PIPELINE=failed run_poll "$dir")
-  [ -z "$out" ] || fail "GitLab poll emitted a degraded line for a closed merge request"
+  [ "$out" = closed ] || fail "GitLab poll did not report a closed merge request as closed rather than degraded: $out"
   out=$(FM_TEST_GLAB_STATE=opened FM_TEST_GLAB_PIPELINE=failed FM_TEST_GLAB_PIPELINE_ID=0 run_poll "$dir")
   [ -z "$out" ] || fail "GitLab poll emitted a degraded line for a pipeline without a readable id"
 
@@ -4073,7 +4083,7 @@ EOF
   out=$(FM_TEST_GLAB_STATE=opened FM_TEST_GLAB_TRAIN=neterr run_poll "$dir")
   [ -z "$out" ] || fail "GitLab poll read a transport error mentioning 404 as a train drop: $out"
   out=$(FM_TEST_GLAB_STATE=closed FM_TEST_GLAB_TRAIN=gone run_poll "$dir")
-  [ -z "$out" ] || fail "GitLab poll reported a train drop for a closed merge request"
+  [ "$out" = closed ] || fail "GitLab poll did not report a closed merge request as closed rather than a train drop: $out"
   out=$(FM_TEST_GLAB_STATE=opened FM_TEST_GLAB_PIPELINE=failed FM_TEST_GLAB_TRAIN=gone run_poll "$dir")
   case $out in
     'degraded pipeline=941 '*) ;;
@@ -4844,12 +4854,22 @@ test_retirement_crash_recovery() {
 }
 
 test_external_merge_transition_retires_only_terminal_poll() {
-  local dir state before rc label
+  local dir state before rc label only_seq keyed_seq
   dir=$(make_case external-merge-transition)
   state="$dir/home/state"
   write_poll_meta "$state" task-a https://github.com/o/r/pull/19
   seed_canonical_poll "$dir" task-a https://github.com/o/r/pull/19
   add_stop_custom_check "$dir"
+  # Held away-time outcomes: one whose only subject is the PR, which closes
+  # with it, and one with a decision key, which stays held for the captain.
+  # The watcher runs on a bare PATH, and tasks-axi needs node beside it.
+  ln -s "$(command -v tasks-axi)" "$dir/fakebin/tasks-axi"
+  ln -s "$(command -v node)" "$dir/fakebin/node"
+  fm_test_tasks_toml "$dir/home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$dir/home/data/backlog.md"
+  only_seq=$(seed_away_hold "$dir" 'PR https://github.com/o/r/pull/19 is ready for review') || fail "could not seed the PR-only hold"
+  keyed_seq=$(seed_away_hold "$dir" 'PR https://github.com/o/r/pull/19 is ready; merge it?' --decision merge-19) \
+    || fail "could not seed the decision-keyed hold"
   before=$(poll_artifact_snapshot "$state" task-a)
 
   for label in open-green open-red closed-unmerged forge-error malformed; do
@@ -4875,6 +4895,12 @@ test_external_merge_transition_retires_only_terminal_poll() {
     case "$(cat "$dir/$label.out")" in check:*z-stop.check.sh:*stop-cycle) ;; *) fail "$label did not reach the control check" ;; esac
     [ "$(poll_artifact_snapshot "$state" task-a)" = "$before" ] || fail "$label changed the armed poll"
     ack_watcher_cycle "$state" || fail "$label control wake acknowledgement failed"
+    if [ "$label" = closed-unmerged ]; then
+      ! away_hold_open "$dir" "$only_seq" || fail "the closed PR left the hold whose only subject it is"
+      only_seq=$(seed_away_hold "$dir" 'Opened https://github.com/o/r/pull/19') || fail "could not reseed the PR-only hold"
+    else
+      away_hold_open "$dir" "$only_seq" || fail "$label closed a hold whose PR is still open"
+    fi
   done
 
   rm -f "$state/z-stop.check.sh" "$state/z-stop.check-trust" "$state/.last-check"
@@ -4885,7 +4911,23 @@ test_external_merge_transition_retires_only_terminal_poll() {
   [ "$rc" -eq 0 ] || fail "external merged transition failed: $(cat "$dir/merged.err")"
   case "$(cat "$dir/merged.out")" in check:*task-a.check.sh:*merged) ;; *) fail "external merge did not preserve its notification" ;; esac
   assert_poll_absent "$state" task-a
-  pass "open/red, closed-unmerged, malformed, and forge errors remain armed until an exact merged transition"
+  ! away_hold_open "$dir" "$only_seq" || fail "the merged PR left the hold whose only subject it is"
+  away_hold_open "$dir" "$keyed_seq" || fail "a decision-keyed hold closed with its PR"
+  pass "open/red, closed-unmerged, malformed, and forge errors remain armed until an exact merged transition, and a merge or close settles only holds whose only subject is that PR"
+}
+
+seed_away_hold() {  # <case-dir> <summary> [branch-report args...] -> held away-time outcome seq
+  local dir=$1 summary=$2 seq
+  shift 2
+  seq=$(FM_HOME="$dir/home" PATH="$dir/fakebin:$PATH" "$ROOT/bin/fm-branch-outcome.sh" append --task task-a \
+    --verdict captain "$@" --summary "$summary") || return 1
+  FM_HOME="$dir/home" PATH="$dir/fakebin:$PATH" "$ROOT/bin/fm-captain-hold.sh" hold "away-outcome-$seq" \
+    --title "Away-time captain outcome $seq for task-a" --reason "$summary" >/dev/null || return 1
+  printf '%s\n' "$seq"
+}
+
+away_hold_open() {  # <case-dir> <seq>
+  FM_HOME="$1/home" PATH="$1/fakebin:$PATH" "$ROOT/bin/fm-captain-hold.sh" open "away-outcome-$2" >/dev/null 2>&1
 }
 
 test_retirement_refuses_replacement_and_nonterminal_results() {
