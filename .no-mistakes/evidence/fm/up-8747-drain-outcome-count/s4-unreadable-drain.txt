@@ -1,0 +1,3 @@
+1797128583	3	check	probe	check: probe
+WAKE_ACK_REQUIRED: branch-outcomes=unknown (full reader: bin/fm-branch-outcome.sh list). After handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 1247882.1797128583.nBw5W7
+BRANCH OUTCOMES SKIPPED: the outcome store could not be read safely; repair it before relying on this section.
