@@ -399,7 +399,7 @@ test_return_brief_composes_from_record_store_and_held_set() {
   printf 'blocked [key=dep]: needs the upstream dependency\nneeds-decision [key=pick]: choose the target\n' > "$dir/home/state/other.status"
   printf 'window=synthetic:fm-dead\nbackend=tmux\nkind=scout\n' > "$dir/home/state/dead.meta"
   printf 'failed: the reproduction never compiled\n' > "$dir/home/state/dead.status"
-  outcome_in "$dir" append --task fix-windows --verdict captain \
+  outcome_in "$dir" append --task fix-windows --verdict captain --decision token \
     --summary 'blocked on a token only the captain holds; held for return' --wake 'signal: fix-windows.status' >/dev/null \
     || fail "could not seed the captain outcome row"
   outcome_in "$dir" append --task other --verdict routine \
@@ -453,7 +453,7 @@ test_return_brief_composes_from_record_store_and_held_set() {
   assert_contains "$out" 'fix-windows,queued,task' "the held backlog item was not listed under waiting on you"
   assert_contains "$out" 'awaiting the captain on the merge' "the hold reason was not listed"
   assert_contains "$out" 'other [key=pick] needs your decision: choose the target' "the open decision was not listed under waiting on you"
-  assert_contains "$out" 'fix-windows: blocked on a token only the captain holds; held for return' "the captain-verdict outcome was not listed"
+  assert_contains "$out" 'fix-windows [key=token]: blocked on a token only the captain holds; held for return' "the captain-verdict outcome was not listed"
   assert_contains "$out" 'fix-windows [key=token] still blocked, firstmate remediates before ordinary work' "the blocker sharing a task with a captain outcome was exempted"
   assert_contains "$out" 'other [key=dep] still blocked, firstmate remediates before ordinary work' "the unreached blocker was not listed as could-not-fix"
   assert_contains "$out" 'dead: failed: the reproduction never compiled' "the failed task was not listed"
@@ -501,22 +501,22 @@ test_return_brief_points_at_the_drain_on_a_host_home_only() {
     for n in 1 2 3 4 5 6; do
       outcome_in "$dir" append --task demo --verdict routine --summary "routine $n" >/dev/null || fail "could not seed routine $n"
     done
-    outcome_in "$dir" append --task demo --verdict captain --summary 'PR ready for review' >/dev/null || fail "could not seed the captain row"
+    outcome_in "$dir" append --task demo --verdict captain --decision merge --summary 'PR ready for review' >/dev/null || fail "could not seed the captain row"
     touch "$dir/home/state/.last-watcher-beat"
     : > "$dir/home/state/.fake-drain"
     # shellcheck disable=SC2016 # the single-quoted script expands in the harness shell
     out=$(FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" FM_CONFIG_OVERRIDE="$dir/home/config" \
       "$fakebin/$harness" -c '"$0" begin 2>&1' "$dir/bin/fm-afk-return.sh") || fail "$harness: the return did not clear: $out"
-    assert_contains "$out" '7 outcome(s) handled by the away session (6 routine, 1 escalated above)' "$harness: the brief must count the window's outcomes"
+    assert_contains "$out" '7 outcome(s) handled by the away session (6 routine, 1 decision(s) listed above, 0 handed to main without a decision)' "$harness: the brief must count the window's outcomes"
     if [ "$harness" = claude ]; then
       assert_contains "$out" "  1 captain outcome(s) escalated by the away session, presented in the drain's BRANCH OUTCOMES section" \
         "a host home's brief must point at the drain for its captain outcomes"
       assert_contains "$out" "the drain's BRANCH OUTCOMES section presents the visible outcomes" "a host home's brief must point at the visible outcomes in the drain"
       # The held listing carries the summary as the hold reason; only the outcome row is the drain's.
-      assert_not_contains "$out" '- demo: PR ready for review' "a host home's brief must leave the captain outcome to the drain"
+      assert_not_contains "$out" '- demo [key=merge]: PR ready for review' "a host home's brief must leave the captain outcome to the drain"
       assert_not_contains "$out" 'routine 6' "a host home's brief must leave the routine outcomes to the drain"
     else
-      assert_contains "$out" '    - demo: PR ready for review' "a Pi home's brief must still list the captain outcome"
+      assert_contains "$out" '    - demo [key=merge]: PR ready for review' "a Pi home's brief must still list the captain outcome"
       assert_contains "$out" '    - demo: routine 6' "a Pi home's brief must still list the latest routine outcomes"
     fi
     [ ! -e "$dir/home/state/.branch-outcomes-cursor" ] || fail "$harness: the return moved the outcome store's read cursor"
@@ -543,7 +543,7 @@ test_return_brief_all_silent_window_does_not_point_at_drain() {
   # shellcheck disable=SC2016 # the single-quoted script expands in the harness shell
   out=$(FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" FM_CONFIG_OVERRIDE="$dir/home/config" \
     "$fakebin/claude" -c '"$0" begin 2>&1' "$dir/bin/fm-afk-return.sh") || fail "the all-silent return did not clear: $out"
-  assert_contains "$out" '1 outcome(s) handled by the away session (1 routine, 0 escalated above)' \
+  assert_contains "$out" '1 outcome(s) handled by the away session (1 routine, 0 decision(s) listed above, 0 handed to main without a decision)' \
     "the all-silent window's stored outcome count was lost"
   assert_contains "$out" '1 routine outcome(s) recorded; none were visible.' \
     "the all-silent window should report no visible routine notes"
@@ -572,7 +572,7 @@ test_return_keeps_catchup_gated_when_the_drain_cannot_record_outcomes() {
   ln -s /bin/bash "$fakebin/claude"
   contract_in "$dir" enter --words 'watch the fleet' >/dev/null 2>&1 || fail "could not record the away posture"
   outcome_in "$dir" append --task demo --verdict routine --summary 'rebased while away' >/dev/null || fail "could not seed the routine row"
-  outcome_in "$dir" append --task demo --verdict captain --summary 'PR ready for review' >/dev/null || fail "could not seed the captain row"
+  outcome_in "$dir" append --task demo --verdict captain --decision merge --summary 'PR ready for review' >/dev/null || fail "could not seed the captain row"
   mv "$dir/bin/fm-branch-outcome.sh" "$dir/bin/fm-branch-outcome.real.sh"
   cat > "$dir/bin/fm-branch-outcome.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -1374,7 +1374,7 @@ test_return_holds_each_away_captain_outcome_for_the_captain() {
   printf 'working: building\n' > "$dir/home/state/widget-fix.status"
   outcome_in "$dir" append --task widget-fix --verdict routine \
     --summary 'resent the steer; worker resumed' >/dev/null || fail "could not seed the routine outcome row"
-  seq=$(outcome_in "$dir" append --task widget-fix --verdict captain \
+  seq=$(outcome_in "$dir" append --task widget-fix --verdict captain --decision pick-api \
     --summary 'ask-user: choose whether the widget keeps the legacy API') || fail "could not seed the captain outcome row"
   touch "$dir/home/state/.last-watcher-beat"
 
@@ -1400,14 +1400,13 @@ test_return_holds_each_away_captain_outcome_for_the_captain() {
   pass "each away-time captain outcome becomes a task held for the captain once, and it outlives the processed outcome row"
 }
 
-# With config/decision-outcomes, only an away-time captain outcome carrying a
-# decision key is listed under "Waiting on you" and held for the captain; a
-# captain outcome without one is counted as handed to main.
-test_return_holds_only_decision_outcomes_under_its_flag() {
+# Only an away-time captain outcome carrying a decision key is listed under
+# "Waiting on you" and held for the captain; a captain outcome without one is
+# counted as handed to main.
+test_return_holds_only_decision_outcomes_by_default() {
   local dir out held decision_seq step_seq waiting
   dir="$TMP_ROOT/away-decision-outcomes"
   install_runner "$dir"
-  touch "$dir/home/config/decision-outcomes"
   contract_in "$dir" enter --words 'keep the fleet moving' >/dev/null 2>&1 || fail "could not confirm the away-posture record"
   printf 'window=synthetic:fm-widget\nbackend=tmux\nkind=ship\nproject=/srv/projects/widget\n' > "$dir/home/state/widget-fix.meta"
   printf 'working: building\n' > "$dir/home/state/widget-fix.status"
@@ -1428,7 +1427,55 @@ test_return_holds_only_decision_outcomes_under_its_flag() {
   assert_contains "$out" "(0 routine, 1 decision(s) listed above, 1 handed to main without a decision)" "the handled count must split decisions from steps for main"
   held=$(cd "$dir/home" && tasks-axi list --state held --file data/backlog.md)
   assert_contains "$held" 'count: 1' "exactly the decision row must be held"
-  pass "config/decision-outcomes lists and holds only away-time outcomes with a decision key"
+  pass "the return brief lists and holds only away-time outcomes with a decision key by default"
+}
+
+# A held away-time outcome whose only subject is one PR closes once that PR
+# merged or closed; a decision key, a question, or another URL keeps it held.
+test_settle_pr_closes_only_rows_whose_only_subject_is_the_pr() {
+  local dir out held seq merged_seq closed_seq keyed_seq other_seq question_seq
+  local pr=https://github.com/o/r/pull/5 other=https://github.com/o/r/pull/6
+  dir="$TMP_ROOT/away-settle-pr"
+  install_runner "$dir"
+  seed_held() {  # <task> <summary> [--decision <key>] -> held row seq
+    local task=$1 summary=$2 n
+    shift 2
+    n=$(outcome_in "$dir" append --task "$task" --verdict captain "$@" --summary "$summary") || return 1
+    (cd "$dir/home" && FM_HOME="$dir/home" "$dir/bin/fm-captain-hold.sh" hold "away-outcome-$n" \
+      --title "Away-time captain outcome $n for $task" --reason "$summary") >/dev/null || return 1
+    printf '%s\n' "$n"
+  }
+  merged_seq=$(seed_held widget "PR $pr is ready for review.") || fail "could not seed the merged-PR row"
+  closed_seq=$(seed_held gadget "PR $pr is ready for review") || fail "could not seed the closed-PR row"
+  keyed_seq=$(seed_held widget "PR $pr is ready; merge it?" --decision merge-5) || fail "could not seed the keyed row"
+  other_seq=$(seed_held widget "PR $pr and PR $other are ready") || fail "could not seed the two-PR row"
+  question_seq=$(seed_held widget "PR $pr: keep the legacy API?") || fail "could not seed the question row"
+  open_held() { FM_HOME="$dir/home" "$dir/bin/fm-captain-hold.sh" open "away-outcome-$1" >/dev/null 2>&1; }
+  settle() { FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" "$dir/bin/fm-afk-return.sh" settle-pr "$@" 2>&1; }
+
+  out=$(settle "$other" merged) || fail "settling a PR that no row names alone failed: $out"
+  for seq in "$merged_seq" "$closed_seq" "$keyed_seq" "$other_seq" "$question_seq"; do
+    open_held "$seq" || fail "away-outcome-$seq closed for a PR it is not only about"
+  done
+  out=$(settle "$pr" merged) || fail "settling the merged PR failed: $out"
+  assert_contains "$out" "forge-closed: away-outcome-$merged_seq $pr merged" "a row naming only the merged PR did not close"
+  ! open_held "$merged_seq" || fail "a row naming only the merged PR is still held"
+  ! open_held "$closed_seq" || fail "a second row naming only the merged PR is still held"
+  open_held "$keyed_seq" || fail "a row with a decision key closed with its PR"
+  open_held "$other_seq" || fail "a row naming another PR closed with the first"
+  open_held "$question_seq" || fail "a row asking a question closed with its PR"
+  out=$(settle "$pr" merged) || fail "settling the merged PR again failed: $out"
+  assert_not_contains "$out" forge-closed "a second settle closed something again"
+
+  closed_seq=$(seed_held gadget "Opened $other/") || fail "could not seed the closed-PR row"
+  out=$(settle "$other" closed) || fail "settling the closed PR failed: $out"
+  assert_contains "$out" "forge-closed: away-outcome-$closed_seq $other closed" "a row naming only the closed PR did not close"
+  ! open_held "$closed_seq" || fail "a row naming only the closed PR is still held"
+  open_held "$other_seq" || fail "a row naming two PRs closed when only one of them closed"
+  held=$(cd "$dir/home" && tasks-axi list --state held --file data/backlog.md)
+  assert_contains "$held" 'count: 3' "exactly the keyed, two-PR, and question rows must stay held"
+  settle "$pr" reopened >/dev/null && fail "settle-pr accepted an event other than merged or closed"
+  pass "a held away-time row closes once the one PR it names merged or closed, and a decision key, a question, or another PR keeps it held"
 }
 
 # Both writers can reach one decision-keyed row with a main action: the away
@@ -1536,5 +1583,6 @@ test_return_brief_ignores_previous_main_session
 test_return_brief_keeps_in_window_history_across_main_restart
 test_return_brief_without_a_record_reports_the_legacy_flag
 test_return_brief_lists_signed_out_dispatch_providers
-test_return_holds_only_decision_outcomes_under_its_flag
+test_return_holds_only_decision_outcomes_by_default
+test_settle_pr_closes_only_rows_whose_only_subject_is_the_pr
 test_one_hold_per_outcome_row_across_both_writers

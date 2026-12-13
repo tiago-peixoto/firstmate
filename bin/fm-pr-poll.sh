@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Static watcher program for a validated pull request, merge request, or Gerrit
 # change poll sidecar.
-# It emits exactly one merged line for a merged change, exactly one degraded
+# It emits exactly one merged line for a merged change, exactly one closed line
+# for a change closed or abandoned without merging, exactly one degraded
 # line for a ready change that degraded after its ready report (a failing
 # check on GitHub, a failing head pipeline on GitLab), and stays silent
 # otherwise, including on every error, so a failed lookup can never be read as
-# a merge. A degraded line names the head or pipeline that degraded, the
+# a merge or a close. A degraded line names the head or pipeline that degraded, the
 # failed jobs with the forge's failure reasons, and the pipeline or check
 # URL, so the wake says which test broke without a job-log dig; the watcher
 # dedupes one wake per transition on that head/pipeline (bin/fm-watch.sh).
@@ -106,7 +107,10 @@ case "$provider" in
     fi
     if [ "$degraded_enabled" != 1 ]; then
       result=$(GH_HOST=$host gh pr view "$url" --json state --jq '.state' 2>/dev/null) || exit $unknown
-      [ "$result" = MERGED ] && printf '%s\n' merged
+      case $result in
+        MERGED) printf '%s\n' merged ;;
+        CLOSED) printf '%s\n' closed ;;
+      esac
       exit 0
     fi
     # One read answers both questions this poll owns: the merged wake it has
@@ -125,6 +129,8 @@ case "$provider" in
     result=$(GH_HOST=$host gh pr view "$url" --json state,headRefOid,statusCheckRollup --jq '
       if .state == "MERGED" then
         "merged"
+      elif .state == "CLOSED" then
+        "closed"
       elif .state == "OPEN"
         and ([.statusCheckRollup[]?
                 | select((.conclusion // .state // "") as $r
@@ -148,8 +154,8 @@ case "$provider" in
         ""
       end' 2>/dev/null) || exit $unknown
     case $result in
-      merged)
-        printf '%s\n' merged
+      merged|closed)
+        printf '%s\n' "$result"
         ;;
       'degraded head='*)
         case $result in
@@ -201,7 +207,7 @@ case "$provider" in
     if [ "$degraded_enabled" != 1 ]; then
       raw=$(GITLAB_HOST=$host glab mr view "$number" -R "https://$host/$path" 2>/dev/null) || exit $unknown
       state=$(printf '%s\n' "$raw" | sed -n 's/^state:[[:space:]]*//p' | head -1) || exit $unknown
-      [ "$state" = merged ] && printf '%s\n' merged
+      case $state in merged|closed) printf '%s\n' "$state" ;; esac
       exit 0
     fi
     # glab resolves the instance from the project URL passed to -R, so the host
@@ -307,7 +313,7 @@ case "$provider" in
     if ! command -v jq >/dev/null 2>&1; then
       raw=$(GITLAB_HOST=$host glab mr view "$number" -R "https://$host/$path" 2>/dev/null) || exit $unknown
       state=$(printf '%s\n' "$raw" | sed -n 's/^state:[[:space:]]*//p' | head -1) || exit $unknown
-      [ "$state" = merged ] && printf '%s\n' merged
+      case $state in merged|closed) printf '%s\n' "$state" ;; esac
       exit 0
     fi
     raw=$(GITLAB_HOST=$host glab mr view "$number" -R "https://$host/$path" -F json 2>/dev/null) || exit $unknown
@@ -317,8 +323,8 @@ case "$provider" in
          and (.state | type) == "string"
          and ((.head_pipeline | type) == "object" or .head_pipeline == null)
       then
-        if .state == "merged" then
-          "merged"
+        if .state == "merged" or .state == "closed" then
+          .state
         elif (.state == "opened" or .state == "locked")
              and (.head_pipeline | type) == "object"
              and (.head_pipeline.status | type) == "string"
@@ -398,8 +404,8 @@ case "$provider" in
         ;;
     esac
     case $result in
-      merged)
-        printf '%s\n' merged
+      merged|closed)
+        printf '%s\n' "$result"
         ;;
       'degraded pipeline='*)
         case $result in
@@ -506,7 +512,10 @@ case "$provider" in
       else
         error("invalid gerrit record")
       end' 2>/dev/null) || exit $unknown
-    [ "$status" = MERGED ] && printf '%s\n' merged
+    case $status in
+      MERGED) printf '%s\n' merged ;;
+      ABANDONED) printf '%s\n' closed ;;
+    esac
     ;;
   forgejo)
     [ "${#host}" -ge 1 ] && [ "${#host}" -le 253 ] || exit 0
@@ -558,15 +567,15 @@ case "$provider" in
     # tea's single-PR view ignores field selection, so the one pull request
     # is read by number from the REST record through "tea api", which keeps
     # the credential inside tea. "tea api" exits 0 on an HTTP error with the
-    # error body as output, so only a boolean merged field of true wakes this
-    # poll and every other reading stays silent.
-    merged=$(tea api --login "$login" --repo "$owner/$repo" \
+    # error body as output, so only a boolean merged field reports a merge or,
+    # with a closed state, a close; every other reading stays silent.
+    result=$(tea api --login "$login" --repo "$owner/$repo" \
       "/repos/{owner}/{repo}/pulls/$number" 2>/dev/null | jq -r '
         if type == "object" and (.merged | type) == "boolean"
-        then .merged | tostring
+        then if .merged then "merged" elif .state == "closed" then "closed" else "" end
         else error("invalid pull request record")
         end' 2>/dev/null) || exit $unknown
-    [ "$merged" = true ] && printf '%s\n' merged
+    case $result in merged|closed) printf '%s\n' "$result" ;; esac
     ;;
   *) exit 0 ;;
 esac

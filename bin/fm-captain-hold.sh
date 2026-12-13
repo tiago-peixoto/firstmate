@@ -28,6 +28,7 @@
 #   fm-captain-hold.sh answer <task-id> --decision-file <path> [--release] [--options <option-mapping>]
 #   fm-captain-hold.sh pr-policy <task-id> <PR-url> <merged|closed|terminal> <close|release>
 #   fm-captain-hold.sh settle-pr <task-id> <PR-url>
+#   fm-captain-hold.sh forge-close <task-id> <PR-url> <merged|closed>
 #   fm-captain-hold.sh answers [<legacy-origin> | --any-origin] [--for <task-id>] --source <provenance>   (keyed answers on stdin)
 #   fm-captain-hold.sh reconcile-requests --source-id <source-id> [--for <task-id>] --source <provenance>   (task ids on stdin)
 #   fm-captain-hold.sh bind <source-id> [<legacy-origin> | --any-origin]
@@ -323,6 +324,13 @@
 # the task, and retries interrupted settlement without duplicating the record.
 # Successful settlement removes the policy after parent-channel publication.
 # Removing the presence flag disables policy registration and settlement.
+#
+# forge-close closes an open captain hold whose only subject the caller has
+# established is that PR, once the PR merged or closed; it needs no policy and
+# no flag. bin/fm-afk-return.sh settle-pr is its caller, for away-time outcome
+# holds. It records forge-closed evidence before closing, resumes an
+# interrupted close without a second record, and is a no-op on a task that is
+# done or no longer a captain hold.
 #
 # Resolution records: the block written into the body names this script, the
 # decision digest, and a `Resolution mode:` of answered, released, repaired,
@@ -2325,6 +2333,34 @@ Settlement policy: $(jq -r .on "$policy") -> $action"
   printf 'pr-settled: %s %s %s %s\n' "$id" "$url" "$event" "$action"
 }
 
+command_forge_close() {
+  local id=${1:-} url=${2:-} event=${3:-} show body occurrence
+  [ "$#" -eq 3 ] || { usage >&2; exit 2; }
+  validate_slug task-id "$id"
+  case "$url" in https://*) ;; *) fail 'forge-close requires an https PR URL' ;; esac
+  case "$event" in merged|closed) ;; *) fail 'event must be merged or closed' ;; esac
+  acquire_task_control_lock "$id"
+  require_tasks_axi
+  task_show_or_fail "$id" "task $id is absent while closing it for its PR"
+  [ "$(show_field "$show" state)" != "done" ] && [ "$(show_field_value "$show" hold_kind)" = captain ] || return 0
+  body=$(show_field "$show" body)
+  DECISION_TEXT="Forge PR $event: $url"
+  DECISION_DIGEST=$(sha256_text "$DECISION_TEXT")
+  if [ "$(recorded_decision_digest "$body" || true)" = "$DECISION_DIGEST" ] \
+    && [ "$(recorded_resolution_mode "$body" || true)" = forge-closed ]; then
+    occurrence=$(resolution_record_count "$body")
+  else
+    occurrence=$(( $(resolution_record_count "$body") + 1 ))
+    write_resolution_record "$id" forge-closed "$body"
+  fi
+  close_answered "$id" 0
+  remove_interrupted_answer_stamp "$id"
+  publish_parent_hold "$id" "$occurrence" resolved "PR $event: $url (close)"
+  [ "$PARENT_HOLD_PUBLISHED" = 1 ] || fail "could not publish the PR close for $id"
+  reconcile_request_retire "$id"
+  printf 'forge-closed: %s %s %s\n' "$id" "$url" "$event"
+}
+
 command_reconcile() {
   local action=${1:-}
   [ "$#" -ge 1 ] || { usage >&2; exit 2; }
@@ -3028,6 +3064,7 @@ case "${1:-}" in
   reconcile) shift; command_reconcile "$@" ;;
   pr-policy) shift; command_pr_policy "$@" ;;
   settle-pr) shift; command_settle_pr "$@" ;;
+  forge-close) shift; command_forge_close "$@" ;;
   -h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

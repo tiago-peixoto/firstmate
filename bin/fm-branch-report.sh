@@ -29,8 +29,8 @@
 # as the row's own mainAction field (bin/fm-branch-outcome.sh).
 # --decision names, with a decision-key slug, a decision only the captain can
 # make that this outcome asks for; it records the outcome as captain, cannot be
-# silent, and is stored as the row's decision field, which the away-return
-# brief reads under config/decision-outcomes (bin/fm-afk-return.sh).
+# silent, and is stored as the row's decision field; only such rows are held
+# and listed by the away-return brief (bin/fm-afk-return.sh).
 # --wake defaults to the wake reason the host recorded for the turn.
 #
 # Only the branch actor of a live host turn may report: FM_SUPERVISION_ACTOR

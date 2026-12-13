@@ -45,6 +45,7 @@ It never reads report bodies, review artifacts, terminal output, or chat.
 | `diverged` | Read-only report of a call whose two records disagree. | [Record divergence](#record-divergence) |
 | `present`, `calls` | Read-only context before asking a call again, and the one-line-per-call index the drain and the away-return brief print. | [`bin/fm-captain-hold.sh`](../bin/fm-captain-hold.sh) header |
 | `pr-policy`, `settle-pr` | Declare and apply opt-in forge settlement. | [PR settlement](#pr-settlement) |
+| `forge-close` | Closes an away-time outcome hold whose only subject is a PR that merged or closed. | [`bin/fm-captain-hold.sh`](../bin/fm-captain-hold.sh) header |
 
 ### Creating a hold (`hold`)
 
