@@ -3840,6 +3840,14 @@ watcher_stop_signals() {
   trap 'exit 1' INT
 }
 
+# Away-time outcome holds whose only subject is this PR close with it; a
+# failure leaves them held for the captain, so it is only logged.
+settle_away_pr_holds() {  # <url> <merged|closed>
+  fm_run_timed "$CHECK_TIMEOUT" env FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" FM_CONFIG_OVERRIDE="$CONFIG" \
+    "$SCRIPT_DIR/fm-afk-return.sh" settle-pr "$1" "$2" >/dev/null 2>&1 \
+    || triage_log "could not close the away-time holds whose only subject is $1 ($2)"
+}
+
 run_check_capture() {
   local pgid rc=0
   fm_check_output_cleanup
@@ -4856,6 +4864,7 @@ EOF
           pr_poll_control_release || exit 1
           FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" FM_CONFIG_OVERRIDE="$CONFIG" \
             "$SCRIPT_DIR/fm-park.sh" land "$id" --if-eligible --detach >/dev/null 2>&1 || true
+          settle_away_pr_holds "$url" merged
           touch "$STATE/.last-check"
           # A merged lane eligible for merge-time cleanup, also one
           # bin/fm-pr-merge.sh already recorded, is torn down by a detached
@@ -4866,6 +4875,14 @@ EOF
             continue
           fi
           wake "$reason"
+        elif [ "$is_pr_poll" -eq 1 ] && [ "$out" = closed ]; then
+          # A PR closed without merging stays as silent as it always was; only
+          # the away-time holds it was the one subject of close, on every poll
+          # until cleanup retires it, which is a no-op once they are closed.
+          pr_poll_control_release || exit 1
+          settle_away_pr_holds "$url" closed
+          touch "$STATE/.last-check"
+          continue
         elif [ "$is_pr_poll" -eq 1 ] \
           && { [ "$out" = ontrain ] || [ "${out%% *}" = degraded ]; } \
           && [ "$PR_DEGRADED_WATCH_ENABLED" != 1 ]; then

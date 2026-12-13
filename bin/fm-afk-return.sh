@@ -9,6 +9,8 @@
 #   fm-afk-return.sh guard    Read-only consult: exit 3 while away mode is still
 #                            active, exit 4 while return catch-up is pending.
 #   fm-afk-return.sh catchup-summary  Read-only catch-up projection for a reporting surface.
+#   fm-afk-return.sh settle-pr <pr-url> <merged|closed>
+#                            Close the away-time holds whose only subject is that PR.
 #
 # THE RETURN BRIEF (stdout, on begin and on every check) is rendered from durable
 # records, never from conversation memory: the archived away-posture record
@@ -44,13 +46,12 @@
 # durable reason, before an ordinary captain request may proceed.
 # `needs-decision:` is deliberately not part of this blocker gate. The gate
 # keeps every open blocker until that blocker's own resolution is proven.
-# Before the brief renders, each captain-verdict outcome in the window is held
-# for the captain as its own backlog task (bin/fm-captain-hold.sh), so the call
-# stays listed after main marks its outcome row processed; a hold that cannot
-# be filed keeps catch-up gated.
-# Captain-verdict outcomes are listed under "waiting on you" (with the opt-in
-# config/decision-outcomes flag, only those carrying a decision key, which are
-# also the only ones held; the rest are counted as handed to main), but cannot exempt
+# Before the brief renders, each captain-verdict outcome in the window that
+# carries a decision key is held for the captain as its own backlog task
+# (bin/fm-captain-hold.sh), so the call stays listed after main marks its
+# outcome row processed; a hold that cannot be filed keeps catch-up gated.
+# Those decision-keyed outcomes are listed under "waiting on you"; a captain
+# outcome without a key is counted as handed to main. None can exempt
 # a blocker: per-blocker decision-key provenance is deferred, with no owner,
 # because the gate fails safe by keeping every open blocker. Away-window
 # attribution uses second-resolution epochs; a durable sequence boundary and
@@ -90,7 +91,7 @@ CONTRACT="$SCRIPT_DIR/fm-afk-contract.sh"
 . "$SCRIPT_DIR/fm-hold-reason-lib.sh"
 
 usage() {
-  sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 clean_field() {
@@ -195,19 +196,15 @@ store_rows_load() {  # <since-epoch>
 # until it is answered, deferred, or reconciled. The id comes from the row's seq,
 # so a repeated begin or check never files it twice, and a row that already
 # exists - even one the captain has closed - is left alone.
-# With config/decision-outcomes only a row carrying a decision key asks the
-# captain anything, so only those rows are held; the rest reach main through
-# the drain's BRANCH OUTCOMES section.
+# Only a row carrying a decision key asks the captain anything, so only those
+# rows are held; the rest reach main through the drain's BRANCH OUTCOMES section.
 HOLD_FAILED=
-decision_outcomes_only() {
-  [ -e "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/decision-outcomes" ]
-}
 hold_captain_outcomes() {
   local seq task verdict endpoint summary silent decision id repo
   HOLD_FAILED=
   while IFS="$(printf '\t')" read -r seq task verdict endpoint summary silent decision; do
     [ "$verdict" = captain ] && [ "$silent" != true ] || continue
-    [ -n "$decision" ] || ! decision_outcomes_only || continue
+    [ -n "$decision" ] || continue
     id="away-outcome-$seq"
     fm_backlog_row_probe "$DATA" "$id" && continue
     [ "$FM_BACKLOG_ROW_RESULT" = not_found ] || { HOLD_FAILED=$id; return 1; }
@@ -220,6 +217,38 @@ hold_captain_outcomes() {
   done <<EOF
 $STORE_ROWS
 EOF
+}
+
+# A held away-time outcome without a decision key reports work rather than
+# asking the captain anything; it was held before decision-keyed holding became
+# the default. Once the one PR it names merged or closed, nothing is left to
+# hold it for. A decision key, a question mark, an ask-user finding, or any
+# other URL in the summary keeps the hold for the captain. A PR named without
+# its URL is not recognised, so that row stays held too.
+summary_names_only_pr() {  # <summary> <pr-url>
+  local urls rest
+  urls=$(printf '%s\n' "$1" | grep -oE 'https?://[^[:space:]]+' | sed -E "s/[].,;:!)>\"']+\$//; s/#.*\$//; s:/+\$::")
+  [ -n "$urls" ] || return 1
+  ! printf '%s\n' "$urls" | grep -qvxF -- "$2" || return 1
+  rest=$(printf '%s\n' "$1" | sed -E 's#https?://[^[:space:]]+##g')
+  case "$rest" in *'?'*|*[Aa][Ss][Kk]-[Uu][Ss][Ee][Rr]*) return 1 ;; esac
+}
+
+settle_pr() {  # <pr-url> <merged|closed>
+  local url=${1:-} event=${2:-} seq task verdict endpoint summary silent decision id rc=0
+  [ "$#" -eq 2 ] && [ -n "$url" ] || { usage >&2; return 2; }
+  case "$event" in merged|closed) ;; *) usage >&2; return 2 ;; esac
+  store_rows_load 0 || return 1
+  while IFS="$(printf '\t')" read -r seq task verdict endpoint summary silent decision; do
+    [ "$verdict" = captain ] && [ "$silent" != true ] && [ -z "$decision" ] || continue
+    summary_names_only_pr "$summary" "$url" || continue
+    id="away-outcome-$seq"
+    "$SCRIPT_DIR/fm-captain-hold.sh" open "$id" >/dev/null 2>&1 || continue
+    "$SCRIPT_DIR/fm-captain-hold.sh" forge-close "$id" "$url" "$event" || rc=1
+  done <<EOF
+$STORE_ROWS
+EOF
+  return "$rc"
 }
 
 STATUS_SCAN_ERROR=
@@ -671,11 +700,7 @@ render_return_brief() {  # <evidence-file> <blockers-file> <since-epoch> <drain-
 $(status_open_decisions "$status")
 EOF
   done
-  if decision_outcomes_only; then
-    rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" && $7 != "" { printf "  - %s [key=%s]: %s\n", $2, $7, $5 }')
-  else
-    rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" { printf "  - %s: %s\n", $2, $5 }')
-  fi
+  rows=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $6 != "true" && $7 != "" { printf "  - %s [key=%s]: %s\n", $2, $7, $5 }')
   if [ -n "$rows" ] && [ "$drained" -eq 1 ]; then
     count=$((count + 1))
     printf '  %s captain outcome(s) escalated by the away session, %s\n' \
@@ -737,13 +762,9 @@ EOF
   routine_visible=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "routine" && $6 != "true" { n++ } END { print n + 0 }')
   captain=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" { n++ } END { print n + 0 }')
   visible_outcomes=$((routine_visible + captain))
-  if decision_outcomes_only; then
-    decisions=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $7 != "" { n++ } END { print n + 0 }')
-    printf '  %s outcome(s) handled by the away session (%s routine, %s decision(s) listed above, %s handed to main without a decision)\n' \
-      "$((routine + captain))" "$routine" "$decisions" "$((captain - decisions))"
-  else
-    printf '  %s outcome(s) handled by the away session (%s routine, %s escalated above)\n' "$((routine + captain))" "$routine" "$captain"
-  fi
+  decisions=$(printf '%s\n' "$STORE_ROWS" | awk -F '\t' '$3 == "captain" && $7 != "" { n++ } END { print n + 0 }')
+  printf '  %s outcome(s) handled by the away session (%s routine, %s decision(s) listed above, %s handed to main without a decision)\n' \
+    "$((routine + captain))" "$routine" "$decisions" "$((captain - decisions))"
   if [ "$drained" -eq 1 ] && [ "$visible_outcomes" -gt 0 ] && [ "$drain_ok" -eq 1 ]; then
     printf '  the drain'"'"'s BRANCH OUTCOMES section presents the visible outcomes: each task'"'"'s captain outcomes on one line until you acknowledge them, visible routine notes once, past its limit as a count\n'
   elif [ "$drained" -eq 1 ] && [ "$visible_outcomes" -gt 0 ]; then
@@ -1010,6 +1031,7 @@ main() {
     begin|check) ;;
     guard) return_guard; return ;;
     catchup-summary) catchup_summary; return ;;
+    settle-pr) shift; settle_pr "$@"; return ;;
     -h|--help|help) usage; return 0 ;;
     *) usage >&2; return 2 ;;
   esac
