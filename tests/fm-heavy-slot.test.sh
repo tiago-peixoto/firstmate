@@ -143,7 +143,9 @@ test_run_waits_for_the_load_bar() {
     path_absent "$S1" || fail "run claimed a slot while the load was above the bar"
   done
   assert_absent "$CASE/ran" "run started the command while the load was above the bar"
-  printf '10.00 9.00 8.00 1/100 1\n' > "$LOADAVG"
+  # Renamed into place: a truncating write lets the polling run read an empty
+  # load, which it refuses with exit 1 by design.
+  printf '10.00 9.00 8.00 1/100 1\n' > "$LOADAVG.next" && mv -f "$LOADAVG.next" "$LOADAVG"
   wait "$pid" || fail "run failed once the load reached the bar"
   assert_present "$CASE/ran" "run never started once the load reached the bar"
   printf 'busy\n' > "$LOADAVG"
