@@ -2379,4 +2379,35 @@ pass "without an account list the resolver output and quota reads are unchanged"
 cp "$BASE_RULES" "$RULES"
 cp "$QUOTA" "$ACCT_QUOTA"
 
+# --- model exclusions: a listed model is dropped before ranking ---------------
+# Astra outranks Opus on spendPriority (codex -0.1649 against claude -0.4627),
+# so a home without the list resolves to Astra and a home listing it resolves
+# to Opus, the rule's other approved profile.
+jq '.rules[3].use = [{harness:"codex",model:"gpt-6.3-astra",effort:"high"},{harness:"claude",model:"opus",effort:"high"}]' \
+  "$BASE_RULES" > "$RULES"
+write_response "$RESPONSE" rule_4 0.9
+reset_log
+TYPESAFE_API_KEY=$KEY run code out err "$BRIEF" --project pager
+expect_code 0 "$code" "no exclusion list exits 0"
+assert_contains "$out" "  profile: --harness 'codex' --model 'gpt-6.3-astra' --effort 'high'" "a home without the list still ranks Astra first"
+assert_not_contains "$out" 'excluded' "a home without the list prints no exclusion"
+printf '# rejected by this account\n\ngpt-6.3-astra\n' > "$HOME_DIR/config/exclude-models"
+reset_log
+TYPESAFE_API_KEY=$KEY run code out err "$BRIEF" --project pager
+expect_code 0 "$code" "exclusion list exits 0"
+assert_contains "$out" '  status: clear' "exclusion list still resolves"
+assert_contains "$out" "  profile: --harness 'claude' --model 'opus' --effort 'high'" "an excluded Astra resolves to the next approved candidate"
+assert_contains "$out" '  candidate: codex:gpt-6.3-astra  provider=codex  -> not eligible: model excluded by config/exclude-models line 3' \
+  "the excluded candidate is named with its list line"
+rm "$HOME_DIR/config/exclude-models"
+mkdir "$HOME_DIR/config/exclude-models"
+reset_log
+TYPESAFE_API_KEY=$KEY run code out err "$BRIEF" --project pager
+expect_code 2 "$code" "an unreadable exclusion list exits 2"
+assert_contains "$err" 'exclude-models must be a readable regular file' "an unreadable exclusion list is named"
+assert_absent "$LOG/argv" "an unreadable exclusion list sends nothing"
+rmdir "$HOME_DIR/config/exclude-models"
+cp "$BASE_RULES" "$RULES"
+pass "model exclusions drop a listed model before ranking and leave homes without the list unchanged"
+
 printf '# all fm-dispatch-resolve tests passed\n'
