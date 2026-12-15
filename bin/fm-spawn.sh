@@ -557,6 +557,9 @@
 #   and its operator contract. Resolve it with bin/fm-exclude-tools-lib.sh
 #   before provisioning; __PIEXCLUDE__ and __CLAUDEEXCLUDE__ below own the Pi and
 #   Claude launch substitutions.
+# Model exclusions:
+#   docs/configuration.md "Model exclusions" owns config/exclude-models. Every
+#   spawn and relaunch refuses a model it lists, before provisioning.
 # Worker account pin (config/claude-account, config/pi-account):
 #   Opt-in. docs/configuration.md's "Worker account pin" section owns unpinned
 #   account selection. A present file pins every supported launch of
@@ -885,6 +888,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 . "$SCRIPT_DIR/fm-config-inherit-lib.sh"
 # shellcheck source=bin/fm-exclude-tools-lib.sh
 . "$SCRIPT_DIR/fm-exclude-tools-lib.sh"
+# shellcheck source=bin/fm-exclude-models-lib.sh
+. "$SCRIPT_DIR/fm-exclude-models-lib.sh"
 if ! LAUNCH_ENV_ENABLED=$(fm_config_source_present "$CONFIG/launch-env-allowlist"); then
   exit 1
 fi
@@ -3844,6 +3849,9 @@ if [ "$KIND" = secondmate ] && [ -z "$ARG3" ]; then
     fi
   fi
 fi
+# A synced profile can name a model this home's account rejects, so the home's
+# own exclusion list refuses it on every launch, relaunch included.
+fm_exclude_models_check "$CONFIG" "$MODEL" || exit 1
 fm_backend_validate_harness "$BACKEND" "$HARNESS" || exit 1
 # Ultra is an explicit native capability, never a Pi thinking-level alias.
 # Validate the fully resolved profile before worktree or endpoint provisioning.

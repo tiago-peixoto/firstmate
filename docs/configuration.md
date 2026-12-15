@@ -2561,6 +2561,25 @@ See [`docs/examples/crew-dispatch.json`](examples/crew-dispatch.json) for a star
 
 Secondmate homes inherit this file from the primary, so a secondmate's own crewmates apply the same dispatch profile behavior.
 
+## Model exclusions (config/exclude-models)
+
+The optional local, gitignored `config/exclude-models` names models this home must never launch, such as a model its provider account rejects.
+It is not in the inherited configuration set, so a synced or inherited `config/crew-dispatch.json` that still lists the model cannot bring it back; create the file in each home whose account rejects the model.
+With no file, every dispatch and launch is unchanged.
+
+Create the file with one model per line, spelled exactly as a profile's `model` field or the `--model` value spells it, such as `gpt-6.3-astra`.
+Matching is exact, so list each spelling a profile uses, for example both `gpt-6.3-astra` and `openai-codex/gpt-6.3-astra`.
+Surrounding whitespace on a line is trimmed, and blank lines and lines beginning with `#` match nothing.
+
+| Where | With a listed model |
+| --- | --- |
+| `bin/fm-dispatch-resolve.sh` | The candidate is not eligible, ahead of every quota gate and ranking, and its candidate line names the list line; the rule's other approved profiles resolve as usual. |
+| `bin/fm-spawn.sh` | Every ship, scout, and secondmate spawn and every relaunch with that `--model` refuses before anything is provisioned, naming the file and line. |
+| `bin/fm-control.sh relaunch` | The replacement model is checked before the running worker stops, so a refusal leaves that worker running. |
+
+A launch that names no model uses the runtime's own default, which this file cannot see.
+A file that is not a readable regular file refuses every spawn and is an exit 2 configuration error for the resolver.
+
 ## Typed dispatch resolution (.env FM_DISPATCH_PROVIDER, FM_DISPATCH_MODEL)
 
 `bin/fm-dispatch-resolve.sh` resolves one concrete crewmate or scout profile from a written brief through typesafe.ai, OpenRouter, any System One-compatible host, or OpenAI, so the rule match that firstmate otherwise reasons out in its own context becomes one short tool turn.
