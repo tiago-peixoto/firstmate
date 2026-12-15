@@ -197,6 +197,28 @@ _fm_parent_channel_latest_for_key() {  # <path> <key> <out-var>
   printf -v "$3" '%s' "$__fm_pc_last"
 }
 
+# The key of the open needs-decision on channel <path> whose opening line
+# carries order reference <corr>, printed; empty when none does. A parent
+# request's corr names one call, so the captain hold that carries it
+# (bin/fm-captain-hold.sh hold --corr) and the mate's own report for it
+# (bin/fm-secondmate-report.sh) land on this one decision instead of two.
+fm_parent_channel_open_corr_key() {  # <path> <corr>
+  local line verb key found='' note=''
+  [ -f "$1" ] && [ -n "$2" ] || return 0
+  while IFS= read -r line; do
+    status_line_verb "$line" verb
+    [ "$verb" = needs-decision ] || continue
+    _fm_decision_key "$line" default key || continue
+    found=$key
+    status_line_note "$line" note
+  done < <(LC_ALL=C grep -aiE "(^|[^[:alnum:]_])corr=$2([^[:alnum:]_]|\$)" "$1" || true)
+  [ -n "$found" ] || return 0
+  # Only while that line is still the key's open state: a key answered and
+  # reopened by another question no longer stands for this request.
+  status_open_decisions "$1" 2>/dev/null | FM_PC_KEY=$found FM_PC_NOTE=$note awk -F '\t' \
+    '$1 == ENVIRON["FM_PC_KEY"] && $2 == "needs-decision" && $3 == ENVIRON["FM_PC_NOTE"] { print $1; exit }'
+}
+
 # Publish one parent-facing line from <home>. See the return codes above.
 # With <key>, the line is a keyed state update: it is suppressed only when it
 # repeats that key's latest line, so a state that returns to an earlier value

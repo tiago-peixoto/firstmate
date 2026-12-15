@@ -26,6 +26,11 @@
 # and accepts only the original arguments. The parent opts in separately to
 # recording the result (docs/configuration.md).
 #
+# A needs-decision report for a corr that already has an open keyed
+# needs-decision on the channel, such as a captain hold held with that corr,
+# writes nothing and names that decision's key, so one request stays one parent
+# decision. A keyless report already folds onto its own retries.
+#
 # Usage:
 #   fm-secondmate-report.sh [--task <child>] <verb> <corr_id> <note...>
 #   fm-secondmate-report.sh [--task <child>] --doc <verb> <corr_id> <doc-path> <note...>
@@ -119,6 +124,17 @@ mkdir -p "$(dirname "$DESTINATION")" 2>/dev/null || true
 if [ ! -d "$(dirname "$DESTINATION")" ]; then
   echo "error: cannot create parent directory for status file '$DESTINATION'" >&2
   exit 1
+fi
+
+# A captain hold registered for this request (bin/fm-captain-hold.sh hold --corr)
+# already is its correlated needs-decision; a second line would open a second
+# parent decision that the hold's answer never closes.
+if [ "$VERB" = needs-decision ]; then
+  OPEN_KEY=$(fm_parent_channel_open_corr_key "$DESTINATION" "$CORR")
+  if [ -n "$OPEN_KEY" ] && [ "$OPEN_KEY" != default ]; then
+    echo "corr=$CORR is already the open parent decision [key=$OPEN_KEY]; not reported again"
+    exit 0
+  fi
 fi
 
 # The child's state is read last, immediately before the line is written.

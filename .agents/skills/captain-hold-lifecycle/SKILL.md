@@ -71,6 +71,7 @@ Bearings reads the resulting structured state and must never compensate by scrap
 
 A captain call can be written down twice - as the keyed status decision the fold reads, and as the backlog task held for the captain - and those two records can disagree without either surface saying so.
 In a secondmate home, hold a call you already raised as `needs-decision [key=<slug>]` with `hold --key <slug>`, so its answer closes that same parent decision.
+Hold a call that answers a parent request with `hold --corr <id>`, the request's `corr=`, so the hold is that request's one reply and one decision.
 `bin/fm-captain-hold.sh diverged` reports that contradiction and the wake drain prints it as `RECORD DIVERGENCE`; it closes nothing, because a captain call closed wrongly leaves review entirely, which is worse than the noise.
 Read such a line as "these two records disagree", never as "the captain ruled and someone forgot to file it": a call can dissolve because its premise was false, or turn out to have been a question of fact rather than the captain's to answer.
 Reconcile it with what actually happened - `answer` when the captain's own words exist to record, and a fresh `needs-decision` line re-opening the status decision when that resolution was not the captain's word.

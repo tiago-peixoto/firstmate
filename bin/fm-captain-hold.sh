@@ -22,7 +22,8 @@
 # Usage:
 #   fm-captain-hold.sh hold <task-id> --reason <reason> \
 #     [--title <title>] [--repo <repo>] [--origin <origin-id> [--separate-gate]] \
-#     [--until YYYY-MM-DD] [--key <decision-key>] [--options <option-mapping>] \
+#     [--until YYYY-MM-DD] [--key <decision-key>] [--corr <order-reference>] \
+#     [--options <option-mapping>] \
 #     [--waits <text>] [--option <text>]... [--pick <text>] [--price <text>] \
 #     [--change <text>] [--checked <text>] [--not-checked <text>] [--no-answer <text>]
 #   fm-captain-hold.sh answer <task-id> --decision-file <path> [--release] [--options <option-mapping>]
@@ -364,6 +365,16 @@
 # this task id, else to the derived key. Two keys for one question would let
 # the parent present and answer them with different lettering, and an equal key
 # is the mate naming this task, not a guess; any other key needs --key.
+# `hold --corr <16 hex>` names the parent request (the corr= its marked order
+# carried) this call answers. It is recorded on a `Captain hold corr: <corr>
+# (occurrence <n>)` body line, kept by a re-hold the way the key is, and every
+# publication of that occurrence carries `[corr=<corr>]`, so the hold is the
+# request's correlated reply and its answer names the same request. With no
+# key recorded or given, the occurrence takes the key of the channel's open
+# needs-decision that already carries that corr (the mate's own report, or a
+# retried hold), else the derived key; fm-secondmate-report.sh then folds a
+# later report for the same corr into that decision. A new occurrence opens its
+# own decision, because the earlier one is no longer open.
 # The hold or answer is already durable in the backlog, so a channel that
 # cannot be written is reported as `actionable:` on stderr rather than undoing
 # the record; bin/fm-inactive-reconcile.sh's diagnostics name a broken binding.
@@ -400,7 +411,7 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 
 PARENT_HOLD_PUBLISHED=0
 publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date] [origin]
-  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} origin=${6:-} head key shown source='' mapping='' rc=0
+  local id=$1 occurrence=$2 verb=$3 note=$4 until=${5:-} origin=${6:-} head key corr body shown source='' mapping='' rc=0
   PARENT_HOLD_PUBLISHED=0
   fm_parent_channel_home_id "$FM_HOME" >/dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 1 ]; then
@@ -413,9 +424,11 @@ publish_parent_hold() {  # <task-id> <occurrence> <verb> <note> [until-date] [or
     printf 'actionable: task %s is held for the captain in this home but its decision key could not be read for the parent channel\n' "$id" >&2
     return 0
   }
-  key=$(body_hold_key "$(decode_shown_value "$(show_field "$shown" body)")" "$occurrence")
+  body=$(decode_shown_value "$(show_field "$shown" body)")
+  key=$(body_hold_key "$body" "$occurrence")
   [ -n "$key" ] || key="captain-hold-$id-$occurrence"
-  head="$verb [key=$key]"
+  corr=$(body_hold_corr "$body" "$occurrence")
+  head="$verb [key=$key]${corr:+ [corr=$corr]}"
   [ -z "$until" ] || head="$head [until=$until]"
   # The parent cannot read this home's backlog, so the call carries its source.
   # A new origin is passed in because its annotation is written after this line.
@@ -1067,6 +1080,10 @@ body_hold_key() {  # <decoded-task-body> <occurrence>
   printf '%s\n' "$1" | sed -n "s/^Captain hold key: \\([A-Za-z0-9._-]*\\) (occurrence $2)\$/\\1/p" | head -1
 }
 
+body_hold_corr() {  # <decoded-task-body> <occurrence>
+  printf '%s\n' "$1" | sed -n "s/^Captain hold corr: \\([0-9a-f]\\{16\\}\\) (occurrence $2)\$/\\1/p" | head -1
+}
+
 body_hold_number() {  # <decoded-task-body>
   printf '%s\n' "$1" | sed -n 's/^Captain hold number: \([1-9][0-9]*\)$/\1/p' | head -1
 }
@@ -1159,6 +1176,12 @@ open_parent_key_named() {  # <task-id>
   destination=$(fm_parent_channel_destination "$FM_HOME" "$STATE" 2>/dev/null) || return 0
   status_open_decisions "$destination" \
     | awk -F '\t' -v k="$1" '$1 == k && $2 == "needs-decision" { print k; exit }'
+}
+
+open_parent_key_for_corr() {  # <corr>
+  local destination
+  destination=$(fm_parent_channel_destination "$FM_HOME" "$STATE" 2>/dev/null) || return 0
+  fm_parent_channel_open_corr_key "$destination" "$1"
 }
 
 task_identity() {
@@ -1420,7 +1443,7 @@ EOF
 }
 
 command_hold() {
-  local id=${1:-} title='' reason='' repo='' origin='' until='' key='' show state existing_title body='' hold_kind hold_set occurrence
+  local id=${1:-} title='' reason='' repo='' origin='' until='' key='' corr='' show state existing_title body='' hold_kind hold_set occurrence
   local existing_hold_kind='' existing_held='' preserve_hold_set=0 stored_reason original_body='' hold_status=0
   local separate_gate=0 duplicate options='' reason_mapping card_label card_value card_cleared=' ' i
   local -a card_labels=() card_values=()
@@ -1434,6 +1457,9 @@ command_hold() {
       --origin) shift; origin=${1:-} ;;
       --until) shift; until=${1:-} ;;
       --key) shift; key=${1:-}; validate_slug key "$key" ;;
+      --corr)
+        shift; corr=$(printf '%s' "${1:-}" | tr 'A-F' 'a-f')
+        [[ $corr =~ ^[0-9a-f]{16}$ ]] || fail "corr must be 16 hex characters: ${1:-}" ;;
       --options) shift; options=${1:-}; validate_one_line options "$options" ;;
       --waits|--option|--pick|--price|--change|--checked|--not-checked|--no-answer)
         case "$1" in
@@ -1572,8 +1598,14 @@ command_hold() {
   [ -n "$(body_hold_set_timestamp "$(show_field_value "$show" body)")" ] \
     || fail "task $id lost its hold-set stamp while being held"
   occurrence=$(( $(resolution_record_count "$(show_field "$show" body)") + 1 ))
+  if [ -n "$corr" ]; then
+    write_hold_annotation "$id" "$(show_field "$show" body)" corr "$corr (occurrence $occurrence)" || exit $?
+    task_show_or_fail "$id" "task $id disappeared while recording its order reference"
+  fi
   if [ -z "$key" ] && [ -z "$(body_hold_key "$(decode_shown_value "$(show_field "$show" body)")" "$occurrence")" ]; then
     key=$(open_parent_key_named "$id")
+    corr=$(body_hold_corr "$(decode_shown_value "$(show_field "$show" body)")" "$occurrence")
+    [ -n "$key" ] || [ -z "$corr" ] || key=$(open_parent_key_for_corr "$corr")
   fi
   if [ -n "$key" ]; then
     write_hold_annotation "$id" "$(show_field "$show" body)" key "$key (occurrence $occurrence)" || exit $?
