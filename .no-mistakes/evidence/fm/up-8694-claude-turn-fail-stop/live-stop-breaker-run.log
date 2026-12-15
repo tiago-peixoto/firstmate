@@ -1,0 +1,51 @@
+== S1 flag absent: every StopFailure keeps its continuation
+server_error #1 rc=2
+server_error #2 rc=2
+server_error #3 rc=2
+server_error #4 rc=2
+authentication_failed #1 rc=2
+authentication_failed #2 rc=2
+authentication_failed #3 rc=2
+authentication_failed #4 rc=2
+count file: absent; blocker file: absent
+== S2 flag on, transient errors
+transient #1 rc=2
+transient #2 rc=2
+transient #3 rc=0
+transient #4 rc=0
+blocker lines: 1
+blocked [key=claude-turn-failure] [at=1797360521]: Claude cannot complete turns (transient_or_unknown). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+good turn rc=2
+resolved: 1 count file: absent
+after recovery transient rc=2
+== S3 flag on, account errors stop at once
+authentication_failed #1 rc=0
+authentication_failed #2 rc=0
+blocker lines: 1
+  blocked [key=claude-turn-failure] [at=1797360529]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+billing_error #1 rc=0
+billing_error #2 rc=0
+blocker lines: 1
+  blocked [key=claude-turn-failure] [at=1797360530]: Claude cannot complete turns (billing_error). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+model_not_found #1 rc=0
+model_not_found #2 rc=0
+blocker lines: 1
+  blocked [key=claude-turn-failure] [at=1797360532]: Claude cannot complete turns (model_not_found). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+== S4 secondmate, parent binding missing when the account error fires
+auth error, no parent binding rc=2 (expect 2 continuation kept)
+count file: 0 resolving
+auth error, binding restored rc=0 (expect 0)
+parent blocked lines: 1
+good turn rc=2 (expect 2)
+parent resolved lines: 1
+== S5 adversarial: tripped stop is not republished by a later server_error
+auth rc=0
+server_error after trip rc=0 (expect 0)
+home blocked: 1 parent blocked: 1
+== S6 flag removed after trip releases the breaker
+auth trip rc=0
+server_error with flag removed rc=2 (expect 2)
+== S7 earlier stop from the same session does not resolve a flag-off blocker
+lab: /tmp/fm-live-lab.rkm2fU
+lab removed
+EXIT=0
