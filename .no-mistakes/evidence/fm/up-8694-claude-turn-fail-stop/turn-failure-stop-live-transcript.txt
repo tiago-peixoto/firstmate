@@ -1,0 +1,41 @@
+== S1 flag absent: every StopFailure keeps its continuation
+PASS: S1 StopFailure server_error, flag absent (exit 2)
+PASS: S1 StopFailure authentication_failed, flag absent (exit 2)
+PASS: S1 StopFailure billing_error, flag absent (exit 2)
+PASS: S1 StopFailure server_error, flag absent (exit 2)
+PASS: S1 StopFailure authentication_failed, flag absent (exit 2)
+PASS: S1 no blocker or count file written
+== S2 flag on: three transient errors in a row stop; one blocker
+PASS: S2 transient 1 keeps continuation (exit 2)
+PASS: S2 transient 2 keeps continuation (exit 2)
+PASS: S2 transient 3 (no error field) stops (exit 0)
+PASS: S2 blocker line written to supervisor-health.status
+PASS: S2 a fourth transient stays stopped (exit 0)
+PASS: S2 repeated stops leave one blocker line
+== S3 flag on: an account error stops on the first StopFailure
+PASS: S3 authentication_failed stops at once (exit 0)
+PASS: S3 repeat stays stopped (exit 0)
+PASS: S3 blocker names the error
+PASS: S3 one blocker line after repeats
+== S4 ordinary Stop after a trip resolves it
+PASS: S4 ordinary Stop after recovery keeps its rewake (exit 2)
+PASS: S4 resolved line appended
+PASS: S4 count file removed
+== S5 flag removed while tripped
+PASS: S5 trip with flag (exit 0)
+PASS: S5 StopFailure with flag removed keeps its continuation (exit 2)
+PASS: S5 ordinary Stop after flag removal keeps rewake (exit 2)
+PASS: S5 blocker resolved without the flag
+== S6 earlier waiting Stop hook cannot continue after a trip
+PASS: S6 trip while earlier hook waits (exit 0)
+PASS: S6 earlier hook exits 0 after the trip (no rewake)
+== S7 away home still records the blocker
+PASS: S7 away trip stops (exit 0)
+PASS: S7 blocker recorded while away
+== S8 secondmate reports the blocker to its parent once
+PASS: S8 account error on secondmate (exit 0)
+PASS: S8 parent channel holds the blocker once
+PASS: S8 parent line names the error
+PASS: S8 recovery Stop (exit 2)
+PASS: S8 parent receives resolved
+TOTAL_FAILS=0
