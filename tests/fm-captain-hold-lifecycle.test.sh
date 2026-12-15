@@ -1678,6 +1678,81 @@ test_secondmate_hold_key_closes_the_mates_own_decision() {
   pass "a keyed hold and its answer reopen and close the mate's own parent decision"
 }
 
+# A parent request's order reference (corr=) carried through `hold --corr`
+# makes the hold the request's correlated reply and its one parent decision:
+# the mate's own report for the same call, before or after the hold, lands on
+# that decision instead of opening a second, so one answer leaves nothing open
+# in either home. A later question on the same task opens its own decision.
+test_secondmate_hold_corr_registers_one_call() {
+  local parent mate channel decision open corr_a corr_b out
+  parent=$(make_home hold-corr-parent)
+  mate="$TMP_ROOT/hold-corr-mate-home"
+  mkdir -p "$mate/data" "$mate/state" "$mate/config" "$mate/projects"
+  fm_test_tasks_toml "$mate/.tasks.toml"
+  printf 'hold-corr-mate\n' > "$mate/.fm-secondmate-home"
+  printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' "$parent" \
+    > "$mate/.fm-secondmate-parent"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$mate/data/backlog.md"
+  fm_fake_exit0 "$(fm_fakebin "$mate")" tmux treehouse no-mistakes gh gh-axi
+  channel="$parent/state/hold-corr-mate.status"
+  decision="$mate/decision.txt"
+  : > "$channel"
+  pending() {  # <create|resolve> [corr]
+    FM_HOME="$parent" bash -c '
+      . "$1"
+      case "$2" in
+        create) c=$(fm_pending_reply_create "$3" "$3/state" hold-corr-mate "Which shape?") \
+          && fm_pending_reply_mark_delivered "$3/state" "$c" >/dev/null && printf %s "$c" ;;
+        resolve) fm_pending_reply_try_resolve "$3/state" "$4" "$3/state/hold-corr-mate.status" ;;
+      esac
+    ' _ "$ROOT/bin/fm-pending-reply-lib.sh" "$1" "$parent" "${2:-}"
+  }
+  open_now() { bash -c '. "$1"; status_open_decisions "$2"' _ "$ROOT/bin/fm-classify-lib.sh" "$channel"; }
+  report() { FM_HOME="$mate" "$ROOT/bin/fm-secondmate-report.sh" needs-decision "$@"; }
+
+  # Hold first, retried, then the mate's own report for the same call.
+  corr_a=$(pending create) || fail "could not seed the parent request"
+  run_captain "$mate" hold call-a --title "Choose the shape" --reason "REST or gRPC?" \
+    --repo sample --corr "$corr_a" >/dev/null || fail "hold --corr failed"
+  run_captain "$mate" hold call-a --reason "REST or gRPC?" --corr "$corr_a" >/dev/null \
+    || fail "retried hold --corr failed"
+  assert_equals 1 "$(grep -c '^needs-decision' "$channel")" "a retried hold published a second question"
+  assert_grep "needs-decision [key=captain-hold-call-a-1] [corr=$corr_a]: captain hold call-a" \
+    <(sed -E 's/ \[at=[0-9]+\]//' "$channel") "the hold did not carry the order reference"
+  pending resolve "$corr_a" || fail "the hold did not answer the parent's request"
+  out=$(report "$corr_a" "REST or gRPC?") || fail "the mate's report after the hold failed"
+  assert_contains "$out" 'captain-hold-call-a-1' "the deduplicated report did not name the open decision"
+  assert_equals 1 "$(grep -c '^needs-decision' "$channel")" "the mate's report opened a second question"
+  assert_equals 'captain-hold-call-a-1' "$(open_now | cut -f1)" "the parent does not hold exactly the one call"
+  printf 'REST\n' > "$decision"
+  run_captain "$mate" answer call-a --decision-file "$decision" --release >/dev/null || fail "answer failed"
+  assert_grep "resolved [key=captain-hold-call-a-1] [corr=$corr_a]: captain hold call-a: released" \
+    <(sed -E 's/ \[at=[0-9]+\]//' "$channel") "the answer did not close the order reference's decision"
+  assert_equals '' "$(open_now)" "one answer left a parent decision open"
+
+  # The mate's report first, then the hold: the hold takes the report's decision.
+  corr_b=$(pending create) || fail "could not seed the second parent request"
+  report "$corr_b" "Postgres or SQLite?" >/dev/null || fail "the mate's report before the hold failed"
+  pending resolve "$corr_b" || fail "the mate's report did not answer the parent's request"
+  run_captain "$mate" hold call-b --title "Choose the store" --reason "Postgres or SQLite?" \
+    --repo sample --corr "$corr_b" >/dev/null || fail "hold --corr after the report failed"
+  assert_no_grep 'captain-hold-call-b' "$channel" "the hold opened a second key beside the mate's report"
+  assert_equals 1 "$(open_now | grep -c .)" "the report and the hold are not one parent decision"
+  printf 'SQLite\n' > "$decision"
+  run_captain "$mate" answer call-b --decision-file "$decision" >/dev/null || fail "second answer failed"
+  assert_equals '' "$(open_now)" "one answer left the reported decision open"
+
+  # A later, distinct question on the same task, under the same order reference.
+  run_captain "$mate" hold call-a --reason "Which REST version?" --corr "$corr_a" >/dev/null \
+    || fail "re-hold of the answered task failed"
+  assert_equals 'captain-hold-call-a-2' "$(open_now | cut -f1)" "the new question did not open its own decision"
+  printf 'v2\n' > "$decision"
+  run_captain "$mate" answer call-a --decision-file "$decision" >/dev/null || fail "third answer failed"
+  assert_equals '' "$(open_now)" "the later question's answer left a parent decision open"
+  assert_equals '' "$(run_captain "$mate" calls)" "the mate home still holds an open captain call"
+  pass "hold --corr registers one parent decision that one answer closes in both homes"
+}
+
 send_from() {  # <home> <fm-send args...>
   local home=$1
   shift
@@ -3248,6 +3323,7 @@ test_terminal_single_owner_status_decision_does_not_block_empty_inventory
 test_secondmate_hold_stays_in_authoritative_home
 test_secondmate_home_publishes_holds_and_answers
 test_secondmate_hold_key_closes_the_mates_own_decision
+test_secondmate_hold_corr_registers_one_call
 test_secondmate_hold_keeps_one_question_and_one_option_mapping
 test_secondmate_reconcile_publishes_before_request_retirement
 test_bound_channel_answers_close_at_answer_time
