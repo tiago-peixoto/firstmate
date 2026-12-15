@@ -1374,6 +1374,26 @@ test_exclude_tools_refusals_happen_before_the_agent_stops() {
   pass "fm-control relaunch: exclusion-list refusals happen before the running agent stops"
 }
 
+test_excluded_model_refuses_relaunch_before_the_agent_stops() {
+  local dir out rc id=rl-model-excl
+  dir=$(new_case model-exclude "$id")
+  add_ship_task "$dir" "$id" claude
+  mkdir -p "$dir/home/config"
+  printf '%s\n' 'sonnet' > "$dir/home/config/exclude-models"
+  out=$(run_control "$dir" "$id" relaunch --model sonnet --note "excluded model"); rc=$?
+  expect_code 1 "$rc" "relaunching onto an excluded model must refuse"
+  assert_contains "$out" "model 'sonnet' is excluded on this home by $dir/home/config/exclude-models line 1" \
+    "the refusal must name the exclusion file"
+  [ "$(cat "$dir/fake/command")" = claude ] || fail "an excluded model stopped the running agent"
+  [ ! -s "$dir/fake/literal" ] || fail "a refused relaunch sent lifecycle input"
+  printf 'zsh' > "$dir/fake/command"
+  out=$(run_spawn "$dir" "$id" --relaunch --model sonnet); rc=$?
+  expect_code 1 "$rc" "fm-spawn --relaunch onto an excluded model must refuse"
+  assert_contains "$out" "exclude-models line 1" "the spawn refusal must name the exclusion file"
+  [ "$(meta_field "$dir" "$id" model)" = default ] || fail "a refused relaunch must keep the recorded model"
+  pass "fm-control and fm-spawn relaunch refuse a model in config/exclude-models before the agent stops"
+}
+
 test_explicit_model_wins_over_the_recorded_one() {
   local dir out rc
   dir=$(new_case explicit rl7)
@@ -3763,6 +3783,7 @@ test_secondmate_account_pin_follows_relaunch_and_refuses_before_stop
 test_pi_exclude_tools_follow_the_relaunch
 test_claude_exclude_tools_follow_the_relaunch
 test_exclude_tools_refusals_happen_before_the_agent_stops
+test_excluded_model_refuses_relaunch_before_the_agent_stops
 test_explicit_model_wins_over_the_recorded_one
 test_relaunch_onto_an_unverified_harness_is_refused
 test_prior_harness_turnend_registry_entry_is_cleared

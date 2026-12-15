@@ -94,6 +94,11 @@
 #   docs/configuration.md "Crew dispatch profiles" owns the declared fields and
 #   "Typed dispatch resolution" owns this tool's operator contract.
 #
+# Model exclusions: a profile whose model the home's config/exclude-models
+#   lists is not eligible, ahead of every other gate and the ranking, and its
+#   candidate line names the list line; docs/configuration.md "Model
+#   exclusions" owns the file. Without the file, behavior is unchanged.
+#
 # Never-send check: when the optional $FM_HOME/config/dispatch-never-send list
 #   exists, the endpoint URL and every string value of the final
 #   provider-specific request body (and of any JSON text a string carries) are
@@ -129,7 +134,8 @@
 #   Every outcome exits 0 so an intake is never blocked by this tool.
 #   Exit 2 only for a usage or configuration error (unreadable brief, an
 #   existing unreadable rules file, malformed rules, a malformed or unreadable
-#   declared account list, an unreadable or invalid
+#   declared account list, a model exclusion list that is not a readable
+#   regular file, an unreadable or invalid
 #   credential source declaration, missing jq, an unknown provider, a selected
 #   non-typesafe provider without a model, an invalid TYPESAFE_BASE, or systemone
 #   without a valid base URL), which is actionable, never selected around.
@@ -179,6 +185,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 . "$SCRIPT_DIR/fm-credential-source-lib.sh"
 # shellcheck source=bin/fm-account-quota-lib.sh
 . "$SCRIPT_DIR/fm-account-quota-lib.sh"
+# shellcheck source=bin/fm-exclude-models-lib.sh
+. "$SCRIPT_DIR/fm-exclude-models-lib.sh"
 
 CONFIDENCE_FLOOR=0.6
 TS_MODEL=jev-latest
@@ -564,6 +572,15 @@ command -v curl >/dev/null 2>&1 || emit_error "curl not installed"
 # runner that a profile or a rule floor names is read, and the shared-quota
 # opt-out measures nothing, so it validates no list either.
 SHARED_QUOTA=$(jq -r '.shared_quota // false' "$RULES" 2>/dev/null) || SHARED_QUOTA=false
+# The home's model exclusion list is config too: EXCLUDED maps each profile
+# model it lists to its line, so the ranking below never sees those models.
+fm_exclude_models_line "$CONFIG" '' || die "model exclusion list refused (see above)"
+EXCLUDED='{}'
+while IFS= read -r model; do
+  n=$(fm_exclude_models_line "$CONFIG" "$model") || die "model exclusion list refused (see above)"
+  [ -z "$n" ] || EXCLUDED=$(jq -c --arg m "$model" --arg n "$n" '. + {($m): ($n | tonumber)}' <<<"$EXCLUDED")
+done < <(jq -r 'def profiles($v): if ($v | type) == "array" then $v elif ($v | type) == "object" then [$v] else [] end;
+  [((.rules // [])[] | profiles(.use)[]), profiles(.default // null)[] | .model | strings] | unique[]' "$RULES")
 DECLARED_RUNNERS=''
 if [ "$SHARED_QUOTA" != true ]; then
   for runner in claude codex; do
@@ -724,7 +741,7 @@ if jq -e '.schemaVersion == 6' "$QUOTA" >/dev/null &&
 fi
 
 # ---- resolution: declared gates + quota evidence + argmax, all in jq ------------
-RESULT=$(jq -n --arg floor "$CONFIDENCE_FLOOR" --arg claude_dir "$CLAUDE_DIR" --argjson lat "$LAT_MS" --arg none_criterion "$DEFAULT_WHEN" --argjson pmap "$PMAP" --argjson sq "$SQ" \
+RESULT=$(jq -n --arg floor "$CONFIDENCE_FLOOR" --arg claude_dir "$CLAUDE_DIR" --argjson lat "$LAT_MS" --arg none_criterion "$DEFAULT_WHEN" --argjson pmap "$PMAP" --argjson sq "$SQ" --argjson excluded "$EXCLUDED" \
   --argjson auth "$AUTH" --slurpfile resp "$RESP_FILE" --slurpfile rules "$RULES" --slurpfile quota "$QUOTA" --slurpfile accts "$ACCOUNTS" "$FM_QUOTA_ROW_JQ"'
   ($resp[0]) as $r | ($rules[0]) as $cfg | ($quota[0]) as $q | ($r.answers.rule) as $a |
   def profiles($v): if ($v | type) == "array" then $v elif ($v | type) == "object" then [$v] else [] end;
@@ -771,7 +788,9 @@ RESULT=$(jq -n --arg floor "$CONFIDENCE_FLOOR" --arg claude_dir "$CLAUDE_DIR" --
     $rows | map({scope, status, pct: (.effectivePercentRemaining // null), runway: (.runway.status // null), spendPriority: (.selection.spendPriority // null)});
   def evaluate($c):
     (provider_of($c)) as $p | (lane_of($c)) as $lane |
-    if $sq then
+    if $excluded[$c.model // ""] != null then
+      {profile: $c, provider: $p, eligible: false, reason: "model excluded by config/exclude-models line \($excluded[$c.model])"}
+    elif $sq then
       {profile: $c, provider: $p, eligible: true, sq: true, reason: "ok"}
     elif $p == null then {profile: $c, eligible: false, reason: "no provider family for harness \($c.harness); declare provider on the profile"}
     elif prov($c; $p; $lane) == null then

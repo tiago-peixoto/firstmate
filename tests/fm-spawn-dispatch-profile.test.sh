@@ -2005,6 +2005,23 @@ test_exclude_tools_non_pi_runtime_refuses_non_empty_list() {
   pass "a runtime that cannot hide tools, or a raw launch, refuses a non-empty exclusion list"
 }
 
+test_excluded_model_refuses_the_spawn() {
+  local rec id=excl-model-z9m out status
+  rec=$(make_spawn_case excl-model codex "$id")
+  read_case_record "$rec"
+  printf '%s\n' '# rejected by this account' 'gpt-6.3-astra' > "$HOME_DIR/config/exclude-models"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness codex --model gpt-6.3-astra)
+  status=$?
+  expect_code 1 "$status" "a spawn of an excluded model must refuse"
+  assert_contains "$out" "model 'gpt-6.3-astra' is excluded on this home by $HOME_DIR/config/exclude-models line 2" \
+    "the refusal must name the exclusion file and line"
+  [ ! -s "$LAUNCH_LOG" ] || fail "an excluded model still launched"
+  [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "an excluded model still wrote a task record"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --harness codex --model gpt-5)
+  expect_code 0 "$?" "a model the list does not name must still spawn"$'\n'"$out"
+  pass "a spawn of a model in config/exclude-models refuses before launch, and other models still spawn"
+}
+
 test_pi_exclude_tools_malformed_entry_refuses_before_endpoint() {
   local rec id out status bad n=0
   for bad in 'two words' 'a,b' 'mcp__srv__tool;rm' '*' 'mcp__srv__*Admin' 'quote'"'"'d' "mcp__srv__\$X"; do
@@ -3109,6 +3126,7 @@ test_claude_exclude_tools_leave_the_rest_of_the_launch_unchanged
 test_pi_exclude_tools_worker_registry_reports
 test_pi_exclude_tools_absent_and_empty_lists
 test_exclude_tools_non_pi_runtime_refuses_non_empty_list
+test_excluded_model_refuses_the_spawn
 test_pi_exclude_tools_malformed_entry_refuses_before_endpoint
 test_pi_exclude_tools_read_failure_refuses_before_launch
 test_pi_exclude_tools_do_not_leak_across_homes_or_to_secondmates
