@@ -4,9 +4,10 @@
 # It emits exactly one merged line for a merged change, exactly one closed line
 # for a change closed or abandoned without merging, exactly one degraded
 # line for a ready change that degraded after its ready report (a failing
-# check on GitHub, a failing head pipeline on GitLab), and stays silent
-# otherwise, including on every error, so a failed lookup can never be read as
-# a merge or a close. A degraded line names the head or pipeline that degraded, the
+# check on GitHub, a failing head pipeline on GitLab), exactly one
+# "green head=<sha>" line for an open GitHub pull request whose reported checks
+# have all passed, and stays silent otherwise, including on every error, so a
+# failed lookup can never be read as a merge or a close. A degraded line names the head or pipeline that degraded, the
 # failed jobs with the forge's failure reasons, and the pipeline or check
 # URL, so the wake says which test broke without a job-log dig; the watcher
 # dedupes one wake per transition on that head/pipeline (bin/fm-watch.sh).
@@ -105,32 +106,39 @@ case "$provider" in
       GH_HOST=$host gh pr view "$url" --json state,headRefOid,statusCheckRollup,reviewDecision 2>/dev/null || exit 3
       exit 0
     fi
-    if [ "$degraded_enabled" != 1 ]; then
-      result=$(GH_HOST=$host gh pr view "$url" --json state --jq '.state' 2>/dev/null) || exit $unknown
-      case $result in
-        MERGED) printf '%s\n' merged ;;
-        CLOSED) printf '%s\n' closed ;;
-      esac
-      exit 0
-    fi
-    # One read answers both questions this poll owns: the merged wake it has
-    # always owned, and the degraded state firstmate now watches for. The
-    # parse runs through gh's own --jq, so no JSON processor is needed here.
+    # One read answers every question this poll owns: the merged wake, the
+    # green wake, and the opt-in degraded state. The parse runs through gh's own
+    # --jq, so no JSON processor is needed here.
     # Any failing check on the rollup counts as degraded because gh's rollup
     # cannot say which checks are required: at the ready report the required
     # checks were green, so a failing one here is a change worth waking for.
     # The degraded line names every failing check with its conclusion and the
     # first one's URL, so the wake says which test broke without a job-log
-    # dig. Every error, a non-open state, a pending or green rollup, and an
-    # unreadable head all stay silent; only the exact line shape below leaves
+    # dig. Green is judged first and follows github_checks_not_green in
+    # bin/fm-pr-lib.sh, which this static body cannot source: a red run that a
+    # later passing run of the same check replaced does not count, and an empty
+    # rollup is not green. Every error, a pending rollup, and an unreadable
+    # head all stay silent; only the exact line shape below leaves
     # this branch, and the head is validated here so the watcher's dedupe
     # marker never sees another byte.
-    # shellcheck disable=SC2016  # The filter's $f and $r are jq variables, expanded by jq, not the shell.
+    # shellcheck disable=SC2016  # The filter's $-names are jq variables, expanded by jq, not the shell.
     result=$(GH_HOST=$host gh pr view "$url" --json state,headRefOid,statusCheckRollup --jq '
-      if .state == "MERGED" then
+      def ok:
+        if .__typename == "CheckRun" then
+          .status == "COMPLETED"
+          and (.conclusion == "SUCCESS" or .conclusion == "NEUTRAL" or .conclusion == "SKIPPED")
+        else .state == "SUCCESS" end;
+      (.statusCheckRollup // []) as $all
+      | if .state == "MERGED" then
         "merged"
       elif .state == "CLOSED" then
         "closed"
+      elif .state == "OPEN" and ($all | length) > 0
+        and all($all[]; . as $c | ok
+              or (.status == "COMPLETED" and (.name // "") != "" and (.startedAt // "") != ""
+                  and any($all[]; ok and .name == $c.name and (.startedAt // "") > $c.startedAt)))
+      then
+        "green head=" + (.headRefOid // "")
       elif .state == "OPEN"
         and ([.statusCheckRollup[]?
                 | select((.conclusion // .state // "") as $r
@@ -152,16 +160,21 @@ case "$provider" in
           + (if $u == "" then "" else " url=" + ($u | gsub("[\\n\\r\\t]"; " ")) end)
       else
         ""
-      end' 2>/dev/null) || exit $unknown
+      end' 2>/dev/null) || {
+      [ "$degraded_enabled" != 1 ] || exit $unknown
+      # A token that cannot read checks fails the whole read above, and that
+      # must not cost this home its merged wake.
+      result=$(GH_HOST=$host gh pr view "$url" --json state --jq '.state' 2>/dev/null) || exit $unknown
+    }
     case $result in
-      merged|closed)
-        printf '%s\n' "$result"
-        ;;
-      'degraded head='*)
+      merged|MERGED) printf '%s\n' merged ;;
+      closed|CLOSED) printf '%s\n' closed ;;
+      'green head='*|'degraded head='*)
+        [ "$degraded_enabled" = 1 ] || [ "${result%% *}" = green ] || exit 0
         case $result in
           *$'\n'*) exit $unknown ;;
         esac
-        head=${result#'degraded head='}
+        head=${result#*' head='}
         head=${head%% *}
         case $head in
           ''|*[!0-9a-f]*) exit $unknown ;;

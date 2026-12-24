@@ -4883,6 +4883,29 @@ EOF
           settle_away_pr_holds "$url" closed
           touch "$STATE/.last-check"
           continue
+        elif [ "$is_pr_poll" -eq 1 ] && [ "${out%% *}" = green ]; then
+          # The worker reports its PR while checks are still pending and then
+          # stops, so nothing else tells the supervisor it became mergeable.
+          # The marker holds the last woken state, so the same green head stays
+          # silent while a new head, or green after a degraded wake, wakes.
+          # shortcut: a sweep between one check passing and the next one being
+          # created spends this head's wake early; report pending if that bites.
+          green_identity="green=${out#'green head='}"
+          if ! fm_pr_poll_degraded_identity_valid "$green_identity" \
+              || fm_pr_poll_degraded_already_notified "$STATE" "$id" \
+                "$provider" "$host" "$path" "$number" "$green_identity"; then
+            pr_poll_control_release || exit 1
+            touch "$STATE/.last-check"
+            continue
+          fi
+          reason="check: PR $url checks green: $out"
+          # Queue before marking, as for a degraded wake below.
+          fm_wake_append check "$c" "$reason" || exit 1
+          fm_pr_poll_degraded_mark_notified "$STATE" "$id" \
+            "$provider" "$host" "$path" "$number" "$green_identity" || exit 1
+          pr_poll_control_release || exit 1
+          touch "$STATE/.last-check"
+          wake "$reason"
         elif [ "$is_pr_poll" -eq 1 ] \
           && { [ "$out" = ontrain ] || [ "${out%% *}" = degraded ]; } \
           && [ "$PR_DEGRADED_WATCH_ENABLED" != 1 ]; then
