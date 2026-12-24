@@ -803,7 +803,7 @@ SH
   FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" "$ROOT/bin/fm-bearings-snapshot.sh" --json \
     | jq -e '.gates | any(.id == "(return-catchup)" and (.title | startswith("catch-up retained:")))' >/dev/null \
     || fail "Bearings did not carry the blockerless catch-up retention reason"
-  waiting=$(printf '%s\n' "$out" | awk '/^Waiting on you:/{show=1} /^Tried and failed, or could not be fixed:/{show=0} show')
+  waiting=$(printf '%s\n' "$out" | awk '/^Waiting on you:/{show=1} /^Closed without you, on evidence:/{show=0} show')
   assert_contains "$waiting" "held listing unavailable: $dir/home/data/backlog.md: synthetic held backlog failure; catch-up stays gated" "the failed held listing was not disclosed"
   assert_not_contains "$waiting" '(nothing)' "an unavailable held set was also reported as empty"
   out=$(run_return "$dir" check) || fail "catch-up did not clear after the held-set reader recovered: $out"
@@ -1419,7 +1419,7 @@ test_return_holds_only_decision_outcomes_by_default() {
   touch "$dir/home/state/.last-watcher-beat"
 
   out=$(run_return "$dir" begin) || fail "the return did not clear: $out"
-  waiting=$(printf '%s\n' "$out" | awk '/^Waiting on you:/{show=1} /^Tried and failed, or could not be fixed:/{show=0} show')
+  waiting=$(printf '%s\n' "$out" | awk '/^Waiting on you:/{show=1} /^Closed without you, on evidence:/{show=0} show')
   assert_contains "$waiting" "widget-fix [key=pick-api]: choose whether the widget keeps the legacy API" "the decision row was not listed with its key"
   assert_contains "$waiting" "away-outcome-$decision_seq," "the decision row was not held for the captain"
   assert_not_contains "$waiting" "independent review" "a row without a decision key was listed as waiting on the captain"
@@ -1505,6 +1505,41 @@ test_one_hold_per_outcome_row_across_both_writers() {
   pass "one decision row reached by the away return and mark-processed ends with one captain hold"
 }
 
+# A call a supervisor closed as moot is listed until one return clears, then
+# never again; a call whose close failed midway is still open, so it is not.
+test_return_brief_lists_calls_closed_without_the_captain() {
+  local dir out closed
+  dir="$TMP_ROOT/moot-closes"
+  install_runner "$dir"
+  hold_in() { (cd "$dir/home" && FM_HOME="$dir/home" "$dir/bin/fm-captain-hold.sh" "$@"); }
+  hold_in hold moot-call --title "Release choice" --reason "Ship 0.1.37?" --repo sample >/dev/null || fail "could not hold the call"
+  hold_in hold open-call --title "Order" --reason "Which order?" --repo sample >/dev/null || fail "could not hold the open call"
+  printf '0.1.38 was published.\n' > "$dir/evidence.txt"
+  hold_in reconcile close moot-call --evidence-file "$dir/evidence.txt" >/dev/null || fail "could not close the moot call"
+  printf 'open-call: Which order? - evidence: interrupted\n' > "$dir/home/state/moot-closes/open-call"
+  contract_in "$dir" enter --words 'keep the fleet moving' >/dev/null 2>&1 || fail "could not confirm the away-posture record"
+  printf 'window=synthetic:fm-widget\nbackend=tmux\nkind=ship\n' > "$dir/home/state/widget.meta"
+  printf 'blocked [key=dep]: needs the dependency\n' > "$dir/home/state/widget.status"
+  touch "$dir/home/state/.last-watcher-beat"
+
+  mkdir -p "$dir/fakebin"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$dir/fakebin/tasks-axi"
+  chmod +x "$dir/fakebin/tasks-axi"
+  out=$(PATH="$dir/fakebin:$PATH" run_return "$dir" begin) && fail "the open blocker did not gate the return: $out"
+  assert_contains "$out" 'moot-call: cannot tell whether it closed' "an unreadable backlog was not disclosed"
+  assert_not_contains "$out" 'moot-call: Ship 0.1.37?' "a call was listed as closed while the backlog could not be read"
+  printf 'resolved [key=dep]: landed\n' >> "$dir/home/state/widget.status"
+  out=$(run_return "$dir" check) || fail "the return did not clear: $out"
+  closed=$(printf '%s\n' "$out" | awk '/^Closed without you, on evidence:/{show=1} /^Tried and failed, or could not be fixed:/{show=0} show')
+  assert_equals $'Closed without you, on evidence:\n  - moot-call: Ship 0.1.37? - evidence: 0.1.38 was published.' "$closed" \
+    "the brief must list the one close made without the captain until catch-up clears"
+
+  out=$(run_return "$dir" begin) || fail "the second return did not clear: $out"
+  assert_contains "$out" $'Closed without you, on evidence:\n  (nothing)' "a listed close was listed again on the next return"
+  [ -e "$dir/home/state/moot-closes/open-call" ] || fail "an unlisted line was removed"
+  pass "the return brief lists each call closed as moot without the captain once"
+}
+
 # With config/return-signin-check, the brief lists each provider the dispatch
 # rules name whose quota-axi reading says it is signed out, with the remedy
 # quota-axi supplies; a failed read says the state is unknown and never gates.
@@ -1583,6 +1618,7 @@ test_return_brief_ignores_previous_main_session
 test_return_brief_keeps_in_window_history_across_main_restart
 test_return_brief_without_a_record_reports_the_legacy_flag
 test_return_brief_lists_signed_out_dispatch_providers
+test_return_brief_lists_calls_closed_without_the_captain
 test_return_holds_only_decision_outcomes_by_default
 test_settle_pr_closes_only_rows_whose_only_subject_is_the_pr
 test_one_hold_per_outcome_row_across_both_writers
