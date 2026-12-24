@@ -999,6 +999,7 @@ cmd_list() {
 
 case "${1:-}" in
   idle-check) shift; agent_idle "${1:?}" ;;
+  quiet-check) shift; agent_quiet "${1:?}" ;;
   -h|--help) usage ;;
   gate) shift; cmd_gate "$@" ;;
   park) shift; cmd_park "$@" ;;

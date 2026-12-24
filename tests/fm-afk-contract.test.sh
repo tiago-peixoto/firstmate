@@ -664,10 +664,90 @@ test_entry_without_spend_records_the_live_worker_count_never_below_the_floor() {
   pass "entry without --spend records the live worker count, never below the default floor, and an explicit --spend still wins"
 }
 
+# A worker that finished, waits on an answer, or is parked on review keeps its
+# record until teardown, so counting records filled the cap with idle workers
+# and refused every spawn. Only proof of idleness may drop a worker: each case
+# that still counts below loses exactly one part of that proof.
+test_live_workers_skips_only_workers_proven_idle() {
+  local home fb idle live got
+  home=$(make_home live-idle)
+  idle="$home/idle"
+  live="$home/live"
+  fb=$(fm_fakebin "$home")
+  mkdir -p "$idle/state" "$live/state"
+  fm_git_identity
+  git init -q -b fm/lane "$home/wt"
+  git -C "$home/wt" commit -q --allow-empty -m base
+  cat > "$fb/tmux" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  list-windows) sed -n 's/^window=[^:]*://p' "${FM_STATE_OVERRIDE:?}"/*.meta | grep -v gone ;;
+  display-message) case "$*" in *gone*) exit 1 ;; *) echo %1 ;; esac ;;
+  capture-pane) case "$*" in *gone*) exit 1 ;; *) printf 'all quiet\n> \n' ;; esac ;;
+esac
+SH
+  cat > "$fb/no-mistakes" <<SH
+#!/usr/bin/env bash
+case "\$*" in axi|"axi status"*) ;; *) exit 0 ;; esac
+cat <<OUT
+run:
+  id: "01RUN"
+  branch: fm/lane
+  status: cancelled
+  head: "$(git -C "$home/wt" rev-parse HEAD)"
+outcome: cancelled
+OUT
+SH
+  chmod +x "$fb/tmux" "$fb/no-mistakes"
+
+  idle_worker() {  # <home> <id> <status-line> [<kind>]
+    fm_write_meta "$1/state/$2.meta" "window=fm:fm-$2" "worktree=$home/wt" \
+      "project=$home/wt" "kind=${4:-scout}" "mode=no-mistakes" "harness=claude"
+    printf 'gen1\n' > "$1/state/$2.busy-gen"
+    printf 'v1 gen=gen1 seq=3 state=idle source=claude-hook event=stop ts=%s\n' "$(date +%s)" \
+      > "$1/state/$2.busy-state"
+    printf '%s\n' "$3" > "$1/state/$2.status"
+  }
+  park_record() {  # <home> <id> [<extra-line>]
+    printf '%s\n' pr=https://example.invalid/o/r/pull/1 head=0123456789abcdef \
+      "parked_at=$(date +%s)" ${3:+"$3"} > "$1/state/$2.review-park"
+    rm -f "$1/state/$2.busy-gen" "$1/state/$2.busy-state"
+  }
+
+  idle_worker "$idle" done 'done [at=1]: report written'
+  idle_worker "$idle" decision 'needs-decision [at=1]: which option'
+  idle_worker "$idle" blocked 'blocked [at=1]: no credential'
+  idle_worker "$idle" failed 'failed [at=1]: could not reproduce'
+  idle_worker "$idle" cancelled 'done [at=1]: PR ready' ship
+  idle_worker "$idle" parked 'done [at=1]: PR ready'
+  park_record "$idle" parked
+
+  idle_worker "$live" busy 'done [at=1]: report written'
+  sed -i.bak 's/state=idle/state=busy/' "$live/state/busy.busy-state"
+  idle_worker "$live" working 'working [at=1]: reading'
+  idle_worker "$live" silent ''
+  idle_worker "$live" job 'paused [at=1]: [wait=job] until 2099-01-01T00:00Z the suite runs'
+  idle_worker "$live" told 'done [at=1]: report written'
+  mkdir -p "$live/state/told.inbox"
+  : > "$live/state/told.inbox/1.msg"
+  idle_worker "$live" unproven 'done [at=1]: report written'
+  rm -f "$live/state/unproven.busy-state"
+  idle_worker "$live" gone 'done [at=1]: report written'
+  idle_worker "$live" parking 'done [at=1]: PR ready'
+  park_record "$live" parking pending=1
+
+  got=$(PATH="$fb:$PATH" contract "$idle" live-workers)
+  [ "$got" = 0 ] || fail "$got of 6 idle workers still count against the away spend cap"
+  got=$(PATH="$fb:$PATH" contract "$live" live-workers)
+  [ "$got" = 8 ] || fail "only $got of 8 workers not proven idle count against the away spend cap"
+  pass "live-workers skips a worker only when its state and its agent both prove it idle"
+}
+
 test_readback_renders_words_verbatim_with_the_record_scalars
 test_words_preserve_final_newline_shape
 test_enter_writes_a_v2_record_in_one_step_and_announces_hold_for_return
 test_entry_without_spend_records_the_live_worker_count_never_below_the_floor
+test_live_workers_skips_only_workers_proven_idle
 test_retired_two_step_entry_is_refused_by_name
 test_enter_removes_a_legacy_proposal_without_promoting_it
 test_same_turn_entry_pre_authorizes_nothing_on_the_never_set
