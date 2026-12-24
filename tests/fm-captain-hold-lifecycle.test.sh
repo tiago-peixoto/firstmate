@@ -2233,13 +2233,6 @@ test_reconcile_closes_with_evidence_or_keeps_the_call_open() {
   printf 'Still open: nothing has shipped and the choice is unchanged.\n' > "$home/note.txt"
 
   set +e
-  out=$(run_captain "$home" reconcile close sample-moot-call --evidence-file "$home/evidence.txt" 2>&1)
-  rc=$?
-  set -e
-  [ "$rc" -ne 0 ] || fail "reconcile closed a call without a pending board request"
-  assert_contains "$out" "no pending board-created reconcile request" \
-    "the ungated close refusal did not name the missing board request: $out"
-  set +e
   out=$(run_captain "$home" reconcile note sample-active-call --note-file "$home/note.txt" 2>&1)
   rc=$?
   set -e
@@ -2278,6 +2271,8 @@ test_reconcile_closes_with_evidence_or_keeps_the_call_open() {
   assert_contains "$show" "Resolution mode: reconciled" "the moot call did not record how it closed"
   assert_contains "$show" "Reconciliation evidence:" "the moot call did not record the evidence"
   assert_contains "$show" "0.1.38 was published" "the recorded evidence was lost"
+  [ ! -e "$home/state/moot-closes/sample-moot-call" ] \
+    || fail "a close the captain requested from the board was recorded as closed without them"
   case "$show" in
     *"Captain decision:"*) fail "a reconciled close was recorded as the captain's own words" ;;
     *"Selected answer:"*) fail "a reconciled close presented its evidence as the captain's selected answer" ;;
@@ -2324,6 +2319,60 @@ test_reconcile_closes_with_evidence_or_keeps_the_call_open() {
   list=$(run_captain "$home" reconcile list)
   assert_contains "$list" "reconcile-requests: 0" "the verified requests were not retired: $list"
   pass "reconcile closes a moot call with evidence and keeps an active one open with a note"
+}
+
+# A supervisor that finds a call moot closes it on evidence with no board
+# request; the close is recorded for the return brief, and every other guard
+# still applies.
+test_supervisor_closes_a_moot_call_on_evidence_without_a_board_request() {
+  local home out show line
+  home=$(make_home supervisor-moot-close)
+  line="$home/state/moot-closes/moot-call"
+  tasks_in "$home" add plain-task "Never held" --kind ship --repo sample >/dev/null || fail "fixture: could not add the plain task"
+  run_captain "$home" hold moot-call --title "Release choice" --reason "Ship 0.1.37 (or wait)?" --repo sample >/dev/null \
+    || fail "fixture: could not hold the call"
+  printf '0.1.38 was published,\nso 0.1.37 is moot.\n' > "$home/evidence.txt"
+  : > "$home/empty.txt"
+
+  out=$(run_captain "$home" reconcile close moot-call 2>&1) && fail "a call closed with no evidence file"
+  assert_contains "$out" "--evidence-file is required" "the refusal did not name the missing evidence: $out"
+  run_captain "$home" reconcile close moot-call --evidence-file "$home/empty.txt" >/dev/null 2>&1 \
+    && fail "a call closed on empty evidence"
+  out=$(run_captain "$home" reconcile close plain-task --evidence-file "$home/evidence.txt" 2>&1) \
+    && fail "a task never held for the captain was closed as a moot call"
+  assert_contains "$out" "is not held for the captain" "the refusal did not say the task holds no captain call: $out"
+
+  : > "$home/state/moot-closes"
+  run_captain "$home" reconcile close moot-call --evidence-file "$home/evidence.txt" >/dev/null 2>&1 \
+    && fail "a close that could not be recorded for the return brief succeeded"
+  run_captain "$home" open moot-call || fail "a refused close left the call closed"
+  rm -f "$home/state/moot-closes"
+
+  run_captain "$home" reconcile close moot-call --evidence-file "$home/evidence.txt" >/dev/null \
+    || fail "a moot call could not be closed on evidence without a board request"
+  show=$(tasks_in "$home" show moot-call --full)
+  assert_contains "$show" "state: done" "the moot call did not close"
+  [ "$(printf '%s\n' "$show" | grep -o 'Resolution mode: reconciled' | wc -l | tr -d ' ')" -eq 1 ] \
+    || fail "the retried close did not leave exactly one reconciled record: $show"
+  assert_not_contains "$show" "Captain decision:" "the moot close was recorded as the captain's words"
+  assert_equals "moot-call: Ship 0.1.37 (or wait)? - evidence: 0.1.38 was published, so 0.1.37 is moot." "$(cat "$line")" \
+    "the close did not record the question and its evidence for the return brief"
+
+  rm -f "$line"
+  run_captain "$home" reconcile close moot-call --evidence-file "$home/evidence.txt" >/dev/null \
+    || fail "an exact retry of a finished close failed"
+  [ ! -e "$line" ] || fail "a retry of a finished close would be listed a second time"
+  printf 'other evidence\n' > "$home/other.txt"
+  run_captain "$home" reconcile close moot-call --evidence-file "$home/other.txt" >/dev/null 2>&1 \
+    && fail "different evidence replaced the recorded resolution"
+
+  run_captain "$home" hold answered-call --title "Order" --reason "Which order?" --repo sample >/dev/null \
+    || fail "fixture: could not hold the answered call"
+  printf 'interrupted\n' > "$home/state/moot-closes/answered-call"
+  printf 'Newest first.\n' > "$home/answer.txt"
+  run_captain "$home" answer answered-call --decision-file "$home/answer.txt" >/dev/null || fail "could not answer the call"
+  [ ! -e "$home/state/moot-closes/answered-call" ] || fail "a call the captain answered stayed listed as closed without them"
+  pass "a supervisor closes a moot call on recorded evidence without a board request, and only that close is recorded for the return brief"
 }
 
 test_reconcile_outcomes_retry_partial_failures_once() {
@@ -2950,11 +2999,7 @@ SH
   assert_contains "$show" "state: queued" "a chat reconcile answer closed the call"
   list=$(run_captain "$home" reconcile list)
   assert_contains "$list" "reconcile-requests: 0" "a chat reconcile answer created a board request"
-  printf 'Chat cannot authorize this closure.\n' > "$home/chat-reconcile.txt"
-  if run_captain "$home" reconcile close sample-chat-reconcile \
-    --evidence-file "$home/chat-reconcile.txt" >/dev/null 2>&1; then
-    fail "a chat reconcile answer authorized evidence-backed closure"
-  fi
+  printf 'Keep the current order.\n' > "$home/chat-reconcile.txt"
   run_captain "$home" answer sample-chat-reconcile --decision-file "$home/chat-reconcile.txt" >/dev/null \
     || fail "could not close the chat reconcile fixture normally"
 
@@ -3330,6 +3375,7 @@ test_bound_channel_answers_close_at_answer_time
 test_reconcile_never_closes_through_the_keyed_answer_intake
 test_normal_answers_retire_pending_reconcile_requests
 test_reconcile_closes_with_evidence_or_keeps_the_call_open
+test_supervisor_closes_a_moot_call_on_evidence_without_a_board_request
 test_reconcile_outcomes_retry_partial_failures_once
 test_unbound_source_closes_no_hold
 test_legacy_identities_keep_working
