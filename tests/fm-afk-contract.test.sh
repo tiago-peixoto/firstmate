@@ -714,7 +714,7 @@ SH
     rm -f "$1/state/$2.busy-gen" "$1/state/$2.busy-state"
   }
 
-  idle_worker "$idle" done 'done [at=1]: report written'
+  idle_worker "$idle" finished 'done [at=1]: report written'
   idle_worker "$idle" decision 'needs-decision [at=1]: which option'
   idle_worker "$idle" blocked 'blocked [at=1]: no credential'
   idle_worker "$idle" failed 'failed [at=1]: could not reproduce'
