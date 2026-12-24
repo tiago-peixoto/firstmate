@@ -53,10 +53,9 @@
 #   expected_return: <UTC ISO 8601> | -
 #   reach_channels: none
 #   reach_announced: <the one-sentence reach announcement>
-#   spend_max_concurrent_workers: <n>   without --spend, the ordinary worker
-#                                  records this home already holds at entry,
-#                                  and never fewer than the default
-#                                  (SPEND CAP below)
+#   spend_max_concurrent_workers: <n>   without --spend, the ordinary workers
+#                                  live in this home at entry, and never
+#                                  fewer than the default (SPEND CAP below)
 #   confirmed: <UTC ISO 8601>       when this mandate was recorded; /afk itself
 #   confirmed_epoch: <seconds>        is the go, so no later human step stamps it
 #   mode: quiet                    only on a quiet entry (FM_AFK_MODE=quiet); absent
@@ -104,8 +103,8 @@
 #   fm-afk-contract.sh words [--path <record>]
 #   fm-afk-contract.sh validate [--path <record>]  exit 0 when the record is readable and complete
 #   fm-afk-contract.sh live-workers
-#     Print the ordinary worker count this home holds right now (SPEND CAP
-#     below). Reads no record, so it answers before an entry as well as during
+#     Print the count of ordinary workers live in this home right now (SPEND
+#     CAP below). Reads no record, so it answers before an entry as well as during
 #     one.
 #   fm-afk-contract.sh archive              move the record aside; print its path
 #   fm-afk-contract.sh archived <entered_epoch>   print that archived record's path
@@ -131,11 +130,22 @@
 # both the number written at entry and the counting rule behind it).
 # The cap bounds how many ordinary workers this home runs concurrently while an
 # away record stands; bin/fm-spawn.sh enforces it by refusing a fresh ordinary
-# spawn once the home already holds that many. An ordinary worker record is
-# every state/*.meta whose kind is not secondmate, counted by
-# fm_afk_contract_live_ordinary_workers and exposed as `live-workers`, which is
-# the one implementation both the entry default and that refusal read, so the
-# two can never count differently.
+# spawn once the home already has that many live. An ordinary worker is every
+# state/*.meta whose kind is not secondmate, and it is live unless it is proven
+# idle: a worker that finished, waits on an answer, or is parked on review holds
+# its record until teardown but spends nothing. Proven idle means either a
+# confirmed review park, or both of these agreeing:
+#   - bin/fm-crew-state.sh reads done, parked, paused, blocked, failed, or a
+#     cancelled run, so no validation run is spending for it
+#   - bin/fm-park.sh quiet-check reads the agent itself as idle, with no job of
+#     its own declared running and no instruction waiting in its inbox
+# Anything else counts, including an unreadable or gone endpoint, a harness with
+# no idle signal, and a read that hits its time bound, so doubt refuses a spawn
+# rather than overspending. An idle worker that is answered counts again, and
+# nothing here stops that answer, so live workers can pass the cap that way.
+# fm_afk_contract_live_ordinary_workers, exposed as `live-workers`, is the one
+# implementation both the entry default and that refusal read, so the two can
+# never count differently.
 # Without --spend, entry records the count standing at that moment, so away mode
 # never narrows work already under way; it never records less than
 # FM_AFK_CONTRACT_SPEND_DEFAULT, so an idle home still enters with the ordinary
@@ -162,6 +172,7 @@ FM_AFK_CONTRACT_VERSION=2
 FM_AFK_CONTRACT_READABLE_VERSIONS="1 2"
 FM_AFK_CONTRACT_REACH_ANNOUNCED='No phone channel is configured; anything that needs you waits for your return.'
 FM_AFK_CONTRACT_SPEND_DEFAULT=4
+FM_AFK_CONTRACT_IDLE_READ_SECS=5
 FM_AFK_CONTRACT_QUIET_HOLDS_NOTHING='you are present, so nothing waits for your return: every action you ask for, a local landing or a merge included, proceeds now under ordinary attended authority, and quiet mode changes only which updates reach this conversation.'
 # Generous against the longest legitimate holder, a merge waiting on the forge,
 # so the bound only ever trips on something genuinely wedged.
@@ -186,18 +197,37 @@ fm_afk_contract_present() {  # [state-dir]
   [ -f "$(fm_afk_contract_path "${1:-$FM_AFK_CONTRACT_STATE}")" ]
 }
 
-# The ordinary worker records this home holds right now (the header's SPEND
-# CAP): every state/*.meta whose kind is not secondmate, because a secondmate is
-# a persistent home rather than spend. This is the one implementation of that
-# count, read by the entry default here and by bin/fm-spawn.sh's refusal.
+# Succeeds only when the worker is proven idle (the header's SPEND CAP).
+fm_afk_contract_worker_idle() {  # <state-dir> <task-id>
+  local reading
+  reading=$(FM_STATE_OVERRIDE="$1" FM_CREW_STATE_NO_FORGE=1 fm_run_timed "$FM_AFK_CONTRACT_IDLE_READ_SECS" \
+    "$FM_AFK_CONTRACT_DIR/fm-crew-state.sh" "$2" 2>/dev/null) || return 1
+  case "$reading" in
+    # The confirmed stop retired the agent's busy record, so quiet-check cannot vouch for it.
+    'state: paused · source: review-park '*'; agent stopped, '*) return 0 ;;
+    'state: done '*|'state: parked '*|'state: paused '*|'state: blocked '*|'state: failed '*) ;;
+    'state: unknown · source: run-step · run cancelled'*) ;;
+    *) return 1 ;;
+  esac
+  FM_STATE_OVERRIDE="$1" fm_run_timed "$FM_AFK_CONTRACT_IDLE_READ_SECS" \
+    "$FM_AFK_CONTRACT_DIR/fm-park.sh" quiet-check "$2" >/dev/null 2>&1
+}
+
+# The ordinary workers live in this home right now (the header's SPEND CAP). A
+# secondmate is a persistent home rather than spend. Each worker is read in
+# parallel because bin/fm-spawn.sh counts while holding the task-set lock.
 fm_afk_contract_live_ordinary_workers() {  # [state-dir]
-  local state=${1:-$FM_AFK_CONTRACT_STATE} meta live=0
-  for meta in "$state"/*.meta; do
-    [ -f "$meta" ] || continue
-    [ "$(grep '^kind=' "$meta" 2>/dev/null | tail -1 | cut -d= -f2-)" != secondmate ] || continue
-    live=$((live + 1))
-  done
-  printf '%s\n' "$live"
+  local state=${1:-$FM_AFK_CONTRACT_STATE} meta id live
+  live=$(
+    for meta in "$state"/*.meta; do
+      [ -f "$meta" ] || continue
+      [ "$(grep '^kind=' "$meta" 2>/dev/null | tail -1 | cut -d= -f2-)" != secondmate ] || continue
+      id=${meta##*/}
+      { fm_afk_contract_worker_idle "$state" "${id%.meta}" </dev/null || echo live; } &
+    done
+    wait
+  )
+  printf '%s\n' "$(printf '%s' "$live" | grep -c live)"
 }
 
 # The cap to record when the captain gave no --spend: the count standing at
