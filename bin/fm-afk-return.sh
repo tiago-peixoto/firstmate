@@ -24,6 +24,9 @@
 # marker the branch prompt in bin/fm-branch-prompt.sh requires), then what is
 # waiting on the captain (followed, with the opt-in config/return-signin-check
 # flag, by each dispatch provider quota-axi reports signed out),
+# then every captain call closed as moot on evidence without the captain since
+# the last return (the lines `reconcile close` in bin/fm-captain-hold.sh leaves
+# in state/moot-closes/, removed once catch-up clears),
 # then what was tried and failed or could not be fixed (a supervision-host
 # latch or engine errors inside the window lead it), then landed work whose
 # task record is still live (the recorded PR carries the
@@ -558,6 +561,7 @@ AWAY_ACTION_MARKER='per your away instructions:'
 MANDATE_COUNT=0
 HELD_READ_FAILED=0
 HELD_READ_PATH=
+MOOT_LISTED=()
 render_words_record() {  # <record> [superseded-time]
   local record=$1 superseded=${2:-} words
   if ! words=$("$CONTRACT" words --path "$record"; rc=$?; printf x; exit "$rc"); then
@@ -713,7 +717,24 @@ EOF
   [ "$count" -gt 0 ] || printf '  (nothing)\n'
   render_worker_signins
 
-  # 4. tried and failed, or could not be fixed.
+  # 4. closed without the captain.
+  printf 'Closed without you, on evidence:\n'
+  MOOT_LISTED=()
+  count=0
+  for record in "$STATE"/moot-closes/*; do
+    [ -f "$record" ] || continue
+    # A close that failed midway left its line, but the call is still open.
+    "$SCRIPT_DIR/fm-captain-hold.sh" open "${record##*/}" >/dev/null 2>&1
+    case $? in
+      0) continue ;;
+      1) sed 's/^/  - /' "$record" && MOOT_LISTED+=("$record") ;;
+      *) printf '  %s: cannot tell whether it closed; listed again next return\n' "${record##*/}" ;;
+    esac
+    count=$((count + 1))
+  done
+  [ "$count" -gt 0 ] || printf '  (nothing)\n'
+
+  # 5. tried and failed, or could not be fixed.
   printf 'Tried and failed, or could not be fixed:\n'
   count=0
   while IFS="$(printf '\t')" read -r tag kind text; do
@@ -738,7 +759,7 @@ EOF
   done
   [ "$count" -gt 0 ] || printf '  (nothing)\n'
 
-  # 5. landed, cleanup due: finished work whose task record is still live.
+  # 6. landed, cleanup due: finished work whose task record is still live.
   # Listing it keeps a landed task that remains live past the return from being
   # overlooked. The cleanup itself is ordinary fleet work and waits for the gate.
   printf 'Landed, cleanup due:\n'
@@ -752,7 +773,7 @@ $(scan_landed_awaiting_cleanup)
 EOF
   [ "$count" -gt 0 ] || printf '  (nothing)\n'
 
-  # 6. handled while away. Every outcome the away session recorded in the
+  # 7. handled while away. Every outcome the away session recorded in the
   # store during the window counts as handled. On Pi the supervision branch,
   # and on a home that runs it the supervision host (docs/supervision-host.md), took
   # every safe actionable wake it could while main was parked; wakes it
@@ -778,7 +799,7 @@ EOF
     printf '  (no routine outcomes recorded in the store for this window)\n'
   fi
 
-  # 7. cost.
+  # 8. cost.
   live=0
   for meta in "$STATE"/*.meta; do [ -f "$meta" ] && live=$((live + 1)); done
   printf 'Cost: %s supervision outcome(s) recorded (%s routine, %s captain); %s task(s) live at return.\n' \
@@ -1019,6 +1040,7 @@ EOF
   fi
 
   rm -f "$GATE"
+  [ "${#MOOT_LISTED[@]}" -eq 0 ] || rm -f -- "${MOOT_LISTED[@]}"
   clear_delivery_artifacts
   rm -f "$evidence" "$blockers" "$drain_err"
   printf 'fm-afk-return: catch-up clear; ordinary captain work may proceed\n'

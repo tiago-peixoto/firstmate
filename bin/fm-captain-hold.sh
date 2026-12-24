@@ -167,13 +167,17 @@
 # <task-id>` is the same scope `answers --for` applies: a task not held with
 # `--origin <task-id>` is reported as `refused:` and files no request.
 #
-# `reconcile` is the verify-then-decide half. Both outcomes require the pending
-# request created by the captain's board selection. `close` is the moot outcome:
+# `reconcile` is the verify-then-decide half. `close` is the moot outcome:
 # it requires the evidence that made the call moot, writes a `reconciled` resolution record
 # under a `Reconciliation evidence:` label so it can never read as the
-# captain's words, and closes the task. `note` is the still-active outcome: it
-# appends one dated `Captain hold reconciled:` note and leaves the hold in
-# place. A normal answer also retires the request because the call is settled.
+# captain's words, and closes the task. It works on any open captain call. With
+# no pending request from the captain's board, the captain did not ask for the
+# close, so it first records one line in `state/moot-closes/<task-id>`, which the
+# next return brief (bin/fm-afk-return.sh) lists and then removes; a close that
+# cannot record that line is refused. `note` is the still-active outcome: it
+# requires the pending board request, appends one dated `Captain hold
+# reconciled:` note and leaves the hold in place. A normal answer also retires
+# the request because the call is settled.
 # `list` is the read-only enumeration.
 # docs/captain-hold-lifecycle.md owns the semantics.
 #
@@ -1624,6 +1628,10 @@ command_hold() {
 # Successful closure removes the stamp to restore resolution-first ordering.
 write_resolution_record() {  # <task-id> <mode> <shown-body>
   local id=$1 mode=$2 body=$3 new_body tmp hold_set
+  # A moot close that failed midway may have left its line; this outcome replaces it.
+  if [ "$mode" != reconciled ]; then
+    rm -f -- "$MOOT_CLOSE_DIR/$id" || fail "could not remove the interrupted moot close of $id"
+  fi
   new_body=$(resolution_block "$mode")
   body=$(decode_shown_value "$body") \
     || fail "could not decode the existing body for $id"
@@ -2126,6 +2134,7 @@ command_answers() {
 RECONCILE_DIR="$STATE/reconcile-requests"
 RECONCILE_SCHEMA=fm-reconcile-request.v1
 RECONCILE_VALUE=reconcile
+MOOT_CLOSE_DIR="$STATE/moot-closes"
 
 reconcile_request_path() { printf '%s/%s.request\n' "$RECONCILE_DIR" "$1"; }
 
@@ -2421,10 +2430,26 @@ reconcile_list() {
   printf 'reconcile-requests: %s\n' "$count"
 }
 
+# One line per task: the question that was held, then the evidence.
+moot_close_record() {  # <task-id> <shown-task>
+  local id=$1 show=$2 reason tmp
+  show=$(printf '%s\n' "$show" | fm_hold_reason_decode_stream toon) || return 1
+  reason=$(show_field_value "$show" hold_reason)
+  (umask 077; mkdir -p "$MOOT_CLOSE_DIR") || return 1
+  tmp=$(umask 077; mktemp "$MOOT_CLOSE_DIR/.moot.XXXXXX") || return 1
+  if printf '%s: %s - evidence: %s\n' "$id" "$(fm_parent_channel_clean_note "$reason")" \
+      "$(fm_parent_channel_clean_note "$DECISION_TEXT")" > "$tmp" \
+    && mv -f -- "$tmp" "$MOOT_CLOSE_DIR/$id"; then
+    return 0
+  fi
+  rm -f -- "$tmp"
+  return 1
+}
+
 # The moot outcome. The evidence is what closes the call, and the `reconciled`
 # resolution mode is what keeps the record from claiming the captain answered.
 reconcile_close() {
-  local id=${1:-} evidence_file='' show state hold_kind body occurrence recorded_mode
+  local id=${1:-} evidence_file='' show state hold_kind body occurrence recorded_mode requested=1
   [ "$#" -ge 1 ] || { usage >&2; exit 2; }
   shift
   while [ "$#" -gt 0 ]; do
@@ -2438,8 +2463,7 @@ reconcile_close() {
   [ -n "$evidence_file" ] || fail "--evidence-file is required; a moot call closes on evidence, never on assertion"
   load_decision "$evidence_file"
   acquire_task_control_lock "$id"
-  reconcile_request_read "$id" \
-    || fail "task $id has no pending board-created reconcile request"
+  reconcile_request_read "$id" || requested=0
   require_tasks_axi
   task_show_or_fail "$id" "captain-held task $id is absent from this home's configured backlog (data directory $DATA)"
   state=$(show_field "$show" state)
@@ -2474,6 +2498,11 @@ reconcile_close() {
     occurrence=$(resolution_record_count "$body")
   else
     write_resolution_record "$id" reconciled "$body"
+  fi
+  # Before the close: a retry of a finished close must not list it again.
+  if [ "$requested" = 0 ]; then
+    moot_close_record "$id" "$show" \
+      || fail "task $id stays held: could not record the close for the next return brief"
   fi
   close_answered "$id" 0 || fail "could not close reconciled captain-held task $id"
   remove_interrupted_answer_stamp "$id"

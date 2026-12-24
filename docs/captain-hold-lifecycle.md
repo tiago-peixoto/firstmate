@@ -41,7 +41,7 @@ It never reads report bodies, review artifacts, terminal output, or chat.
 | `answers` | Channel-agnostic entry point for keyed answers. | [Answer-time resolution](#answer-time-resolution) |
 | `bind`, `unbind`, `binding` | Record that a captured-answer source feeds the keyed-answer intake. | [Source bindings](#source-bindings) |
 | `reconcile-requests` | Internal intake that records a reconcile request from a board selection. | [Reconcile](#reconcile-re-check-reality-never-a-blind-close) |
-| `reconcile close`, `reconcile note`, `reconcile list` | Retire or list pending reconcile requests. | [Verifying and retiring a request](#verifying-and-retiring-a-request) |
+| `reconcile close`, `reconcile note`, `reconcile list` | Close a moot call on evidence, keep an active one open with a note, or list pending reconcile requests. | [Verifying and retiring a request](#verifying-and-retiring-a-request) |
 | `diverged` | Read-only report of a call whose two records disagree. | [Record divergence](#record-divergence) |
 | `present`, `calls` | Read-only context before asking a call again, and the one-line-per-call index the drain and the away-return brief print. | [`bin/fm-captain-hold.sh`](../bin/fm-captain-hold.sh) header |
 | `pr-policy`, `settle-pr` | Declare and apply opt-in forge settlement. | [PR settlement](#pr-settlement) |
@@ -342,13 +342,18 @@ The binding-checked `reconcile-requests` command is that internal intake rather 
 
 ### Verifying and retiring a request
 
-Verification retires a request through one of two outcomes.
-Each outcome requires both the pending board-created request and the operator input that supports its claim:
+Verification ends in one of two outcomes, and each retires the pending request.
+Each outcome requires the operator input that supports its claim:
 
 - `reconcile close <task-id> --evidence-file <path>` is the moot outcome.
   It writes a resolution record whose mode is `reconciled` and whose body is the supplied EVIDENCE under a `Reconciliation evidence:` label, then closes the task.
   The distinct mode and label are what keep the record honest: it says the call dissolved against verified evidence, and it never claims the captain answered.
-- `reconcile note <task-id> --note-file <path>` is the still-active outcome.
+  A supervisor that finds an open call moot uses it without a board request.
+  The captain did not ask for that close, so the next return brief lists it under "Closed without you, on evidence" with the held question and the evidence.
+  The list line is recorded in `state/moot-closes/` before the call closes and stays there until a return's catch-up clears; when it cannot be written, the call stays open.
+  A close the captain requested from the board is not listed.
+  Each home's return brief lists only that home's own closes; a secondmate home still publishes the `reconciled` resolution to its parent.
+- `reconcile note <task-id> --note-file <path>` is the still-active outcome, and it requires the pending board-created request.
   It appends one dated `Captain hold reconciled:` note to the task body, leaves the hold in place, and retires the request.
   The call stays the captain's, now carrying what the re-check found.
   A marker bound to the request timestamp, provenance, and note digest lets a matching retry finish retirement without appending again.
@@ -665,7 +670,8 @@ It also proves the two verification outcomes:
 
 Around those outcomes, it proves:
 
-- Both outcomes refuse without a pending board request.
+- A close without a pending board request still requires evidence and an open captain call, and leaves one line for the return brief; a board-requested close leaves none.
+- A note refuses without a pending board request.
 - Each durable mutation applies only once across close, probe, and request-retirement failures.
 - A later distinct request with the same note still appends its own dated record.
 - Every failed retirement is surfaced with its pending request retained.
