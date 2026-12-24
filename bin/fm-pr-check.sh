@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Record a PR-ready task: store one validated canonical pr=<url> and the forge's
 # exact pr_head=<sha> when available, then atomically arm a static merge poll.
-# The poll also wakes when a ready pull request or merge request degrades
-# after its ready report - a failing check on GitHub, a failed head pipeline
-# on GitLab (the readable trace of a merge train dropping the merge request) -
+# The poll also wakes once per head when a GitHub pull request's reported
+# checks have all passed, and, with config/pr-degraded-watch, when a ready pull
+# request or merge request degrades after its ready report - a failing check on
+# GitHub, a failed head pipeline on GitLab (the readable trace of a merge train dropping the merge request) -
 # one wake per head/pipeline transition naming the failed jobs, the forge's
 # failure reasons, and the pipeline or check URL, so the worker can be steered
 # to fix it; the merged wake itself is unchanged.
@@ -575,6 +576,11 @@ if [ -n "${BASELINE_BACKUP:-}" ]; then
   if [ -n "$BASELINE_DEGRADED" ]; then
     fm_pr_poll_degraded_mark_notified "$STATE" "$ID" \
       "$PROVIDER" "$HOST" "$PROJECT_PATH" "$NUMBER" "$BASELINE_DEGRADED" || baseline_failure
+  elif fm_pr_poll_degraded_already_notified "$BASELINE_BACKUP" "$ID" \
+      "$PROVIDER" "$HOST" "$PROJECT_PATH" "$NUMBER" "green=$PR_HEAD"; then
+    # Re-arming the same head must not repeat a green wake already delivered.
+    fm_pr_poll_degraded_mark_notified "$STATE" "$ID" \
+      "$PROVIDER" "$HOST" "$PROJECT_PATH" "$NUMBER" "green=$PR_HEAD" || baseline_failure
   else
     rm -f -- "$STATE/$ID.pr-poll-degraded" || baseline_failure
   fi

@@ -158,11 +158,11 @@ case "${1:-} ${2:-}" in
             # The static PR poll's combined read: it applies its own filter
             # with the real jq, so the fixture's state and rollup are what a
             # case controls and the filter's verdict is what the poll sees.
-            [ "${FM_TEST_GH_FAIL:-0}" = 0 ] || exit 1
+            [ "${FM_TEST_GH_FAIL:-0}" = 0 ] && [ "${FM_TEST_GH_ROLLUP_FAIL:-0}" = 0 ] || exit 1
             [ -z "${FM_TEST_GH_STATE_STARTED:-}" ] || : > "$FM_TEST_GH_STATE_STARTED"
             [ "${FM_TEST_GH_SLEEP:-0}" = 0 ] || sleep "$FM_TEST_GH_SLEEP"
             [ -n "${FM_TEST_JQ:-}" ] || exit 1
-            rollup=${FM_TEST_GH_ROLLUP:-'[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]'}
+            rollup=${FM_TEST_GH_ROLLUP:-'[{"__typename":"CheckRun","name":"ci","status":"IN_PROGRESS","conclusion":null}]'}
             printf '%s' "{\"state\":\"${FM_TEST_GH_POLL_STATE:-${FM_TEST_GH_STATE:-OPEN}}\",\"headRefOid\":\"${FM_TEST_GH_HEAD:-0123456789abcdef0123456789abcdef01234567}\",\"statusCheckRollup\":$rollup}" \
               | "$FM_TEST_JQ" -r "${@: -1}"
             ;;
@@ -2066,9 +2066,8 @@ test_degraded_watch_opt_in_absent_preserves_merged_only_behavior() {
   : > "$dir/gh.log"
   out=$(FM_TEST_GH_ROLLUP='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]' run_poll "$dir")
   [ -z "$out" ] || fail "flag-absent GitHub poll emitted a degraded line"
-  grep -qF 'pr view https://github.com/o/r/pull/1 --json state' "$dir/gh.log" \
-    || fail "flag-absent GitHub poll did not use the merged-only query"
-  ! grep -q 'statusCheckRollup' "$dir/gh.log" || fail "flag-absent GitHub poll requested rollup data"
+  out=$(FM_TEST_GH_ROLLUP_FAIL=1 FM_TEST_GH_STATE=MERGED run_poll "$dir")
+  [ "$out" = merged ] || fail "flag-absent GitHub poll lost the merge when the checks were unreadable: $out"
 
   rm -f "$state/task-a.check.sh" "$state/task-a.pr-poll"
   write_poll_meta "$state" task-a "$url"
@@ -2081,7 +2080,6 @@ test_degraded_watch_opt_in_absent_preserves_merged_only_behavior() {
     run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/github-watch.out" 2> "$dir/github-watch.err" \
     || fail "flag-absent GitHub watcher failed: $(cat "$dir/github-watch.err")"
   ! grep -q 'degraded after ready' "$dir/github-watch.out" || fail "flag-absent GitHub watcher woke on degradation"
-  ! grep -q 'statusCheckRollup' "$dir/gh.log" || fail "flag-absent GitHub watcher made an extra rollup read"
 
   dir=$(make_case degraded-opt-in-absent-gitlab)
   state="$dir/home/state"
@@ -2217,15 +2215,27 @@ test_github_degraded_poll() {
   [ "$out" = 'degraded head=0123456789abcdef0123456789abcdef01234567 jobs=ci:FAILURE,lint:TIMED_OUT url=https://ci.example/run/1' ] \
     || fail "GitHub poll did not name every failing check and the first check's URL: $out"
 
-  # A pending, skipped, or green rollup, an unreadable head, and a gh failure
-  # all stay silent; a merged or closed pull request reports only that.
+  # Only a rollup whose every current check passed is green, including one
+  # whose cancelled run a later passing run of the same check replaced.
   for rollup in \
     '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]' \
+    '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SKIPPED"},{"__typename":"StatusContext","context":"ext","state":"SUCCESS"}]' \
+    '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"CANCELLED","startedAt":"2026-12-24T10:00:00Z"},{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-24T10:05:00Z"}]'; do
+    out=$(FM_TEST_GH_ROLLUP="$rollup" run_poll "$dir")
+    [ "$out" = 'green head=0123456789abcdef0123456789abcdef01234567' ] \
+      || fail "GitHub poll did not report green for $rollup: $out"
+  done
+  # A pending or empty rollup, a check whose passing run is the older one, an
+  # unreadable head, and a gh failure all stay silent; a merged or closed pull
+  # request reports only that.
+  for rollup in \
     '[{"__typename":"CheckRun","name":"ci","status":"IN_PROGRESS","conclusion":null}]' \
-    '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SKIPPED"}]' \
+    '[{"__typename":"CheckRun","name":"lint","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"CheckRun","name":"ci","status":"QUEUED","conclusion":null}]' \
+    '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"},{"__typename":"StatusContext","context":"ext","state":"PENDING"}]' \
+    '[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-24T10:00:00Z"},{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"CANCELLED","startedAt":"2026-12-24T10:05:00Z"}]' \
     '[]'; do
     out=$(FM_TEST_GH_ROLLUP="$rollup" run_poll "$dir")
-    [ -z "$out" ] || fail "GitHub poll emitted for a non-failing rollup $rollup"
+    [ -z "$out" ] || fail "GitHub poll emitted for a rollup that is neither green nor failing $rollup: $out"
   done
   out=$(FM_TEST_GH_POLL_STATE=MERGED FM_TEST_GH_ROLLUP='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]' run_poll "$dir")
   [ "$out" = merged ] || fail "GitHub poll did not keep the merged wake unchanged"
@@ -2235,7 +2245,48 @@ test_github_degraded_poll() {
   [ -z "$out" ] || fail "GitHub poll emitted a degraded line for an unreadable head"
   out=$(FM_TEST_GH_FAIL=1 run_poll "$dir")
   [ -z "$out" ] || fail "GitHub poll emitted after a gh failure"
-  pass "GitHub poll emits one degraded line per failing rollup and stays silent otherwise"
+  pass "GitHub poll emits one green or degraded line per settled rollup and stays silent otherwise"
+}
+
+test_pending_checks_turning_green_wake_once() {
+  local dir state url pending failing green head new_head step rollup want rc
+  dir=$(make_case green-wake)
+  state="$dir/home/state"
+  url=https://github.com/o/r/pull/1
+  head=0123456789abcdef0123456789abcdef01234567
+  new_head=fedcba9876543210fedcba9876543210fedcba98
+  pending='[{"__typename":"CheckRun","name":"ci","status":"IN_PROGRESS","conclusion":null}]'
+  failing='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]'
+  green='[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]'
+  rm -f "$dir/home/config/pr-degraded-watch"
+  write_task_meta "$dir" task-a
+  FM_TEST_GH_ROLLUP="$pending" run_check_entry "$dir" task-a "$url" >/dev/null 2> "$dir/register.err" \
+    || fail "could not arm the poll on a pending PR: $(cat "$dir/register.err")"
+
+  # Each step is one check sweep: name, rollup, head, and the wakes it owes.
+  for step in "pending|$head|0" "failing|$head|0" "green|$head|1" "green|$head|0" "green|$new_head|1"; do
+    IFS='|' read -r rollup head want <<< "$step"
+    rm -f "$state/.last-check"
+    rc=0
+    FM_TEST_WATCH_STOP_WHEN="$state/.last-check" FM_TEST_GH_ROLLUP="${!rollup}" FM_TEST_GH_HEAD="$head" \
+      run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch.out" 2> "$dir/watch.err" || rc=$?
+    [ "$rc" -eq "$((want ? 0 : 124))" ] || fail "sweep '$step' ended with rc=$rc: $(cat "$dir/watch.out" "$dir/watch.err")"
+    [ "$(grep -c "^check: PR $url checks green: green head=$head\$" "$dir/watch.out")" -eq "$want" ] \
+      || fail "sweep '$step' did not produce $want green wakes: $(cat "$dir/watch.out")"
+    [ "$(cat "$state/.wake-queue" 2>/dev/null | grep -c "PR $url checks green")" -eq "$want" ] \
+      || fail "sweep '$step' did not queue $want green wakes"
+    ack_watcher_cycle "$state" || fail "sweep '$step' acknowledgement failed"
+  done
+
+  : > "$dir/home/config/pr-degraded-watch"
+  FM_TEST_GH_ROLLUP="$green" FM_TEST_GH_HEAD="$new_head" run_check_entry "$dir" task-a "$url" >/dev/null 2> "$dir/register.err" \
+    || fail "could not re-arm the green PR: $(cat "$dir/register.err")"
+  rm -f "$state/.last-check"
+  rc=0
+  FM_TEST_WATCH_STOP_WHEN="$state/.last-check" FM_TEST_GH_ROLLUP="$green" FM_TEST_GH_HEAD="$new_head" \
+    run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch.out" 2> "$dir/watch.err" || rc=$?
+  [ "$rc" -eq 124 ] || fail "re-arming an already woken green head woke again: $(cat "$dir/watch.out" "$dir/watch.err")"
+  pass "pending checks turning green wake once per head, while pending and failing checks stay silent"
 }
 
 test_degraded_poll_wakes_once_per_transition() {
@@ -5864,6 +5915,7 @@ test_degraded_watch_opt_in_absent_preserves_merged_only_behavior
 test_degraded_watch_flag_refreshes_each_sweep
 test_degraded_watch_flag_in_an_overridden_home
 test_github_degraded_poll
+test_pending_checks_turning_green_wake_once
 test_degraded_poll_wakes_once_per_transition
 test_degraded_wake_survives_an_unsaved_marker
 test_rearm_failure_after_partial_publish_restores_watch_identities

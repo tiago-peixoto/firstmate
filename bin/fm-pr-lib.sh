@@ -1827,7 +1827,9 @@ fm_pr_poll_merge_notified_remove() {  # <state> <id>
   rm -f -- "$marker"
 }
 
-# --- degraded ready-PR marker -------------------------------------------------
+# --- green and degraded PR marker ---------------------------------------------
+# A GitHub PR whose reported checks have all passed wakes once per head, as
+# identity green=<head>.
 # A ready PR/MR that degraded after its ready report - GitHub required checks
 # turning failing, GitLab leaving an active merge train or a failing head
 # pipeline - wakes once per observed head/pipeline identity. The marker below
@@ -1840,8 +1842,8 @@ fm_pr_poll_degraded_identity_valid() {  # <identity>
   local identity=${1-} value
   local LC_ALL=C
   case $identity in
-    head=*)
-      value=${identity#head=}
+    head=*|green=*)
+      value=${identity#*=}
       [ "${#value}" -eq 40 ] || return 1
       case $value in
         *[!0-9a-f]*) return 1 ;;
