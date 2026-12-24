@@ -1131,7 +1131,8 @@ The flag takes effect at the next check sweep, and is a home-local preference th
 
 The optional local, gitignored `config/pr-degraded-watch` presence flag opts this home into waking once when a ready PR or MR degrades, including a GitHub failing check, a GitLab failed pipeline, or a merge-train drop.
 With the flag present, registration records a degraded/train baseline and each poll checks those states; repeated reports of the same transition remain silent.
-Without the flag, registration performs no baseline read, polls make no GitHub rollup or GitLab JSON, pipeline, or train reads, and the watcher ignores `degraded` and `ontrain` results while retaining the existing merged-PR wake.
+Without the flag, registration performs no baseline read, polls make no GitLab JSON, pipeline, or train reads, and the watcher ignores `degraded` and `ontrain` results while retaining the merged-PR wake.
+With or without the flag, a GitHub poll wakes once per latest commit when every reported check on an open PR has passed; it does not check approval, conflicts, or required checks that never reported, which `bin/fm-pr-merge.sh` still verifies.
 The flag is home-local, is not inherited by secondmate homes, and takes effect on the next check sweep.
 
 ## Treehouse pool report (config/treehouse-pool-report)
