@@ -6266,6 +6266,7 @@ test_status_archive_opt_in() {
     write_meta "$case_dir" local-only ship
     printf 'working: started\nneeds-decision [key=choice]: choose\nresolved [key=choice]: chosen\ndone: complete\n' > "$case_dir/state/task-x1.status"
     printf 'marker\n' > "$case_dir/state/.paused-overdue-task-x1"
+    printf 'marker\n' > "$case_dir/state/.working-nudged-task-x1"
     cp "$case_dir/state/task-x1.status" "$case_dir/expected"
     mkdir -p "$case_dir/data/old"
     printf 'old archive\n' > "$case_dir/data/old/status.log"
@@ -6276,6 +6277,7 @@ test_status_archive_opt_in() {
     expect_code 0 "$rc" "status archive $mode teardown"
     assert_absent "$case_dir/state/task-x1.status" "live status survived teardown"
     assert_absent "$case_dir/state/.paused-overdue-task-x1" "overdue marker survived task teardown"
+    assert_absent "$case_dir/state/.working-nudged-task-x1" "nudge marker survived task teardown"
     if [ "$mode" = on ]; then
       cmp -s "$case_dir/expected" "$case_dir/data/task-x1/status.log" || fail "opt-in archive lost history"
     else

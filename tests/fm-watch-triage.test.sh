@@ -2332,13 +2332,15 @@ test_terminal_stale_surfaced() {
 # record, and every redraw of that idle pane is a new hash. Each new hash used
 # to re-enter the terminal path and alarm the same finished record again, so a
 # handful of finished lanes raised the stuck-worker alarm every few minutes.
-# The first sight of the record still alarms; a later new hash of the SAME
-# record is absorbed with a visible log line - and only when every signal of
-# the finished-and-parked shape holds (a confirmed terminal record, an exact
+# A `done:` line already woke the supervisor through the signal scan, so even the
+# first sight of its idle pane is absorbed; a `failed:` one alarms once. Later
+# hashes of the SAME record are absorbed with a visible log line - and only when
+# every signal of the finished-and-parked shape holds (a confirmed terminal record, an exact
 # idle busy-state verdict, no open decision or blocker, no visible background
 # work), which the wedge and refusal cases below pin.
-# Runs one lane through a first sight (always alarms) and then a redraw, and
-# reports whether the redraw alarmed: 0 alarmed, 1 absorbed. <harness> is
+# Runs one lane through a first sight and then a redraw, reports whether the
+# redraw alarmed (0 alarmed, 1 absorbed), and leaves the first sight's own
+# outcome, alarmed or absorbed, in FINISHED_PARKED_FIRST. <harness> is
 # recorded in the lane's meta; pi and claude lanes also get the settled idle
 # record their own adapter writes at turn end (pi-ext agent_settled, claude-hook
 # Stop), while grok and an empty harness leave the lane with no busy-state
@@ -2353,10 +2355,7 @@ finished_parked_redraw_alarms() {  # <case> <status-line> <crew-state> <redraw-c
   local name=$1 status_line=$2 verdict=$3 redraw=$4 harness=$5 steer=${6-} dir state fakebin out capture_file window key pid rc gen source
   dir=$(make_case "$name"); state="$dir/state"; fakebin="$dir/fakebin"
   out="$dir/watch.out"; capture_file="$dir/pane.txt"
-  # The bound is opt-in: the case enables config/finished-parked-stale-bound
-  # unless FINISHED_PARKED_SWITCH=off.
   mkdir -p "$dir/config"
-  [ "${FINISHED_PARKED_SWITCH:-on}" = off ] || : > "$dir/config/finished-parked-stale-bound"
   window="test:fm-parked"
   printf 'finished, sitting at the prompt' > "$capture_file"
   printf 'window=%s\nkind=%s\n' "$window" "${FINISHED_PARKED_KIND:-ship}" > "$state/parked.meta"
@@ -2373,15 +2372,28 @@ finished_parked_redraw_alarms() {  # <case> <status-line> <crew-state> <redraw-c
   fi
   printf '%s\n' "$status_line" > "$state/parked.status"
   printf '%s' "$(seen_sig "$state/parked.status")" > "$state/.seen-parked_status"
+  if [ -n "${FINISHED_PARKED_LATE_STEER:-}" ]; then
+    backdate "$state/parked.status" 60
+    printf '%s' "$(seen_sig "$state/parked.status")" > "$state/.seen-parked_status"
+    mkdir -p "$state/parked.inbox/handled"
+    printf 'now validate it\n' > "$state/parked.inbox/handled/1.msg"
+  fi
   key=$(watch_window_key "$window")
   printf '%s' "$(hash_text "$(cat "$capture_file")")" > "$state/.hash-$key"
   printf '1\n' > "$state/.count-$key"
   watch_bg "$state" "$fakebin" "$out" env FM_CONFIG_OVERRIDE="$dir/config" FM_FAKE_TMUX_WINDOW="$window" FM_FAKE_TMUX_CAPTURE="$capture_file" \
     FM_FAKE_CREW_STATE="$verdict"
   pid=$!
-  wait_for_exit "$pid" 100 || { reap "$pid"; fail "$name: the first sight of a terminal record did not alarm"; }
-  grep -F "stale: $window" "$out" >/dev/null || fail "$name: the first sight did not print a stale wake: $(cat "$out")"
-  ack_stopped_cycle "$state" || fail "$name: could not acknowledge the first-sight wake"
+  if wait_poll_cycle "$state" "$pid"; then
+    reap "$pid"
+    [ ! -s "$state/.wake-queue" ] || fail "$name: a first sight with no printed wake still queued one"
+    ack_stopped_cycle "$state" || fail "$name: could not acknowledge the first-sight stop"
+    FINISHED_PARKED_FIRST=absorbed
+  else
+    grep -F "stale: $window" "$out" >/dev/null || fail "$name: the first sight exited without a stale wake: $(cat "$out")"
+    ack_stopped_cycle "$state" || fail "$name: could not acknowledge the first-sight wake"
+    FINISHED_PARKED_FIRST=alarmed
+  fi
   touch "$state/.last-check" "$state/.last-heartbeat"
 
   if [ "$steer" = unseen ]; then
@@ -2446,11 +2458,13 @@ test_finished_parked_redraw_absorbed() {
       'state: done · source: status-log · ready in branch fm/parked' "$redraw" "$harness"; then
       fail "a finished-and-parked $harness lane alarmed again on a redraw of the same ready report"
     fi
+    [ "$FINISHED_PARKED_FIRST" = absorbed ] \
+      || fail "a done $harness lane whose ready report was already delivered woke the supervisor for its idle pane"
     state=$FINISHED_PARKED_CASE_STATE
     [ "$(grep -c -F "absorbed stale (finished and parked: crew state done from status-log, busy-state idle " \
-      "$state/.watch-triage.log")" = 1 ] \
-      || fail "the absorbed $harness redraw left no single finished-and-parked log line: $(cat "$state/.watch-triage.log" 2>/dev/null)"
-    grep -F "no open decision or blocker, no visible background work, first sight of this record already surfaced): test:fm-parked" \
+      "$state/.watch-triage.log")" = 2 ] \
+      || fail "the absorbed $harness first sight and redraw did not leave one finished-and-parked log line each: $(cat "$state/.watch-triage.log" 2>/dev/null)"
+    grep -F "no open decision or blocker, no visible background work, this record already surfaced): test:fm-parked" \
       "$state/.watch-triage.log" >/dev/null \
       || fail "the absorbed $harness redraw did not name its evidence: $(cat "$state/.watch-triage.log" 2>/dev/null)"
   done
@@ -2462,27 +2476,8 @@ test_finished_parked_redraw_absorbed() {
     'state: failed · source: status-log · cannot reproduce the bug on main' "$redraw" claude; then
     fail "a lane parked on its own failed: verdict alarmed again on a redraw"
   fi
-  pass "a finished-and-parked lane alarms once per record on any harness, then a redraw is absorbed with a visible log line"
-}
-
-test_finished_parked_is_off_without_the_switch() {
-  local harness redraw
-  redraw="$TMP_ROOT/finished-parked-off-redraw.txt"
-  printf 'finished, sitting at the prompt (redrawn)' > "$redraw"
-  # Without config/finished-parked-stale-bound the redraw of a finished, idle
-  # lane alarms again on every harness, exactly as before the bound existed;
-  # the identical case with the switch present is absorbed (the test above).
-  for harness in pi claude grok ''; do
-    if FINISHED_PARKED_SWITCH=off finished_parked_redraw_alarms "finished-parked-off-${harness:-none}" 'done: ready in branch fm/parked' \
-      'state: done · source: status-log · ready report accepted' "$redraw" "$harness"; then
-      :
-    else
-      fail "finished-parked off ($harness): the redraw was absorbed without the switch"
-    fi
-    ! grep -F "absorbed stale (finished and parked" "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null 2>&1 \
-      || fail "finished-parked off ($harness): the triage log recorded a parked absorb without the switch"
-  done
-  pass "finished-parked: without config/finished-parked-stale-bound a redraw alarms as before"
+  [ "$FINISHED_PARKED_FIRST" = alarmed ] || fail "a lane parked on its own failed: verdict never alarmed"
+  pass "a done and parked lane raises no stale wake, a failed one raises one, and each absorb leaves a visible log line"
 }
 
 test_finished_parked_wedges_still_alarm() {
@@ -2522,6 +2517,12 @@ test_finished_parked_wedges_still_alarm() {
   finished_parked_redraw_alarms wedge-unseen-turn 'done: ready in branch fm/parked' \
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" claude unseen \
     || fail "a finished lane that ran a turn no poll saw busy stopped alarming on a redraw"
+  # A steer that arrived after the ready report gave the lane new work, so its
+  # idle pane is no longer explained by that report.
+  FINISHED_PARKED_LATE_STEER=1 finished_parked_redraw_alarms wedge-late-steer 'done: ready in branch fm/parked' \
+    'state: done · source: status-log · ready in branch fm/parked' "$redraw" claude || true
+  [ "$FINISHED_PARKED_FIRST" = alarmed ] \
+    || fail "a finished lane that was given new work and went quiet never alarmed"
   pass "finished-and-parked exemption leaves failed and parked runs, refused reports, and later turns alarming"
 }
 
@@ -2568,6 +2569,7 @@ test_finished_parked_refusals_name_their_signal() {
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" '' \
     || fail "a done lane with no recognised idle verdict stopped alarming on a redraw"
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" 'idle pane: busy-state verdict is unknown missing'
+  [ "$FINISHED_PARKED_FIRST" = alarmed ] || fail "a done lane with no recognised idle verdict never alarmed"
   pass "finished-and-parked exemption is refused, with the refusing signal logged, for open decisions, blockers, background work, and unrecognised verdicts"
 }
 
@@ -4183,7 +4185,6 @@ fm_test_run \
   test_permission_recovery_surfaces_preserved_status \
   test_terminal_stale_surfaced \
   test_finished_parked_redraw_absorbed \
-  test_finished_parked_is_off_without_the_switch \
   test_finished_parked_wedges_still_alarm \
   test_finished_parked_refusals_name_their_signal \
   test_stale_terminal_status_overridden_by_active_run \
