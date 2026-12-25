@@ -58,6 +58,96 @@ test_nonterminal_stale_not_working_surfaced() {
   pass "a not-provably-working non-terminal stale is surfaced immediately (never left to wait out the timer)"
 }
 
+# --- quiet worker whose latest line is `working`: one nudge before any wake ---
+# Runs a settled, live Claude worker to its first stale sight, which must ask the
+# worker itself instead of waking the supervisor. Sets NUDGE_* for the caller.
+nudge_quiet_worker() {  # <case>
+  local dir gen
+  dir=$(make_case "$1"); NUDGE_STATE="$dir/state"; NUDGE_BIN="$dir/fakebin"
+  NUDGE_OUT="$dir/watch.out"; NUDGE_PANE="$dir/pane.txt"; NUDGE_KEYS="$dir/keys.log"
+  NUDGE_KEY=$(watch_window_key test:fm-quiet)
+  mv "$NUDGE_BIN/tmux" "$NUDGE_BIN/tmux-read"
+  cat > "$NUDGE_BIN/tmux" <<SH
+#!/usr/bin/env bash
+[ "\${1:-}" = send-keys ] && { printf '%s\n' "\$*" >> "$NUDGE_KEYS"; exit 0; }
+exec "$NUDGE_BIN/tmux-read" "\$@"
+SH
+  chmod +x "$NUDGE_BIN/tmux"
+  printf 'quiet at the prompt' > "$NUDGE_PANE"
+  printf 'window=test:fm-quiet\nkind=ship\nharness=claude\nbackend=tmux\n' > "$NUDGE_STATE/quiet.meta"
+  gen=$("$ROOT/bin/fm-busy-event.sh" arm "$NUDGE_STATE" quiet)
+  "$ROOT/bin/fm-busy-event.sh" apply "$NUDGE_STATE" quiet idle --gen "$gen" --source claude-hook --event settled \
+    || fail "$1: could not record the settled idle state"
+  printf 'working: running the suite\n' > "$NUDGE_STATE/quiet.status"
+  printf '%s' "$(seen_sig "$NUDGE_STATE/quiet.status")" > "$NUDGE_STATE/.seen-quiet_status"
+  printf '%s' "$(hash_text "$(cat "$NUDGE_PANE")")" > "$NUDGE_STATE/.hash-$NUDGE_KEY"
+  printf '1\n' > "$NUDGE_STATE/.count-$NUDGE_KEY"
+  nudge_round absorb || fail "$1: a quiet worker woke the supervisor before it was asked: $(cat "$NUDGE_OUT")"
+  [ "$(find "$NUDGE_STATE/quiet.inbox" -maxdepth 1 -name '*.msg' 2>/dev/null | wc -l)" -eq 1 ] \
+    || fail "$1: the quiet worker was not sent exactly one nudge"
+  [ -s "$NUDGE_KEYS" ] || fail "$1: the nudge never rang the worker's terminal"
+}
+
+nudge_round() {  # <absorb|exit>
+  local pid
+  touch "$NUDGE_STATE/.last-check" "$NUDGE_STATE/.last-heartbeat"
+  watch_bg "$NUDGE_STATE" "$NUDGE_BIN" "$NUDGE_OUT" env \
+    FM_FAKE_TMUX_WINDOW=test:fm-quiet FM_FAKE_TMUX_CAPTURE="$NUDGE_PANE" FM_FAKE_TMUX_CURRENT_COMMAND=claude \
+    FM_FAKE_CREW_STATE='state: unknown · source: none · no current-state source available'
+  pid=$!
+  if [ "$1" = exit ]; then
+    wait_for_exit "$pid" 100 || { reap "$pid"; return 1; }
+    return 0
+  fi
+  wait_poll_cycle "$NUDGE_STATE" "$pid" || return 1
+  reap "$pid"
+  [ ! -s "$NUDGE_STATE/.wake-queue" ] || return 1
+  ack_stopped_cycle "$NUDGE_STATE" 2>/dev/null
+}
+
+nudge_new_frame() {  # <text>
+  printf '%s' "$1" > "$NUDGE_PANE"
+  printf '%s' "$(hash_text "$1")" > "$NUDGE_STATE/.hash-$NUDGE_KEY"
+  printf '1\n' > "$NUDGE_STATE/.count-$NUDGE_KEY"
+}
+
+test_quiet_working_worker_is_nudged_before_it_alarms() {
+  # Silent: the nudge stays unread and the pane never moves.
+  nudge_quiet_worker nudge-silent
+  nudge_new_frame 'quiet at the prompt, doorbell drawn'
+  nudge_round absorb || fail "the nudge's own redraw woke the supervisor while its answer was pending"
+  printf '%s\n' "$(( $(date +%s) - 500 ))" > "$NUDGE_STATE/.stale-since-$NUDGE_KEY"
+  nudge_round exit || fail "a worker that stayed silent after its nudge never woke the supervisor"
+  grep -F 'stale: test:fm-quiet' "$NUDGE_OUT" >/dev/null || fail "the silent worker's wake is not a stale one: $(cat "$NUDGE_OUT")"
+
+  # Read but not acted on: the next idle frame alarms, with no second nudge.
+  nudge_quiet_worker nudge-ignored
+  mv "$NUDGE_STATE"/quiet.inbox/*.msg "$NUDGE_STATE/quiet.inbox/handled/"
+  nudge_new_frame 'still quiet at the prompt'
+  nudge_round exit || fail "a worker that read its nudge and went quiet again never woke the supervisor"
+  [ "$(find "$NUDGE_STATE/quiet.inbox" -name '*.msg' | wc -l)" -eq 1 ] || fail "one quiet record was nudged twice"
+
+  # Answered with a declared wait: neither that line nor the turn's end wakes.
+  nudge_quiet_worker nudge-answered
+  mv "$NUDGE_STATE"/quiet.inbox/*.msg "$NUDGE_STATE/quiet.inbox/handled/"
+  printf 'paused: [wait=job] the suite finishes until %s\n' "$(iso_utc_at "$(( $(date +%s) + 7200 ))")" >> "$NUDGE_STATE/quiet.status"
+  : > "$NUDGE_STATE/quiet.turn-ended"
+  nudge_round absorb || fail "a worker that answered its nudge with a declared wait woke the supervisor: $(cat "$NUDGE_OUT")"
+  # Without a nudge the same declaration keeps its ordinary wake.
+  rm -f "$NUDGE_STATE/.working-nudged-quiet"
+  printf 'again\n' > "$NUDGE_STATE/quiet.turn-ended"
+  nudge_round exit || fail "an ordinary declared wait lost its turn-end wake"
+
+  # A worker with a question still open is waiting on the supervisor, not idle.
+  nudge_quiet_worker nudge-open-question
+  rm -rf "$NUDGE_STATE/quiet.inbox" "$NUDGE_STATE/.working-nudged-quiet"
+  printf 'needs-decision: [key=pick] A or B\nworking: tidying meanwhile\n' >> "$NUDGE_STATE/quiet.status"
+  printf '%s' "$(seen_sig "$NUDGE_STATE/quiet.status")" > "$NUDGE_STATE/.seen-quiet_status"
+  nudge_new_frame 'quiet with a question open'
+  nudge_round exit || fail "a quiet worker with an open question was nudged instead of alarming"
+  pass "a quiet working worker is nudged once, and wakes the supervisor only if it stays silent"
+}
+
 # --- non-terminal stale, crew DECLARED a pause: absorbed, re-surfaced on a long
 #     cadence, never wedge-escalated ------------------------------------------
 # The live 2026-07-09/10 case: a crew intentionally held awaiting an upstream tool
@@ -187,7 +277,8 @@ test_own_work_wait_keeps_first_alert_then_long_cadence() {
     grep -F 'awaiting external' "$dir/long-cadence.out" >/dev/null || fail "$wait_kind recheck lost its pause reason"
     grep -F 'possible wedge' "$dir/long-cadence.out" >/dev/null && fail "$wait_kind recheck became a wedge"
   done
-  # Disconfirming control: an idle worker with no declaration must still alarm.
+  # Disconfirming control: an idle worker with no declaration is asked once, and
+  # must still alarm when it reads that question and stays idle.
   dir=$(make_case own-work-undeclared); state="$dir/state"; fakebin="$dir/fakebin"
   out="$dir/watch.out"; capture_file="$dir/pane.txt"; statusf="$state/own-work.status"
   printf 'idle worker without a declared wait\n' > "$capture_file"
@@ -196,11 +287,21 @@ test_own_work_wait_keeps_first_alert_then_long_cadence() {
   sig=$(seen_sig "$statusf"); printf '%s' "$sig" > "$state/.seen-own-work_status"
   printf '%s' "$(hash_text "$(cat "$capture_file")")" > "$state/.hash-$key"
   printf '1\n' > "$state/.count-$key"
-  PATH="$fakebin:$PATH" FM_FAKE_TMUX_WINDOW="$window" FM_FAKE_TMUX_CAPTURE="$capture_file" \
-    FM_FAKE_TMUX_CURRENT_COMMAND=grok \
-    FM_FAKE_CREW_STATE='state: unknown · source: none · no current-state source available' \
-    watch_bg "$state" "$fakebin" "$out" env FM_STALE_ESCALATE_SECS=999
-  pid=$!
+  for round in asked alarmed; do
+    PATH="$fakebin:$PATH" FM_FAKE_TMUX_WINDOW="$window" FM_FAKE_TMUX_CAPTURE="$capture_file" \
+      FM_FAKE_TMUX_CURRENT_COMMAND=grok \
+      FM_FAKE_CREW_STATE='state: unknown · source: none · no current-state source available' \
+      watch_bg "$state" "$fakebin" "$out" env FM_STALE_ESCALATE_SECS=999
+    pid=$!
+    [ "$round" = asked ] || break
+    wait_poll_cycle "$state" "$pid" || { reap "$pid"; fail "undeclared idle worker alarmed before it was asked"; }
+    reap "$pid"
+    ack_stopped_cycle "$state" || fail "could not acknowledge the stop after the question"
+    mv "$state"/own-work.inbox/*.msg "$state/own-work.inbox/handled/" || fail "undeclared idle worker was never asked"
+    printf 'idle worker, still without a declared wait\n' > "$capture_file"
+    printf '%s' "$(hash_text "$(cat "$capture_file")")" > "$state/.hash-$key"
+    printf '1\n' > "$state/.count-$key"
+  done
   wait_for_exit "$pid" 100 || { reap "$pid"; fail "undeclared idle worker no longer alarms"; }
   grep -Fx "stale: $window (task=own-work)" "$out" >/dev/null || fail "undeclared idle worker did not surface"
   grep -F "stale: $window" "$state/.wake-queue" >/dev/null || fail "undeclared idle worker's wake was not queued"
@@ -2604,6 +2705,7 @@ fi
 fm_test_run \
   test_required_captain_hold_tests_fail_without_tasks_axi \
   test_nonterminal_stale_not_working_surfaced \
+  test_quiet_working_worker_is_nudged_before_it_alarms \
   test_nonterminal_stale_paused_absorbed_then_resurfaced \
   test_declared_wait_surfaces_superseding_state \
   test_superseded_wait_check_is_opt_in \

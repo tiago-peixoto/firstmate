@@ -32,10 +32,11 @@
 #                          human the wait is on. Only when neither absorb class
 #                          applies does the log's latest recognized status event decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
-#                          both surfaced at once, except that, in a home with
-#                          config/finished-parked-stale-bound (off by default), a
+#                          both surfaced at once, with two exceptions: a
 #                          finished-and-parked lane (finished_parked_stale_bound)
-#                          alarms once per record and logs later redraws as parked. A provably-working stale past the
+#                          is logged as parked, and an idle worker whose latest
+#                          line is working: is asked itself first
+#                          (working_stale_nudge). A provably-working stale past the
 #                          wedge threshold also surfaces, with an "escalation N"
 #                          count in the reason; at FM_WEDGE_DEMAND_INSPECT_COUNT
 #                          consecutive escalations on the SAME pane, the reason
@@ -3386,8 +3387,6 @@ captain_call_stale_bound() {  # <window-key> <task>
   stale_wait_throttled "$key" "$STALE_WAIT_DECLARATION"
 }
 
-# Opt-in: only a home with config/finished-parked-stale-bound (docs/configuration.md)
-# runs this bound; without it every redraw of a finished lane alarms as before.
 # Bound a terminal stale alarm for a lane that is finished and parked, the one
 # shape whose repeated alarm is the success condition rather than a wedge: an
 # idle parked pane still churns its hash on every redraw, and each new hash used
@@ -3406,20 +3405,22 @@ captain_call_stale_bound() {  # <window-key> <task>
 #   - no visible background work: the pane shows no blocking dialog, such as
 #     Claude's background-task exit picker.
 # Each refusal is logged with the signal that refused it, and the stale alarm
-# then fires exactly as it would without this bound. The first sight of each
-# finished record still alarms; only later sightings of the SAME record (bound
-# to the whole status-log signature, so any new append starts over) are
-# absorbed, with no time window. The bound also carries the busy-state record's
+# then fires exactly as it would without this bound. The first sight of a
+# `failed:` record still alarms. The first sight of a `done:` record is absorbed
+# too, because the signal scan already delivered that line, unless a steer newer
+# than the line gave the lane work the line does not cover. Later sightings of
+# the SAME record (bound to the whole status-log signature, so any new append
+# starts over) are absorbed, with no time window. The bound also carries the busy-state record's
 # generation and sequence when the harness writes one, so a turn the worker ran
 # since starts over even when no poll saw it busy; for an idle verdict with no
-# record behind it, a pane seen busy afterwards drops the bound instead
+# record behind it, a pane seen busy afterwards voids the bound instead
 # (finished_parked_rearm). Either way that later turn gets its own alarm.
 # Sets STALE_WAIT_DECLARATION to that record's scope whenever the lane is
 # finished and parked, so the caller's stale_wait_record arms the bound only
-# once its first-sight wake was appended, and leaves it EMPTY otherwise.
+# once that sight was reported or absorbed, and leaves it EMPTY otherwise.
 # FINISHED_PARKED_VERDICT names the evidence for the caller's absorb log line.
 finished_parked_stale_bound() {  # <window-key> <task> <tail40> <crew-state-line> [dialog-name]
-  local key=$1 task=$2 tail40=$3 line=$4 dialog=${5-} verb state src sig busy record gen refused=
+  local key=$1 task=$2 tail40=$3 line=$4 dialog=${5-} verb state src sig busy record gen seen refused=
   STALE_WAIT_DECLARATION=
   FINISHED_PARKED_VERDICT=
   [ -n "$task" ] || return 1
@@ -3457,15 +3458,63 @@ finished_parked_stale_bound() {  # <window-key> <task> <tail40> <crew-state-line
   gen=$(fm_busy_current_gen "$STATE" "$task") || gen=
   STALE_WAIT_DECLARATION="finished-parked:$state:$sig:$gen:${record##* }"
   FINISHED_PARKED_VERDICT="crew state $state from $src, busy-state $busy, no open decision or blocker, no visible background work"
-  [ "$(cat "$STATE/.paused-resurfaced-$key" 2>/dev/null || true)" = "$STALE_WAIT_DECLARATION" ]
+  seen=$(cat "$STATE/.paused-resurfaced-$key" 2>/dev/null || true)
+  [ "$seen" != "$STALE_WAIT_DECLARATION" ] || return 0
+  case "$seen" in "finished-parked:$state:$sig:"*) return 1 ;; esac
+  [ "$state" = "done" ] && fm_wake_signal_seen_current "$STATE" "$STATE/$task.status" "$sig" \
+    && [ -z "$(find "$STATE/$task.inbox" -name '*.msg' -newer "$STATE/$task.status" -print -quit 2>/dev/null)" ]
 }
 
-# Drop a finished-and-parked bound once its pane is seen busy: the worker ran a
+# Void a finished-and-parked bound once its pane is seen busy: the worker ran a
 # turn after the record it was bound to, so that turn's idle end alarms again.
+# The record stays named, or that idle end would pass for the record's first sight.
 finished_parked_rearm() {  # <window-key>
-  case "$(cat "$STATE/.paused-resurfaced-$1" 2>/dev/null || true)" in
-    finished-parked:*) rm -f "$STATE/.paused-resurfaced-$1" ;;
+  local bound
+  bound=$(cat "$STATE/.paused-resurfaced-$1" 2>/dev/null || true)
+  case "$bound" in
+    *:rearmed) ;;
+    finished-parked:*) printf '%s:rearmed' "$bound" > "$STATE/.paused-resurfaced-$1" ;;
   esac
+}
+
+# Ask a quiet worker whose latest line is `working:` to say what it is doing
+# before spending a supervisor turn on it. 0 while that one nudge is new or still
+# unread; 1 once it was read or STALE_ESCALATE_SECS passed, so the caller alarms.
+# One status record gets one nudge. A worker with an open decision or blocker is
+# waiting on the supervisor, so it is never asked.
+working_stale_nudge() {  # <window> <task>
+  local win=$1 task=$2 marker="$STATE/.working-nudged-$2" verb sig nudged rec
+  [ -n "$task" ] || return 1
+  status_line_verb "$(last_status_line "$STATE/$task.status")" verb
+  [ "$verb" = working ] || return 1
+  sig=$(fm_wake_signal_sig "$STATE/$task.status" 2>/dev/null) && [ -n "$sig" ] || return 1
+  nudged=$(cat "$marker" 2>/dev/null || true)
+  if [ "${nudged%%$'\t'*}" = "$sig" ]; then
+    [ -f "${nudged#*$'\t'}" ] && [ "$(age_of "$marker")" -lt "$STALE_ESCALATE_SECS" ]
+    return
+  fi
+  [ -z "$(status_open_decisions "$STATE/$task.status")" ] || return 1
+  secondmate_idle_ring_safe "$win" || return 1
+  rec=$(fm_task_inbox_write "$STATE" "$task" \
+    "Automatic check: your terminal is idle and your latest status line says working. If work remains, continue it now. If you are waiting, append a paused line that names what you wait for and ends with until <YYYY-MM-DDTHH:MMZ>. If you are finished or blocked, append that status line. Then carry on as your brief says.") \
+    || return 1
+  printf '%s\t%s' "$sig" "$rec" > "$marker" || return 1
+  fm_task_inbox_ring "$(window_backend "$win")" "$win" "$rec" "$(window_label "$win")" || true
+  triage_log "nudged a quiet worker whose latest line is working, before any wake: $win"
+}
+
+# 0 iff every file in this no-verb signal belongs to a worker that answered its
+# nudge by declaring a wait whose end time is still ahead: that is the answer the
+# nudge asked for, and the stale path rechecks the wait when its time comes.
+signal_answers_nudge() {  # <file> ...
+  local f task until
+  for f in "$@"; do
+    task=${f##*/}; task=${task%.status}; task=${task%.turn-ended}
+    [ "$(age_of "$STATE/.working-nudged-$task")" -lt "$PAUSE_RESURFACE_SECS" ] || return 1
+    until=$(status_paused_until "$(last_status_line "$STATE/$task.status")") || return 1
+    [ "$(date +%s)" -lt "$until" ] || return 1
+  done
+  [ "$#" -gt 0 ]
 }
 
 # Surface a stale pane no classifier could resolve, so firstmate inspects it: it
@@ -3488,7 +3537,7 @@ finished_parked_rearm() {  # <window-key>
 # above): the STANDING declaration the worker made, and the backlog hold firstmate
 # recorded once the captain took the work in hand.
 surface_nonterminal_stale() {  # <window> <hash> <standing> [dialog-name]
-  local win=$1 h=$2 standing=$3 dialog=${4-} key task declared=1 bounded=1 throttled=1 until now reason=''
+  local win=$1 h=$2 standing=$3 dialog=${4-} key task declared=1 bounded=1 throttled=1 nudged=1 until now reason=''
   key=$(window_key "$win")
   task=$(window_to_task "$win" "$STATE")
   if paused_wait_superseded "$win" "$task"; then return 0; fi
@@ -3527,8 +3576,10 @@ surface_nonterminal_stale() {  # <window> <hash> <standing> [dialog-name]
     throttled=0
   elif [ -n "$STALE_WAIT_DECLARATION" ]; then
     bounded=0
+  elif [ -z "$dialog" ] && working_stale_nudge "$win" "$task"; then
+    nudged=0
   fi
-  if [ "$throttled" -ne 0 ]; then
+  if [ "$throttled" -ne 0 ] && [ "$nudged" -ne 0 ]; then
     reason=$(stale_reason_naming_dialog "stale: $win (task=$task)" "$dialog")
     fm_wake_append stale "$win" "$reason" || exit 1
     stale_wait_record "$key"
@@ -3551,6 +3602,11 @@ surface_nonterminal_stale() {  # <window> <hash> <standing> [dialog-name]
     rm -f "$STATE/.paused-$key" "$STATE/.paused-rechecked-$key"
   else
     clear_pause_state "$key"
+  fi
+  if [ "$nudged" -eq 0 ]; then
+    # A pane that never moves again is only revisited by the wedge timer.
+    date +%s > "$STATE/.stale-since-$key"
+    return 0
   fi
   if [ "$throttled" -eq 0 ]; then
     triage_log "absorbed non-terminal stale (declared wait or open captain call already re-surfaced this window): $win"
@@ -5072,7 +5128,8 @@ EOF
     # bin/fm-supervise-daemon.sh).
     # shellcheck disable=SC2086  # same space-separated status-path list
     if afk_present || [ "$signal_actionable" -eq 0 ] \
-      || { ! signal_crew_provably_working $files && ! signal_turnend_panes_churned $files; }; then
+      || { ! signal_crew_provably_working $files && ! signal_turnend_panes_churned $files \
+        && ! signal_answers_nudge $files; }; then
       while IFS=$(printf '\t') read -r sf sig f; do
         [ -n "$sf" ] || continue
         file_reason="$reason"
@@ -5233,7 +5290,19 @@ EOF
               date +%s > "$ssf"
               clear_write_tracking "$key"
               triage_log "absorbed stale (provably working, overriding a stale captain-relevant status): $w"
-            elif captain_call_stale_bound "$key" "$task"; then
+            elif finished_parked_stale_bound "$key" "$task" "$tail40" "$crew_line" "$dialog"; then
+              # Finished and parked: this record was already reported, so its
+              # idle pane has nothing new to say. The log line is how a
+              # supervisor sees the lane parked, not missing. Read before the
+              # captain call below, whose own cadence would re-alarm a finished
+              # lane for as long as the captain is deciding.
+              stale_wait_record "$key"
+              printf '%s' "$h" > "$sf"
+              # Pre-cap shape kept the count here (keep-count contract).
+              wedge_episode_end "$key" 0 1
+              clear_write_tracking "$key"
+              triage_log "absorbed stale (finished and parked: $FINISHED_PARKED_VERDICT, this record already surfaced): $w"
+            elif [ -z "$STALE_WAIT_DECLARATION" ] && captain_call_stale_bound "$key" "$task"; then
               # The line is captain-relevant and stays so, but the backlog says
               # the captain already holds this work: further NEW pane hashes with
               # the same status-log state have nothing to add while they are
@@ -5246,16 +5315,6 @@ EOF
               wedge_episode_end "$key" 0 1
               clear_write_tracking "$key"
               triage_log "absorbed stale (open captain call already surfaced for this status): $w"
-            elif [ -z "$STALE_WAIT_DECLARATION" ] && [ -e "$CONFIG/finished-parked-stale-bound" ] &&
-              finished_parked_stale_bound "$key" "$task" "$tail40" "$crew_line" "$dialog"; then
-              # Finished and parked: this record's first sight already alarmed,
-              # so a redraw of the idle pane has nothing new to report. The log
-              # line is how a supervisor sees the lane parked, not missing.
-              printf '%s' "$h" > "$sf"
-              # Pre-cap shape kept the count here (keep-count contract).
-              wedge_episode_end "$key" 0 1
-              clear_write_tracking "$key"
-              triage_log "absorbed stale (finished and parked: $FINISHED_PARKED_VERDICT, first sight of this record already surfaced): $w"
             else
               stale_reason=$(stale_reason_naming_dialog "stale: $w (task=$task)" "$dialog")
               fm_wake_append stale "$w" "$stale_reason" || exit 1
