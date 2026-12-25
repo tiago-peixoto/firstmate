@@ -1283,7 +1283,8 @@ test_completion_requires_recommended_work_account() {
 # A review once accounted for its recommended work with rows that were only
 # queued in the home, so nobody owned them and the work never moved. A queued
 # row counts only with owner evidence: an order correlation id, a PR or issue
-# URL, a dispatched task's state/<id>.meta, or a captain hold.
+# URL, a dispatched task's state/<id>.meta, a captain hold, or a blocker that is
+# a question listed in the same call.
 test_queued_work_row_needs_owner_evidence() {
   local home id=review-owner row
   home=$(make_home queued-owner)
@@ -1324,6 +1325,55 @@ test_queued_work_row_needs_owner_evidence() {
   assert_grep 'work_ids=dispatched-fix,issue-fix,ordered-fix,pr-fix,unowned-fix' "$home/data/$id/recommended-work" \
     "the held row was not recorded"
   pass "a queued work row counts only with owner evidence or a captain hold"
+}
+
+# A review once named the captain's own question as its recommended work, so the
+# answer that closed the question closed the only work row with it.
+test_question_never_stands_in_for_its_work() {
+  local home id=review-question
+  home=$(make_home question-as-work)
+  mkdir -p "$home/data/$id"
+  write_origin_meta "$home" "$id"
+  printf '# Review\n\nBuild the chat once the layout is picked.\n' > "$home/data/$id/report.md"
+  tasks_in "$home" add pick-layout "Pick the layout" --kind ship --repo sample \
+    --report "data/$id/report.md" >/dev/null
+  run_captain_raw "$home" hold pick-layout --reason 'Layout A or B?' --origin "$id" >/dev/null \
+    || fail "fixture: could not hold the question"
+  if run_captain_raw "$home" complete "$id" pick-layout --work pick-layout > "$home/out" 2> "$home/err"; then
+    fail "completion accepted the captain's question as the review's work"
+  fi
+  assert_grep 'pick-layout is also one of the captain' "$home/err" "the refusal must name the question"
+  [ ! -e "$home/data/$id/recommended-work" ] || fail "a refused question was recorded as work"
+  assert_no_grep 'decision_keys=' "$home/state/$id.meta" "a refused completion recorded its inventory"
+  # Its hold names this review, so leaving it off the question list changes nothing.
+  if run_captain_raw "$home" complete "$id" --none --work pick-layout > "$home/out" 2> "$home/err"; then
+    fail "completion accepted an unlisted question of this review as its work"
+  fi
+  assert_grep 'pick-layout is also one of the captain' "$home/err" "the refusal must name the unlisted question"
+
+  tasks_in "$home" add build-chat "Build the chat" --kind ship --repo sample \
+    --report "data/$id/report.md" --blocked-by pick-layout >/dev/null
+  run_captain_raw "$home" complete "$id" pick-layout --work build-chat > "$home/out" 2> "$home/err" \
+    || fail "completion refused work waiting on this review's question: $(cat "$home/err")"
+  assert_grep 'work_ids=build-chat' "$home/data/$id/recommended-work" "the waiting work was not recorded"
+
+  tasks_in "$home" add other-blocker "Unrelated" --kind ship --repo sample >/dev/null
+  tasks_in "$home" add stray-build "Build something else" --kind ship --repo sample \
+    --report "data/$id/report.md" --blocked-by other-blocker >/dev/null
+  if run_captain_raw "$home" complete "$id" pick-layout --work stray-build > "$home/out" 2> "$home/err"; then
+    fail "completion accepted an unowned row blocked by something other than this review's question"
+  fi
+  assert_grep 'owner evidence' "$home/err" "the refusal must say owner evidence is missing"
+
+  # Once answered, the question no longer holds the work, so it owns nothing.
+  printf 'A\n' > "$home/decision.txt"
+  run_captain_raw "$home" answer pick-layout --decision-file "$home/decision.txt" >/dev/null \
+    || fail "fixture: could not answer the question"
+  if run_captain_raw "$home" complete "$id" pick-layout --work build-chat > "$home/out" 2> "$home/err"; then
+    fail "completion accepted an unowned row whose question was already answered"
+  fi
+  assert_grep 'owner evidence' "$home/err" "the refusal must say owner evidence is missing"
+  pass "a captain's question never stands in for the review's work, and work waiting on it counts"
 }
 
 test_visual_review_uses_shared_completion_owner() {
@@ -3360,6 +3410,7 @@ test_deferral_leaves_captains_call_until_due
 test_out_of_band_close_is_recordable
 test_completion_requires_recommended_work_account
 test_queued_work_row_needs_owner_evidence
+test_question_never_stands_in_for_its_work
 test_visual_review_uses_shared_completion_owner
 test_none_inventory_and_resolved_prose_do_not_create_holds
 test_completion_keeps_an_armed_pr_identity_last
