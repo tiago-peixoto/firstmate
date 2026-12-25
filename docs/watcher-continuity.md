@@ -96,7 +96,8 @@ While supervision is still needed, or the [supervision host](supervision-host.md
 StopFailure-driven continuations retain the cooldown for transient errors.
 The circuit breaker in `bin/fm-claude-stop-autoarm.sh` stops persistent errors and publishes a keyed blocker locally and to the secondmate's parent.
 A successful Stop resolves the blocker and resets the circuit breaker.
-The hook uses the documented [StopFailure error field](https://code.claude.com/docs/en/hooks#stopfailure), not rendered error text.
+The hook uses the documented [StopFailure error field](https://code.claude.com/docs/en/hooks#stopfailure), not rendered error text, to classify an error.
+The one exception is a `rate_limit` error: the hook reads the reset time from the documented `last_assistant_message` field, because no other field carries it, and a named reset time stops continuations at the first failure.
 After waiting, the hook stands down silently if away mode appeared or neither supervision nor such a hand-back still needs main.
 The script header owns the storm-bound mechanics, [configuration](configuration.md#environment-variables) lists the cooldown override, and [StopFailure verification](verification/supervision.md#stopfailure-auto-arm) records the Herdr-hosted evidence and deterministic regression entry point.
 
