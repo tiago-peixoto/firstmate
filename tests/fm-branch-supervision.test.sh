@@ -138,10 +138,10 @@ test_branch_prompt_routes_completed_scouts_through_guarded_cleanup() {
     *) fail "branch prompt lets an away session leave a finished scout's completion gate to the parked MAIN" ;;
   esac
   assert_contains "$prompt" \
-    "Missing or incomplete reports, an unreviewed decision inventory or unrecorded captain calls, WIP ships, deliberate external waits, and idle or exited agents are not proof of task completion." \
+    "Missing or incomplete reports, an unreviewed decision inventory or unrecorded captain calls, WIP ships, any other deliberate external wait, and idle or exited agents are not proof of task completion." \
     "branch prompt lost the incomplete-work and agent-lifetime boundaries"
   assert_contains "$prompt" \
-    "Ordinary teardown of a confirmed-landed ship or a completed scout, steering, lifecycle control, PR checks, and backlog status moves are yours, under the task's lease." \
+    "Ordinary teardown of a confirmed-landed ship, a direct-PR ship handed off to an outside maintainer, or a completed scout, steering, lifecycle control, PR checks, and backlog status moves are yours, under the task's lease." \
     "branch role limits still exclude completed-scout cleanup"
 
   # This checks delivery of the per-task result contract, not model adherence.
@@ -159,6 +159,26 @@ test_branch_prompt_routes_completed_scouts_through_guarded_cleanup() {
       "branch prompt does not include the complete $skill policy"
   done
   pass "emitted branch prompt routes completed scouts through existing policies and leased cleanup, preserving unfinished work"
+}
+
+# A direct-PR worker that waited only on an outside maintainer stayed open for
+# as long as the maintainer took, because the prompt allowed cleanup only after
+# the merge.
+test_branch_prompt_closes_a_worker_waiting_on_an_outside_maintainer() {
+  local prompt
+  prompt=$(bash "$ROOT/bin/fm-branch-prompt.sh") || fail "branch prompt generator failed"
+
+  # The emitted system prompt is the contract, not proof a model obeys it.
+  assert_contains "$prompt" \
+    "Close it when its current state is done with that ready pull request, its handoff note is in \`data/<task>/\`, and it has no open decision, blocker, or unread steer." \
+    "branch prompt keeps a handed-off worker open until an outside maintainer merges"
+  assert_contains "$prompt" \
+    "Without the note, steer the worker to write it and close the task once it is there." \
+    "branch prompt closes a worker that left no handoff note"
+  assert_contains "$prompt" \
+    "A pull request that this fleet or the captain merges, or one on another forge, is not this case, however long it waits." \
+    "branch prompt widened the early cleanup to pull requests this fleet merges"
+  pass "emitted branch prompt closes a handed-off direct-PR worker that waits only on an outside maintainer"
 }
 
 # The 2026-10-26 away window: a plain /afk recorded no words, and the prompt
@@ -1707,6 +1727,7 @@ WRAPPER
 test_branch_prompt_is_byte_stable_and_above_cache_floor
 test_branch_prompt_home_include_is_appended_last
 test_branch_prompt_routes_completed_scouts_through_guarded_cleanup
+test_branch_prompt_closes_a_worker_waiting_on_an_outside_maintainer
 test_branch_prompt_keeps_standing_authority_under_empty_away_words
 test_outcome_store_is_append_only_with_cursor_reads
 test_outcome_append_keeps_a_bounded_display_tail
