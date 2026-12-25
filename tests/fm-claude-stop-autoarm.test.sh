@@ -619,6 +619,29 @@ test_stopfailure_authentication_reports_once_and_stops() {
   pass "authentication failure reports once without continuations, then a successful turn resolves it"
 }
 
+# The payload text is what Claude Code recorded when a weekly allowance ran out.
+test_stopfailure_usage_limit_reports_its_reset_at_once() {
+  local dir out rc payload
+  dir=$(make_secondmate_dir "$TMP_ROOT/stopfailure-usage-limit")
+  printf 'schema=fm-secondmate-parent.v1\nroute=remote\nparent_host=parent\n' > "$dir/.fm-secondmate-parent"
+  printf 'window=fixture-win\n' > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  payload='{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"You'\''ve hit your weekly limit · resets Dec 23, 6pm (Europe/Berlin) · out of usage credits"}'
+  out=$(FM_CLAUDE_STOPFAILURE_REWAKE_COOLDOWN=0 run_autoarm "$dir" "$payload"); rc=$?
+  expect_code 0 "$rc" "a used-up allowance must not schedule another turn"
+  assert_grep '(rate_limit: resets Dec 23, 6pm (Europe/Berlin))' "$dir/state/parent-replies.status" "the parent must learn when the allowance resets"
+  assert_grep '(rate_limit: resets Dec 23, 6pm (Europe/Berlin))' "$dir/state/supervisor-health.status" "the local return must see the reset time"
+
+  dir=$(make_primary_dir "$TMP_ROOT/stopfailure-short-429")
+  printf 'window=fixture-win\n' > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  payload='{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"API Error: Rate limit reached"}'
+  out=$(FM_CLAUDE_STOPFAILURE_REWAKE_COOLDOWN=0 run_autoarm "$dir" "$payload"); rc=$?
+  expect_code 2 "$rc" "a rate limit without a reset time must retain bounded recovery"
+  [ ! -e "$dir/state/supervisor-health.status" ] || fail "one short rate limit was reported as a stop"
+  pass "a used-up allowance reports its reset time at the first failure; a short rate limit keeps its retries"
+}
+
 test_stopfailure_failure_continuations_are_paced() {
   local dir out status fail_payload marker t0 elapsed
   fail_payload='{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"server_error","transcript_path":"/tmp/sess.jsonl"}'
@@ -2481,6 +2504,7 @@ test_actionable_close_rewakes_with_reason
 test_actionable_close_with_live_successor_rewakes_once
 test_repeated_transient_failures_stop_after_three_turns
 test_stopfailure_authentication_reports_once_and_stops
+test_stopfailure_usage_limit_reports_its_reset_at_once
 test_stopfailure_close_rewakes_paced_per_cooldown
 test_stopfailure_failure_continuations_are_paced
 test_stopfailure_paced_rewake_honors_afk_and_need_after_wait

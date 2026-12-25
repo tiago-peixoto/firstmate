@@ -112,8 +112,9 @@
 #     the same owned critical section as its failed-suppressed write and
 #     delivers the one loud final rewake; later generations exit 0.
 #   - StopFailure circuit breaker: documented credential/account/configuration
-#     errors stop continuations immediately; three consecutive other errors stop
-#     them too. state/.claude-stopfailure-count survives hook firings. A keyed
+#     errors stop continuations immediately, and so does a rate_limit whose
+#     error text names a reset time, because a used-up allowance rejects every
+#     turn until then; three consecutive other errors stop them too. state/.claude-stopfailure-count survives hook firings. A keyed
 #     supervisor-health.status blocker and the secondmate parent channel name
 #     the error once. An ordinary successful Stop resolves it and resets the count.
 #   - StopFailure storm bound: an error-ended turn can precede another error
@@ -274,7 +275,7 @@ fi
 
 # Report before the need/away gates: an idle mate can still owe its parent a reply.
 stopfailure_health() {
-  local count_file="$STATE/.claude-stopfailure-count" count=0 error note line rc=0
+  local count_file="$STATE/.claude-stopfailure-count" count=0 error reset note line rc=0
   [ "$HOOK_EVENT_NAME" = StopFailure ] || [ -f "$count_file" ] || return 0
   # shellcheck source=bin/fm-parent-channel-lib.sh
   . "$SCRIPT_DIR/fm-parent-channel-lib.sh"
@@ -285,6 +286,16 @@ stopfailure_health() {
     error=$(printf '%s' "$PAYLOAD" | jq -r '.error // "unknown" | strings' 2>/dev/null)
     case "$error" in
       authentication_failed|oauth_org_not_allowed|account_on_hold|billing_error|invalid_request|model_not_found|cloud_credential_error) count=3 ;;
+      rate_limit)
+        # No documented field carries the reset time; only the rendered text does.
+        reset=$(printf '%s' "$PAYLOAD" | jq -r '.last_assistant_message | strings | capture("(?<reset>resets [A-Za-z0-9,:+_/ ()-]{1,60})") | .reset | sub(" +$"; "")' 2>/dev/null)
+        if [ -n "$reset" ]; then
+          error="rate_limit: $reset"
+          count=3
+        else
+          [ "$count" -ge 3 ] || count=$((count + 1))
+        fi
+        ;;
       *) error=transient_or_unknown; [ "$count" -ge 3 ] || count=$((count + 1)) ;;
     esac
     (umask 077; printf '%s\n' "$count" > "$count_file.tmp.$$") && mv "$count_file.tmp.$$" "$count_file" || rc=1
