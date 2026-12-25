@@ -1222,6 +1222,39 @@ test_relay_to_a_secondmate_declares_whether_it_answers_a_captain_call() {
   pass "fm-send: a relay to a second mate declares whether it answers an open captain call"
 }
 
+# A second mate whose own Claude stopped on a used-up allowance or a failed
+# sign-in cannot act on new work, so the send is refused until that recorded
+# stop closes. Any other recorded stop still accepts a prompt: a new prompt is
+# how it recovers.
+test_new_work_for_a_stopped_secondmate_is_refused() {
+  local dir fb log home err status error
+  dir="$TMP_ROOT/stopped-mate"; mkdir -p "$dir"
+  fb=$(make_stubs "$dir"); log="$dir/send.log"; err="$dir/send.err"; : > "$log"
+  home=$(setup_home stopped-mate)
+  status="$home/state/domain.status"
+  fm_write_secondmate_meta "$home/state/domain.meta" "$home" "sess:fm-domain"
+
+  for error in 'rate_limit: resets Dec 23, 6pm (Europe/Berlin)' authentication_failed; do
+    printf 'blocked [at=1798000000] [key=claude-turn-failure]: Claude cannot complete turns (%s). Automatic continuations stopped.\n' "$error" > "$status"
+    env PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_SEND_LOG="$log" FM_SEND_SETTLE=0 \
+      "$SEND" fm-domain --no-captain-answer "build the report" >/dev/null 2>"$err" \
+      && fail "new work was sent to a second mate stopped by: $error"
+    [ ! -d "$home/state/domain.inbox" ] || fail "a refused send still enqueued a record"
+    assert_contains "$(cat "$err")" "($error)" "the refusal must name the recorded stop"
+    assert_contains "$(cat "$err")" "desktop worker" "the refusal must name another way to run the work"
+    assert_contains "$(cat "$err")" "--resolve-key claude-turn-failure build\\ the\\ report" "the refusal must offer the resend with the message"
+  done
+
+  run_send "$fb" "$home" "$log" fm-domain --resolve-key claude-turn-failure "build the report" \
+    || fail "a send that closes the recorded stop must be delivered"
+  assert_grep 'resolved' "$status" "the delivered send must close the recorded stop"
+  run_send "$fb" "$home" "$log" fm-domain "and the summary" || fail "a closed stop must not refuse later work"
+
+  printf 'blocked [key=claude-turn-failure]: Claude cannot complete turns (transient_or_unknown). Automatic continuations stopped.\n' >> "$status"
+  run_send "$fb" "$home" "$log" fm-domain "try again" || fail "a service error must still accept a new prompt"
+  pass "fm-send: new work for a second mate with no allowance or sign-in is refused until the stop closes"
+}
+
 # With config/recorded-captain-answer, --resolve-key never writes a captain
 # answer itself: an open captain call is refused until the captain's words are
 # recorded with fm-captain-hold.sh answer, and a call already answered that way
@@ -1295,4 +1328,5 @@ test_failed_close_recovery_command_is_shell_safe
 test_remote_reserved_pending_reply_key_closes_locally
 test_decision_answer_partition_relocates_under_the_record
 test_relay_to_a_secondmate_declares_whether_it_answers_a_captain_call
+test_new_work_for_a_stopped_secondmate_is_refused
 test_recorded_captain_answer_flag_requires_the_recorded_answer

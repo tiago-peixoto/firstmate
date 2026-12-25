@@ -154,6 +154,13 @@
 # during the final locked remote-route validation; unset or empty guards do not
 # change ordinary sends.
 #
+# Stopped second mate: a text send to a second mate is refused before anything
+# is written while its status log holds an open claude-turn-failure blocker
+# (bin/fm-claude-stop-autoarm.sh) that names a used-up allowance or a failed
+# sign-in. The refusal prints the recorded stop, with its reset time when known,
+# and the resend that closes it: --resolve-key claude-turn-failure. A recovery
+# resend and --fire-and-forget carry no new work and are exempt.
+#
 # Decision closure (answerer-closes): pass --resolve-key <key> (repeatable,
 # before the message) when this send answers an open keyed needs-decision: or
 # blocked: record in the target task's state/<id>.status. fm-send itself
@@ -809,6 +816,26 @@ fm_send_open_captain_holds() {
   fi
   printf '%s\n' "$out" | awk -F, '/^  [A-Za-z0-9._-]+,/ && $NF == "captain" { id = $1; sub(/^ +/, "", id); print id }'
 }
+
+# A send that carries new work to a second mate whose own Claude cannot run it.
+# Other recorded stops stay sendable: a new prompt is how they recover.
+if [ "$MARK_FROM_FIRSTMATE" = 1 ] && [ -z "$FIRE_AND_FORGET_ID" ] \
+  && [ -z "${FM_PENDING_REPLY_EXISTING_CORR:-}" ] && [ "${1:-}" != "--key" ]; then
+  case " $RESOLVE_KEYS " in
+  *" claude-turn-failure "*) stopped_note= ;;
+  *) stopped_note=$(status_open_decisions "$STATE/$TARGET_TASK_ID.status" | sed -n $'s/^claude-turn-failure\tblocked\t//p') ;;
+  esac
+  case "$stopped_note" in
+  *'(rate_limit'* | *'(billing_error)'* | *'(authentication_failed)'* | *'(oauth_org_not_allowed)'* | *'(account_on_hold)'* | *'(cloud_credential_error)'*)
+    {
+      echo "error: second mate $TARGET_TASK_ID is stopped: $stopped_note Nothing was sent."
+      echo "  To run this work now, give it to a desktop worker instead."
+      echo "  After the reset or a new sign-in: $(fm_send_resend_env)$(fm_send_resend_exe) $(printf '%q' "$TARGET_SELECTOR")$(for k in $RESOLVE_KEYS; do printf ' --resolve-key %q' "$k"; done) --resolve-key claude-turn-failure $(fm_send_quoted_message "$@")"
+    } >&2
+    exit 1
+    ;;
+  esac
+fi
 
 # A relay to a second mate while this home holds captain calls must declare
 # whether it answers one: --resolve-key <task> records the answer against the
