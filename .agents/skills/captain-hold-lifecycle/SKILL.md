@@ -25,6 +25,7 @@ Register or re-hold through `bin/fm-captain-hold.sh hold`, which is idempotent p
 After inventorying the whole report and review surface, firstmate files every recommended piece of work, reusing existing backlog tasks when they already cover it.
 Each filed work row must stay open and link the origin's report through `--report data/<origin-id>/report.md`, or `complete` refuses it.
 Recommended work does not need a captain hold unless it actually waits on a captain decision.
+A question listed for `complete` is never also its `--work` row: file the work its answer opens as a separate row blocked by that question.
 Firstmate then runs `bin/fm-captain-hold.sh complete` with both inventories under the script's completion contract.
 An empty question inventory never implies an empty recommended-work inventory.
 Finish this transfer before presenting the inventory: `complete` removes the duplicate status decisions with `captain-held`, not `resolved`, because ownership transfer is not an answer.

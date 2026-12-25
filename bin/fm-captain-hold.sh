@@ -207,8 +207,12 @@
 # Each --work row must be open and link data/<origin>/report.md as its
 # structured report link, so an unrelated or finished row cannot stand in.
 # A row that is only queued must also carry owner evidence: an order
-# correlation id, a PR or issue URL, a dispatched task's state/<id>.meta, or a
-# captain hold awaiting the captain's go, because a queued row nobody owns let a review's work sit unmoved.
+# correlation id, a PR or issue URL, a dispatched task's state/<id>.meta, a
+# captain hold awaiting the captain's go, or a blocker that is an open question
+# listed in the same call, because a queued row nobody owns let a review's work
+# sit unmoved. A --work row that is itself one of the review's questions, listed
+# or held with this origin, is refused, because the answer that closes the
+# question would close the work.
 # Question ids precede the work option. Work ids are not captain-held calls.
 # The reviewed work inventory is unioned into data/<origin>/recommended-work
 # atomically, including after teardown; --no-work never erases earlier ids.
@@ -627,8 +631,13 @@ task_show_or_fail() {  # <id> <absence-message>; sets show
 
 # The corr=<16 hex> shape is owned by bin/fm-pending-reply-lib.sh
 # (FM_PENDING_REPLY_CORR_RE); that library is not sourced here.
-work_row_has_owner() {  # <task-id> <show-output>
+work_row_has_owner() {  # <task-id> <show-output> <space-separated-question-ids>
+  local question blockers
   [ -f "$STATE/$1.meta" ] && return 0
+  blockers=$(show_field_value "$2" blocked_by)
+  for question in $3; do
+    list_has_key "$blockers" "$question" && return 0
+  done
   [ "$(show_field_value "$2" hold_kind)" = captain ] && return 0
   grep -qE '(^|[^[:alnum:]_])corr=[A-Fa-f0-9]{16}([^[:alnum:]_]|$)|https?://[^] )>"'"'"',;]+/(pull|issues|-/merge_requests)/[0-9]+' \
     <<<"$(show_field_value "$2" title)"$'\n'"$(show_field_value "$2" body)"$'\n'"$(show_field_value "$2" links)"
@@ -2574,10 +2583,14 @@ reconcile_note() {
   printf 'still-open: %s\n' "$id"
 }
 
+refuse_question_as_work() {  # <origin> <question-id>
+  fail "recommended work task $2 is also one of the captain's questions in this review, so answering it would close the work with it; list $2 as a question and file the work as its own row: tasks-axi add <id> \"<the work>\" --blocked-by $2 --report data/$1/report.md"
+}
+
 command_complete() {
   local origin=${1:-} meta previous='' supplied='' keys='' entry key status_file open has_meta=0 transfer_rc transfers=() resolved
   local resolved_how attested_by_prefix='' origin_state unrecorded_origin='' tmp
-  local work_mode='' work_ids='' work_record none=0 show
+  local work_mode='' work_ids='' work_rows='' work_record none=0 show
   [ "$#" -ge 2 ] || { usage >&2; exit 2; }
   validate_slug origin-id "$origin"
   shift
@@ -2614,9 +2627,14 @@ command_complete() {
               *",report:data/$origin/report.md,"*) ;;
               *) fail "recommended work task $1 does not link data/$origin/report.md; add it with tasks-axi update $1 --report data/$origin/report.md" ;;
             esac
-            [ "$(show_field "$show" state)" != queued ] || work_row_has_owner "$1" "$show" \
-              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), a captain hold (fm-captain-hold.sh hold $1 --reason <question>), or dispatch it so state/$1.meta exists"
+            if [ "$(show_field_value "$show" hold_kind)" = captain ] \
+              && [ "$(body_hold_origin "$(show_field_value "$show" body)")" = "$origin" ]; then
+              refuse_question_as_work "$origin" "$1"
+            fi
+            [ "$(show_field "$show" state)" != queued ] || work_row_has_owner "$1" "$show" "$supplied" \
+              || fail "recommended work task $1 is only queued in this home and carries no owner evidence; record who owns it first: an order correlation id (corr=<id>) in its notes, a PR or issue URL (tasks-axi update $1 --pr <url>), a captain hold (fm-captain-hold.sh hold $1 --reason <question>), a blocker that is an open question listed in this call (tasks-axi block $1 --by <question>), or dispatch it so state/$1.meta exists"
             work_ids="${work_ids}${work_ids:+ }$1"
+            work_rows="${work_rows}${work_rows:+,}$(show_field_value "$show" id)"
             ;;
           --no-work) fail "--no-work cannot be combined with task ids" ;;
           *)
@@ -2643,6 +2661,7 @@ command_complete() {
       resolved=${resolved% *}
       resolved_how=${resolved##* }
       resolved=${resolved%% *}
+      ! list_has_key "$work_rows" "$resolved" || refuse_question_as_work "$origin" "$resolved"
       if [ "$origin_state" = unrecorded ]; then
         unrecorded_origin="${unrecorded_origin}${unrecorded_origin:+ }$resolved"
       fi
