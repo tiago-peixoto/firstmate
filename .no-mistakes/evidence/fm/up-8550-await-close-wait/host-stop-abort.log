@@ -1,0 +1,53 @@
+# A real parked host (real arm and watcher, disposable home) is sent TERM: 6 runs on base, 3 on a clean export of the branch (an earlier 6 runs in the worktree also all exited 134; that log was overwritten)
+## base 04c33bba
+base TERM rc=143 record=removed armleft=0 out: 
+base TERM rc=143 record=removed armleft=0 out: 
+base TERM rc=143 record=removed armleft=0 out: 
+base TERM rc=143 record=removed armleft=0 out: 
+base TERM rc=143 record=removed armleft=0 out: 
+base TERM rc=143 record=removed armleft=0 out: 
+--- stderr
+## branch feed24b9
+head TERM rc=134 record=left armleft=0 out: 
+head TERM rc=134 record=left armleft=0 out: 
+head TERM rc=134 record=left armleft=0 out: 
+--- stderr
+      1 /tmp/fm-val-8550/t-head/bin/fm-supervision-host.sh: line 9: 2887234 Aborted                    (core dumped) "$0" park "$@" > "$FM_HOME/host.out" 2>&1
+      1 /tmp/fm-val-8550/t-head/bin/fm-supervision-host.sh: line 9: 2887462 Aborted                    (core dumped) "$0" park "$@" > "$FM_HOME/host.out" 2>&1
+      1 /tmp/fm-val-8550/t-head/bin/fm-supervision-host.sh: line 9: 2887686 Aborted                    (core dumped) "$0" park "$@" > "$FM_HOME/host.out" 2>&1
+## branch, signal and files left behind, then a next host
+== base TERM rc=143 supervision-host/grant files left: .supervision-host.log 
+== base HUP rc=129 supervision-host/grant files left: .supervision-host.log 
+base next host: arms again
+== head TERM rc=134 supervision-host/grant files left: .supervision-host .supervision-host-arm.XXXXXX .supervision-host.log .supervision-host.tmp.XXXXXX 
+== head HUP rc=134 supervision-host/grant files left: .supervision-host .supervision-host-arm.XXXXXX .supervision-host.log .supervision-host.tmp.XXXXXX 
+head next host: arms again
+## branch with stderr of the read left visible
+noredir TERM rc=134 record=left armleft=0 out: *** longjmp causes uninitialized stack frame ***: terminated|
+noredir TERM rc=134 record=left armleft=0 out: *** longjmp causes uninitialized stack frame ***: terminated|
+noredir TERM rc=134 record=left armleft=0 out: *** longjmp causes uninitialized stack frame ***: terminated|
+## branch with the read replaced by the child sleep
+sleep-fallback TERM rc=143 record=removed armleft=0 out: 
+sleep-fallback TERM rc=143 record=removed armleft=0 out: 
+sleep-fallback TERM rc=143 record=removed armleft=0 out: 
+## branch with exit deferred until the read returns (trial copy)
+flag TERM rc=143 record=removed armleft=0 out: 
+flag TERM rc=143 record=removed armleft=0 out: 
+flag TERM rc=143 record=removed armleft=0 out: 
+## other Bash versions, branch
+== head /tmp/fm-val-8550/b5.3/bash-5.3/bash rc=134 record=left
+== head /tmp/fm-val-8550/b5.2.37/bash-5.2.37/bash rc=134 record=left
+== head /tmp/fm-bash32.Jt6u/bash-3.2.57/bash rc=143 record=removed
+## last commands before the abort (xtrace)
++105 kill -0 2640224
++498 fm_pid_alive 2640224
++101 local pid=2640224
++102 case "$pid" in
++105 kill -0 2640224
++499 wait 2640224
++499 true
++501 '[' -z 2640224 ']'
++501 forget_process 2640224
++354 local tmp
++355 '[' -f /tmp/fm-supervision-host.yDFQ2k/xt/state/.supervision-host ']'
+++356 mktemp /tmp/fm-supervision-host.yDFQ2k/xt/state/.supervision-host.tmp.XXXXXX

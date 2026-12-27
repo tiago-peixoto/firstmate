@@ -1,0 +1,8 @@
+1..5
+ok - host: an engine turn is bounded, and tool processes outside its process group are reaped
+ok - host: a compaction abandoned at the park boundary is not marked done
+ok - host: the park's test clock is inert without the test marker
+ok - host: an unchanged held outcome reaches the captain once across cadences, and a later decision on the task still does
+ok - host: a host under a superseded auto-arm generation stands down without touching the owner
+FM_TEST_COMPLETE
+rc=0

@@ -1,0 +1,8 @@
+1..5
+ok - host: an attended close in a latched session reaches main as the arm printed it and leaves the latch as it was, and a home that opted out with off never reads it
+ok - host: an idle engine conversation is compacted once across hosts
+ok - host: waiting closes cannot carry the park past its boundary
+ok - host: an owner's later park limit lets a turn outlive the boundary, and no other limit does
+ok - host: a host outside the session-lock owner stands down without arming
+FM_TEST_COMPLETE
+rc=0

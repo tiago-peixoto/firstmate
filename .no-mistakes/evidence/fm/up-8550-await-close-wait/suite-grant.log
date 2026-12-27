@@ -1,0 +1,7 @@
+1..4
+ok - grant cleanup stops under contention without changing another owner's state
+ok - host exits within the capped cleanup waits when TERM arrives under a held queue lock
+ok - mid-run grant release keeps waiting for the queue lock
+ok - host: a host stopped right after a handled wake exits and leaves the wake queue usable
+FM_TEST_COMPLETE
+rc=0

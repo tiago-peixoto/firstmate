@@ -1,0 +1,51 @@
+== await32
+ok - host: a parked host whose arm reported waits for the close without starting processes (Bash 3.2)
+ok - host: an arm that disappears without a close ends the wait within a probe
+ok - host: an attended decision close stays main's exactly as the plain arm delivers it
+FM_TEST_COMPLETE
+rc=0 (55s)
+== await
+ok - host: a parked host whose arm reported waits for the close without starting processes (Bash 5.3)
+ok - host: an arm that disappears without a close ends the wait within a probe
+ok - host: an attended decision close stays main's exactly as the plain arm delivers it
+FM_TEST_COMPLETE
+rc=0 (52s)
+== grant
+ok - grant cleanup stops under contention without changing another owner's state
+ok - host exits within the capped cleanup waits when TERM arrives under a held queue lock
+ok - mid-run grant release keeps waiting for the queue lock
+FM_TEST_COMPLETE
+rc=0 (35s)
+== hook
+ok - host+hook: an attended main-only pass-through rewakes main and keeps its successor watcher
+ok - host+hook: the successor a pass-through leaves for main survives the hook's process group teardown
+FM_TEST_COMPLETE
+rc=0 (24s)
+== park1
+ok - host: the park ends itself with a boundary wake and a stopped watcher
+ok - host: a restarted host stops, by recorded identity, the cycle a killed predecessor left running
+FM_TEST_COMPLETE
+rc=0 (11s)
+== park2
+ok - host: waiting closes cannot carry the park past its boundary
+ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor makes a handling successor
+FM_TEST_COMPLETE
+rc=0 (33s)
+== park3
+ok - host: an idle engine conversation is compacted once across hosts
+ok - host: a host under a superseded auto-arm generation stands down without touching the owner
+FM_TEST_COMPLETE
+rc=0 (19s)
+== redproof (new stop test against the host before the fix, must fail)
+not ok - park-stop HUP-1: the stopped host must exit with the signal's code: expected exit 129, got 134
+rc=1 (22s)
+== stop
+ok - host: a parked host stopped by TERM or HUP exits with the signal's code and removes its state files
+FM_TEST_COMPLETE
+rc=0 (17s)
+== wake
+ok - host: a host stopped right after a handled wake exits and leaves the wake queue usable
+ok - host: an attended wake the branch may take is handled on the engine, and its routine outcome never wakes main
+ok - host: an away wake is handled on the engine through the branch contract and never reaches main
+FM_TEST_COMPLETE
+rc=0 (54s)

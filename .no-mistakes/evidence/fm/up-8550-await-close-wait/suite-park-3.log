@@ -1,0 +1,7 @@
+1..4
+ok - host: a restarted host stops, by recorded identity, the cycle a killed predecessor left running
+ok - host: the park ends itself with a boundary wake and a stopped watcher
+ok - host: a park at or beyond the Stop-hook registration falls back to the default boundary
+ok - host: a home naming an unverified engine hands every away wake to main with the reason
+FM_TEST_COMPLETE
+rc=0

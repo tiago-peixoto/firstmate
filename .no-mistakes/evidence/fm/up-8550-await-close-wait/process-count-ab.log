@@ -1,0 +1,14 @@
+base: processes the parked host started in 12s: 73
+base:         9 awk
+base:         9 cat
+base:         9 od
+base:         9 sed
+base:        19 sleep
+base:        18 tr
+base: close rc=0, main receives:
+base:   watcher: started pid=N (beacon fresh)
+base:   signal: HOME/state/demo.status
+head: processes the parked host started in 12s: 0
+head: close rc=0, main receives:
+head:   watcher: started pid=N (beacon fresh)
+head:   signal: HOME/state/demo.status

@@ -1,0 +1,6 @@
+1..3
+ok - host: an away wake is handled on the engine through the branch contract and never reaches main
+ok - host: a killed predecessor's engine is reaped and the next host removes its turn files
+ok - host: an off written while the host is parked sends the next attended close to main, naming the opt-out
+FM_TEST_COMPLETE
+rc=0

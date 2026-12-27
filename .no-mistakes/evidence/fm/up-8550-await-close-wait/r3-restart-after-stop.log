@@ -1,0 +1,12 @@
+== head
+first host: TERM rc=143
+next host: rc=0, main receives:
+  watcher: started pid=N (beacon fresh)
+  check: rearm-resurface
+no probe directories left in the temp dir
+== base 04c33bba
+first host: TERM rc=143
+next host: rc=0, main receives:
+  watcher: started pid=N (beacon fresh)
+  check: rearm-resurface
+no probe directories left in the temp dir

@@ -1,0 +1,46 @@
+== decision delivered to a real Claude primary
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · Claude Ultra
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/42fe67ed39fa/01MAVTW98HSVSM8PCWC4KQ4KS7
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+❯ Reply with just the word ok. Do not run any tools.
+● ok
+✻ Churned for 1s · done 2:57 PM
+❯ Run bin/fm-lock.sh, then start this as a background Bash task and leave it running: bin/fm-supervision-host.sh park   . Then reply only: parked. When that background task ends,
+  reply with its verbatim output and do nothing else (no drain, no follow-up).
+● Bash(bin/fm-lock.sh)
+  ⎿  lock acquired: harness pid 39634
+  ⎿  Allowed by auto mode
+● Bash(bin/fm-supervision-host.sh park)
+  ⎿  Running in the background (↓ to manage)
+  ⎿  Allowed by auto mode
+● parked
+✻ Brewed for 6s · done 3:01 PM
+● Background command "Park the supervision host" completed (exit code 0)
+  Read 1 file (ctrl+o to expand)
+● watcher: started pid=366881 (beacon fresh)
+  signal: /tmp/fm-lab.ch3FkW/state/demo.status
+  [exited with code 0]
+✻ Brewed for 5s · done 3:01 PM
+● ultra  $0.50  last $0.05  14s                                                                                                                   Review  Audit  Board  Details [-]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ run bin/fm-supervision-host.sh park again in the background
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+
+== quitting Claude while the host is parked (fresh lab home)
+host pid 648181: bash bin/fm-supervision-host.sh park   claude pid 633899
+reaped-child fault counter: start=83223, 10s later=83223
+host is parked when Claude is quit
+claude exited
+host stopped
+watcher stopped
+leftover host files: []
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Background work is running
+  The following will stop when you exit:
+  shell · Park the supervision host
+  ❯ 1. Exit and stop tasks
+    2. Move to background and exit
+    3. Stay
+  enter to confirm · esc to cancel
