@@ -22,7 +22,7 @@ Hold-for-return is the default and the only reach profile: there is no phone cha
 
 1. **Write the record first, in this same turn.**
    Before any other work, run `bin/fm-afk-launch.sh enter --words-file <path> [--expected-return <UTC ISO 8601>] [--spend <n>]` (or `--words <text>`).
-   It writes `state/.afk-contract` at once, with no separate confirmation step, then prints the entry announcement and the record's read-back.
+   It writes `state/.afk-contract` at once, with no separate confirmation step, then prints the entry announcement, the record's read-back, and every open captain hold.
    The words are the whole away mandate, added on top of standing authority: `bin/fm-afk-contract.sh` records them exactly as given, with no clause fields, verbs, ids, or merge-grant list, and by the captain's mandate no parser, tokenizer, classifier, or grammar reads them anywhere.
    Read `bin/fm-afk-contract.sh --help` for the flags rather than memorizing them.
    Plain `/afk` with no words is a valid entry with no mandate; the announcement says no instructions were recorded.
@@ -49,6 +49,8 @@ Hold-for-return is the default and the only reach profile: there is no phone cha
 3. **Deliver what already finished, in the entry reply.**
    Once the record exists main is parked and the away session holds every captain outcome for the return brief, so this reply is the captain's last chance before leaving to read a result that finished before `/afk`.
    Re-read running work with `bin/fm-fleet-view.sh`, which is read-only and so takes no wake from the away session, and name each finished result: a ready PR with its full URL and whether its merge waits for the return, a finished investigation's findings from its report, and a failed or blocked task with its consequence.
+   Then list every open captain hold `enter` printed, each with what it asks and any link it carries, as something already waiting for the return rather than a question to answer now.
+   If `enter` said the holds could not all be listed, say that instead of implying there are none.
    Leave the wake queue to the away session; a result relayed here may appear again in the return brief.
 4. **Announce, then read back after entry.**
    Relay the announcement in spirit: hold-for-return only, no phone channel, your instructions are recorded and the away session will carry them out where it can, anything it is unsure of, or that needs you, waits for your return, and destructive, irreversible, and security-sensitive actions are never pre-authorizable whatever the words say.

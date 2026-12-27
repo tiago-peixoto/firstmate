@@ -72,7 +72,9 @@
 #                          [--expected-return <UTC ISO 8601>] [--spend <n>]
 #                              Write the away-posture record now, with no
 #                              separate confirmation, then print the entry
-#                              announcement and the read-back. With no words
+#                              announcement, the read-back, and every open
+#                              captain hold (fm-captain-hold.sh calls), or that
+#                              they could not be listed. With no words
 #                              while away it is a refresh; new words replace
 #                              the mandate. On Pi this is the whole entry.
 #   fm-afk-launch.sh start     Capture the captain pane, then (unless the daemon
@@ -373,6 +375,21 @@ fm_afk_launch_record_require() {
   }
 }
 
+# The record already stands when this runs, so an unreadable backlog is said
+# plainly and never fails the entry.
+fm_afk_launch_open_holds() {
+  local calls rc=0
+  calls=$("$FM_AFK_LAUNCH_DIR/fm-captain-hold.sh" calls 2>/dev/null) || rc=$?
+  if [ -n "$calls" ]; then
+    printf 'Open captain holds:\n'
+    printf '%s\n' "$calls" | sed 's/^/  /'
+  elif [ "$rc" -eq 0 ]; then
+    printf 'Open captain holds: none.\n'
+  fi
+  [ "$rc" -eq 0 ] \
+    || printf 'Open captain holds could not all be listed; run bin/fm-captain-hold.sh calls to see why.\n'
+}
+
 fm_afk_launch_enter() {
   fm_afk_launch_catchup_pending && return 1
   if [ "${FM_AFK_MODE:-}" = quiet ]; then
@@ -388,6 +405,7 @@ fm_afk_launch_enter() {
   fi
   "$FM_AFK_CONTRACT_CMD" enter "$@" || return
   fm_afk_launch_host_engine_note
+  fm_afk_launch_open_holds
 }
 
 # The command run inside the created terminal. Real launch runs the shared
