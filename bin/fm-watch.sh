@@ -2103,13 +2103,22 @@ wedge_dead_record() {  # <window> <since-file> <triage-label> <idle-age> <pane-h
 # each tool command through such a shell, so one still alive while the pane sits
 # quiet is a job the worker started and is waiting on, even when it never
 # declared that wait. Prints "<pid> <comm>" of the first one found.
-# shortcut: reads /proc/<pid>/cwd, so without /proc it finds nothing and the lane escalates as before; read cwd through lsof if non-Linux fleets need it.
+# Working directories come from /proc, or from one bounded lsof scan where there
+# is no /proc (macOS); with neither, it finds nothing and the lane escalates.
+# FM_PROC_ROOT_OVERRIDE replaces /proc (tests).
 wedge_live_job() {  # <task> -> "<pid> <comm>" on stdout
-  local task=$1 wt pids pid comm pcomm
+  local task=$1 proc_root=${FM_PROC_ROOT_OVERRIDE:-/proc} wt pids pid comm pcomm
   wt=$(fm_meta_get "$STATE/$task.meta" worktree)
   [ -n "$wt" ] && wt=$(cd "$wt" 2>/dev/null && pwd -P) || return 1
-  pids=$(find /proc -mindepth 2 -maxdepth 2 -name cwd \( -lname "$wt" -o -lname "$wt/*" \) 2>/dev/null \
-    | awk -F/ '{ printf "%s ", $3 }')
+  if [ -d "$proc_root" ]; then
+    pids=$(find "$proc_root" -mindepth 2 -maxdepth 2 -name cwd \( -lname "$wt" -o -lname "$wt/*" \) 2>/dev/null \
+      | awk -F/ '{ printf "%s ", $(NF - 1) }')
+  else
+    pids=$(fm_run_timed 8 lsof -a -d cwd -Fpn 2>/dev/null </dev/null | WT="$wt" awk '
+      /^p/ { pid = substr($0, 2) }
+      /^n/ { path = substr($0, 2)
+             if (path == ENVIRON["WT"] || index(path, ENVIRON["WT"] "/") == 1) printf "%s ", pid }')
+  fi
   [ -n "$pids" ] || return 1
   while read -r pid comm pcomm; do
     [ "$(fm_agent_process_classify_name "$comm")" = shell ] || continue
