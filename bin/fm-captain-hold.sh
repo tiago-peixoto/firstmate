@@ -299,8 +299,9 @@
 # or not held for the captain, naming an already-recorded answer, so an
 # answered call is never asked again.
 #
-# `calls` is the read-only index the wake drain's OPEN DECISIONS and the
-# away-return brief print: for every open captain call in this home, its
+# `calls` is the read-only index the wake drain's OPEN DECISIONS, the /afk
+# entry, and the away-return brief print: for every open captain call in this
+# home (a deferral whose `--until` date has passed included), its
 # decision card (as `present` prints it), then one line naming the call, its
 # decision number, its source (the row's report link, else its origin's
 # data/<origin>/report.md when that file exists, as an absolute path), how many
@@ -3093,10 +3094,13 @@ call_source_path() {  # <show-output> [origin, when not yet recorded in the body
 }
 
 # One line per open captain call in this home (see the header).
+# No `--state held` filter: it drops a hold whose `--until` date has passed,
+# and that call is still open and due again.
 open_call_ids() {
-  local data
+  local data rows
   data=$(fm_backlog_data_absolute "$DATA") || return 1
-  fm_backlog_row_list "$data" --state held --fields hold_kind 2>/dev/null | awk -F, '
+  rows=$(fm_backlog_row_list "$data" --fields hold_kind 2>/dev/null) || return 1
+  printf '%s\n' "$rows" | awk -F, '
     /^  [A-Za-z0-9._-]+,/ && $NF == "captain" && $2 != "done" { id = $1; sub(/^ +/, "", id); print id }
   '
 }
@@ -3105,7 +3109,7 @@ command_calls() {
   local ids id show source count body number
   [ "$#" -eq 0 ] || { usage >&2; exit 2; }
   fm_backlog_data_absolute "$DATA" >/dev/null || fail "data directory cannot be resolved: $DATA"
-  ids=$(open_call_ids) || fail "the held rows of this home's backlog could not be listed"
+  ids=$(open_call_ids) || fail "the open captain calls in this home's backlog could not be listed"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     task_show "$id" || continue

@@ -292,6 +292,15 @@ case "${1:-}" in
     esac
     printf 'ok: hold %s\n' "${2:-}"
     ;;
+  list)
+    case " $* " in
+      *" --file "*)
+        printf '%s\n' 'error: beads list received a markdown file override' >&2
+        exit 1
+        ;;
+    esac
+    printf '%s\n' 'count: 0' 'tasks: 0 tasks in this backlog'
+    ;;
   done)
     [ "${2:-}" = "@ID@" ] || exit 1
     case " $* " in
