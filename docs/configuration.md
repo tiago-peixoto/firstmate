@@ -2246,6 +2246,13 @@ Its format is the same plain Markdown text as `config/brief-include.md`, under t
 It lands as `# Project brief additions`, after the home's additions, and defers to every other section of the brief.
 A brief with no repository, or a repository name that starts with a dot or contains a slash, takes no project file.
 
+## Design round include (config/design-round.md)
+
+The optional local, gitignored `config/design-round.md` holds standing worker instructions for design rounds, and reaches only a ship or scout brief scaffolded with `bin/fm-brief.sh --design-round`.
+Its format and its refusals are those of `config/brief-include.md`, except that `--design-round` with an absent or blank file stops the scaffold and names the path.
+It lands as `# Design round`, after the home's and the project's additions, and defers to every other section of the brief.
+A secondmate charter refuses the flag.
+
 ## Home branch prompt include (config/branch-prompt-include.md)
 
 The optional local, gitignored `config/branch-prompt-include.md` adds standing home rules to the supervision branch's system prompt, the way `config/brief-include.md` extends worker briefs.

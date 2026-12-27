@@ -1619,6 +1619,60 @@ test_home_brief_include_is_appended_last() {
   pass "fm-brief.sh: the home brief include lands last on ship and scout, verbatim, and fails closed"
 }
 
+# config/design-round.md reaches only a brief scaffolded with --design-round, and
+# the flag refuses rather than writing a brief without the text it asked for.
+test_design_round_is_appended_only_when_marked() {
+  local home config brief plain args out rc case_name
+  home="$TMP_ROOT/design-round-home"
+  config="$home/config"
+  mkdir -p "$config/brief-include"
+  printf '%s\n' 'Home rule.' > "$config/brief-include.md"
+  printf '%s\n' 'Alpha rule.' > "$config/brief-include/alpha.md"
+
+  for args in '--scout' '--mode no-mistakes'; do
+    brief="$home/data/dr-task/brief.md"
+    plain="$home/plain.md"
+    rm -rf "$config/design-round.md" "$home/data/dr-task"
+    # shellcheck disable=SC2086 # args is a word list.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" dr-task alpha $args >/dev/null || fail "$args scaffold failed without a design round"
+    mv "$brief" "$plain"
+
+    # shellcheck disable=SC2016 # Literal text that must never expand at scaffold time.
+    printf '%s\n' 'Show `three $(id)` options.' > "$config/design-round.md"
+    # shellcheck disable=SC2086
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" dr-task alpha $args >/dev/null || fail "$args scaffold failed with an unmarked design round"
+    cmp -s "$plain" "$brief" || fail "$args brief without --design-round changed when config/design-round.md exists"
+    rm -f "$brief"
+
+    # shellcheck disable=SC2086
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" dr-task alpha $args --design-round >/dev/null || fail "$args scaffold failed with --design-round"
+    # shellcheck disable=SC2016
+    assert_grep 'Show `three $(id)` options.' "$brief" "$args brief did not carry the design round verbatim"
+    assert_equals '# Home brief additions,# Project brief additions,# Design round' \
+      "$(grep '^# ' "$brief" | tail -n 3 | paste -sd, -)" "$args design round was not the last section, after both additions"
+  done
+
+  for case_name in absent blank unusable contract; do
+    rm -rf "$config/design-round.md"
+    case "$case_name" in
+      blank) printf ' \n\n' > "$config/design-round.md" ;;
+      unusable) mkdir "$config/design-round.md" ;;
+      contract) printf '%s\n' 'Delivery contract: mode=local-only' > "$config/design-round.md" ;;
+    esac
+    out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "dr-$case_name" alpha --scout --design-round 2>&1); rc=$?
+    expect_code 1 "$rc" "--design-round with a file that is $case_name must stop the scaffold"
+    assert_contains "$out" "$config/design-round.md" "the $case_name refusal did not name the file"
+    assert_absent "$home/data/dr-$case_name" "the $case_name refusal left a partial scaffold behind"
+  done
+
+  printf '%s\n' 'Show options.' > "$config/design-round.md"
+  out=$(FM_HOME="$home" FM_SECONDMATE_CHARTER='Supervise assigned work.' \
+    "$ROOT/bin/fm-brief.sh" dr-mate --secondmate --no-projects --design-round 2>&1); rc=$?
+  expect_code 1 "$rc" "a secondmate charter must refuse --design-round"
+  assert_contains "$out" "--design-round applies only to crewmate ship or scout briefs" "the charter refusal did not explain itself"
+  pass "fm-brief.sh: --design-round appends config/design-round.md to marked briefs only and refuses without it"
+}
+
 # A project's standing instructions live in config/brief-include/<repo>.md, so
 # they reach only that project's briefs, after the home's additions. A scout
 # never runs the no-mistakes pipeline, so its brief carries none of the
@@ -2295,6 +2349,7 @@ test_wait_no_turns_absent_keeps_the_previous_brief
 test_inbox_guidance_explains_marked_body_terminator
 test_home_brief_include_is_appended_last
 test_project_brief_include_and_scout_pipeline_paragraphs
+test_design_round_is_appended_only_when_marked
 test_base_branch_is_rendered_and_bounded
 test_validation_limits_hold_every_round_and_refuse_no_mistakes
 test_closes_is_rendered_only_when_set
