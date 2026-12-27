@@ -106,6 +106,68 @@ unit_enter_records_the_posture_in_one_step_without_a_daemon() {
   rm -rf "$st"
 }
 
+# The entry reply is the last thing the captain reads before leaving, so
+# `enter` prints every open captain hold, an expired deferral included, and
+# never reads a backlog it could not list as having none.
+unit_enter_prints_every_open_captain_hold() {
+  local st out rc
+  if ! command -v tasks-axi >/dev/null 2>&1; then
+    echo "skip: tasks-axi not found (enter prints open captain holds)"
+    return 0
+  fi
+  st=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-enter-holds.XXXXXX")
+  mkdir -p "$st/state" "$st/data"
+  printf 'backend = "markdown"\n\n[markdown]\npath = "data/backlog.md"\ndone_keep = 10\n' > "$st/.tasks.toml"
+  printf '## In flight\n\n## Queued\n- [ ] plain-work - Ordinary work (repo: sample) (kind: ship) (since 2026-07-14)\n\n## Done\n' > "$st/data/backlog.md"
+  hold() {
+    FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" FM_DATA_OVERRIDE="$st/data" \
+      "$ROOT/bin/fm-captain-hold.sh" hold "$@" --repo sample >/dev/null 2>&1
+  }
+  enter() {
+    FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" FM_DATA_OVERRIDE="$st/data" "$LAUNCH" enter 2>&1
+  }
+
+  out=$(enter)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -Fx 'Open captain holds: none.' >/dev/null; then
+    pass "enter: a home with no open captain hold says so"
+  else
+    fail "enter: an empty hold list was not stated (rc=$rc): $out"
+  fi
+
+  hold live-call --title 'Pick the sample API' --reason 'Keep the old API?'
+  hold later-call --title 'Pick the later plan' --reason 'Which plan?' --until 2099-01-01
+  hold due-call --title 'Pick the due date' --reason 'Which date?' --until 2020-01-01
+  hold next-call --title 'Pick the next name' --reason 'Which name?'
+  out=$(enter)
+  rc=$?
+  if [ "$rc" -eq 0 ] \
+    && printf '%s\n' "$out" | grep -Fx '  - Question: Keep the old API?' >/dev/null \
+    && printf '%s\n' "$out" | grep -F '  live-call: decision 1;' >/dev/null \
+    && printf '%s\n' "$out" | grep -F '  later-call: decision 2;' >/dev/null \
+    && printf '%s\n' "$out" | grep -F '  due-call: decision 3;' >/dev/null \
+    && printf '%s\n' "$out" | grep -F '  next-call: decision 4;' >/dev/null \
+    && ! printf '%s\n' "$out" | grep -F 'plain-work' >/dev/null; then
+    pass "enter: every open captain hold is printed under its own number, dated and past-due ones included"
+  else
+    fail "enter: an open captain hold is missing or misnumbered (rc=$rc): $out"
+  fi
+
+  rm "$st/data/backlog.md"
+  mkdir "$st/data/backlog.md"
+  out=$(enter)
+  rc=$?
+  if [ "$rc" -eq 0 ] && [ -f "$st/state/.afk-contract" ] \
+    && printf '%s\n' "$out" | grep -F 'Open captain holds could not all be listed' >/dev/null \
+    && ! printf '%s\n' "$out" | grep -F 'Open captain holds: none.' >/dev/null; then
+    pass "enter: an unreadable backlog is named, never read as no holds, and the entry still stands"
+  else
+    fail "enter: an unreadable backlog was hidden or failed the entry (rc=$rc): $out"
+  fi
+  unset -f hold enter
+  rm -rf "$st"
+}
+
 # No launch path waits for a separate go: the retired two-step subcommands are
 # refused by name and write nothing, so no caller can stage a mandate that then
 # waits on a human response before it binds.
@@ -1899,6 +1961,7 @@ e2e_rex() {
 unit_clear_stale
 unit_per_task_markers_session_scoped
 unit_enter_records_the_posture_in_one_step_without_a_daemon
+unit_enter_prints_every_open_captain_hold
 unit_retired_two_step_entry_is_refused
 unit_pi_never_launches_the_daemon
 unit_test_harness_seam_requires_the_marker
