@@ -1039,6 +1039,62 @@ test_wedge_threshold_records_a_job_wait_for_a_live_child_shell() {
   pass "a live child shell under the worker's agent records a [wait=job] pause with an until time, while a lane with no child escalates unchanged"
 }
 
+# The process tools of a host with no /proc, macOS-shaped: ps prints a full path
+# in comm, and lsof -F prints a p, f and n line per process. Agent 4101 has the
+# shell child 4102, and only its working directory differs between cases. Agent
+# 4201 is a sibling lane whose worktree path merely starts with this one's.
+# Any other ps call, such as a lock's pid identity read, goes to the real ps.
+stub_macos_process_tools() {  # <fakebin> <worktree> <agent-cwd>
+  local fakebin=$1 wt=$2 cwd=$3 real_ps
+  real_ps=$(command -v ps)
+  cat > "$fakebin/ps" <<SH
+#!/usr/bin/env bash
+[ "\$*" = '-e -o pid=,ppid=,comm=' ] || exec '$real_ps' "\$@"
+printf '%s\n' '    1     0 /sbin/launchd' ' 4101     1 /opt/homebrew/bin/claude' \\
+  ' 4102  4101 /bin/zsh' ' 4201     1 /opt/homebrew/bin/claude' ' 4202  4201 /bin/zsh'
+SH
+  cat > "$fakebin/lsof" <<SH
+#!/usr/bin/env bash
+[ "\$*" = '-a -d cwd -Fpn' ] || exit 1
+printf '%s\n' p1 fcwd n/ p4101 fcwd 'n$cwd' p4201 fcwd 'n$wt-sibling'
+SH
+  chmod +x "$fakebin/ps" "$fakebin/lsof"
+}
+
+test_wedge_threshold_finds_a_live_job_through_lsof_without_proc() {
+  local dir state fakebin out wt window="test:fm-wedge" where
+  local working='state: working · source: run-step · ci running'
+
+  for where in root subdir elsewhere; do
+    dir=$(wedge_threshold_fixture "job-wait-lsof-$where" 'working: running lint and tests in the background' 0)
+    state="$dir/state"; fakebin="$dir/fakebin"; out="$dir/watch.out"
+    mkdir -p "$dir/worktree"
+    wt=$(cd "$dir/worktree" && pwd -P)
+    printf 'worktree=%s\n' "$wt" >> "$state/wedge.meta"
+    case "$where" in
+      root) stub_macos_process_tools "$fakebin" "$wt" "$wt" ;;
+      subdir) stub_macos_process_tools "$fakebin" "$wt" "$wt/pkg" ;;
+      elsewhere) stub_macos_process_tools "$fakebin" "$wt" / ;;
+    esac
+    if [ "$where" = elsewhere ]; then
+      FM_PROC_ROOT_OVERRIDE="$dir/no-proc" \
+        wedge_threshold_round "$state" "$fakebin" "$out" "$dir/pane.txt" "$window" "$working" exit \
+        || fail "without /proc, a lane with no job in its worktree stopped escalating: $(cat "$out")"
+      grep -F 'possible wedge, escalation 1' "$out" >/dev/null \
+        || fail "without /proc, a lane with no job lost the unchanged wedge wording: $(cat "$out")"
+      ! grep -F '[wait=job]' "$state/wedge.status" >/dev/null \
+        || fail "without /proc, another lane's job was recorded: $(cat "$state/wedge.status")"
+    else
+      FM_PROC_ROOT_OVERRIDE="$dir/no-proc" \
+        wedge_threshold_round "$state" "$fakebin" "$out" "$dir/pane.txt" "$window" "$working" absorb \
+        || fail "without /proc, a lane with a live job ($where) wedge-escalated: $(cat "$out")"
+      grep -F '[wait=job]' "$state/wedge.status" | grep -F '(pid 4102, /bin/zsh)' >/dev/null \
+        || fail "without /proc, the live job ($where) was not recorded: $(cat "$state/wedge.status")"
+    fi
+  done
+  pass "without /proc a live job is found through lsof, and a lane with no job in its worktree escalates unchanged"
+}
+
 if [ -n "${FM_TEST_ONLY:-}" ]; then
   "$FM_TEST_ONLY"
   exit 0
@@ -1058,4 +1114,5 @@ fm_test_run \
   test_wedge_threshold_defers_to_an_executing_validation_run \
   test_wedge_threshold_escalates_when_no_run_is_executing \
   test_wedge_threshold_validating_run_is_off_until_armed \
-  test_wedge_threshold_records_a_job_wait_for_a_live_child_shell
+  test_wedge_threshold_records_a_job_wait_for_a_live_child_shell \
+  test_wedge_threshold_finds_a_live_job_through_lsof_without_proc
