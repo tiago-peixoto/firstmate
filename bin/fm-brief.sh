@@ -25,8 +25,8 @@
 # charters still use a single `{TASK}` charter fill. Firstmate may adjust other
 # sections when the task genuinely deviates (e.g. working an existing external
 # PR instead of shipping a new one).
-# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--branch-prefix <prefix>] [--base-branch <branch>] [--forge <none|gerrit|forgejo|external> [--shape squash]] [--pr <auto|manual>] [--closes <issue>] [--validation-limits <list>] [--herdr-lab]
-#        fm-brief.sh <task-id> [<repo-name>] --scout [--base-branch <branch>] [--herdr-lab]
+# Usage: fm-brief.sh <task-id> <repo-name> --mode <no-mistakes|direct-PR|local-only> [--branch-prefix <prefix>] [--base-branch <branch>] [--forge <none|gerrit|forgejo|external> [--shape squash]] [--pr <auto|manual>] [--closes <issue>] [--validation-limits <list>] [--herdr-lab] [--design-round]
+#        fm-brief.sh <task-id> [<repo-name>] --scout [--base-branch <branch>] [--herdr-lab] [--design-round]
 #        fm-brief.sh <task-id> --secondmate {<project>...|--no-projects}
 #   --scout writes the scout contract instead: the deliverable is a report at
 #   data/<task-id>/report.md (no branch, no push, no PR) and the worktree is scratch.
@@ -50,6 +50,9 @@
 #   after scaffolding and the caller-supplied repo string cannot reliably
 #   identify this repo. Briefs made without it carry a loud declaration so an
 #   omitted contract cannot be silent.
+#   --design-round appends the active home's config/design-round.md to this ship
+#   or scout brief only. An absent or blank file stops the scaffold, because the
+#   flag asked for text that is not there.
 # For ship tasks, --mode is REQUIRED and shapes the definition of done. Firstmate
 # resolves it per task at intake (AGENTS.md section 7); data/projects.md holds the
 # captain's standing posture as context, and this script never reads it:
@@ -191,12 +194,13 @@
 # additions", which defers to every other section of the brief. Likewise, when
 # config/brief-include/<repo-name>.md exists for the scaffold's repository
 # argument, its text follows as "# Project brief additions"; a repository name
-# that starts with a dot or holds a slash selects no file. It goes last
+# that starts with a dot or holds a slash selects no file. With --design-round,
+# config/design-round.md follows both as "# Design round". It goes last
 # because the machine-read `# Task` heading resolves to its first match, so
 # appended text can never shadow it; a later scout promotion appends its ship
 # contract below it, which that position-free deference already covers. An
-# absent or blank file changes nothing; for either file, a present path that is not a readable
-# regular file, or text carrying its own "Delivery contract: mode=" line (which
+# absent or blank include file changes nothing; for any of these files, a
+# present path that is not a readable regular file, or text carrying its own "Delivery contract: mode=" line (which
 # a later scout promotion could not outrank), stops the scaffold before
 # anything is written. Secondmate charters never take it.
 # Refuses to overwrite an existing brief.
@@ -272,6 +276,7 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 case "$CONFIG" in /*) ;; *) CONFIG="$PWD/$CONFIG" ;; esac
 KIND=ship
 HERDR_LAB=0
+DESIGN_ROUND=0
 NO_PROJECTS=0
 MODE=
 MODE_SET=0
@@ -320,6 +325,7 @@ for a in "$@"; do
     --scout) KIND=scout ;;
     --secondmate) KIND=secondmate ;;
     --herdr-lab) HERDR_LAB=1 ;;
+    --design-round) DESIGN_ROUND=1 ;;
     --no-projects) NO_PROJECTS=1 ;;
     --mode) want_value=mode ;;
     --mode=*) MODE=${a#--mode=}; MODE_SET=1 ;;
@@ -493,14 +499,19 @@ if [ "$KIND" = secondmate ] && [ "$HERDR_LAB" -eq 1 ]; then
   exit 1
 fi
 
+if [ "$KIND" = secondmate ] && [ "$DESIGN_ROUND" -eq 1 ]; then
+  echo "error: --design-round applies only to crewmate ship or scout briefs" >&2
+  exit 1
+fi
+
 if [ "$NO_PROJECTS" -eq 1 ] && [ "$KIND" != secondmate ]; then
   echo "error: --no-projects applies only to --secondmate charters" >&2
   exit 1
 fi
 
-# The optional home-local includes, the home's and the task project's, are read
-# before anything is written, so an unusable file never leaves a partial
-# scaffold behind.
+# The optional home-local includes - the home's, the task project's, and the
+# design round's - are read before anything is written, so an unusable file
+# never leaves a partial scaffold behind.
 read_brief_include() {
   BRIEF_INCLUDE_READ=
   { [ -e "$1" ] || [ -L "$1" ]; } || return 0
@@ -516,6 +527,7 @@ read_brief_include() {
 }
 BRIEF_INCLUDE_BODY=
 PROJECT_INCLUDE_BODY=
+DESIGN_ROUND_BODY=
 if [ "$KIND" != secondmate ]; then
   read_brief_include "$CONFIG/brief-include.md" || exit 1
   BRIEF_INCLUDE_BODY=$BRIEF_INCLUDE_READ
@@ -526,6 +538,14 @@ if [ "$KIND" != secondmate ]; then
       read_brief_include "$CONFIG/brief-include/${POS[1]}.md" || exit 1
       PROJECT_INCLUDE_BODY=$BRIEF_INCLUDE_READ ;;
   esac
+  if [ "$DESIGN_ROUND" -eq 1 ]; then
+    read_brief_include "$CONFIG/design-round.md" || exit 1
+    DESIGN_ROUND_BODY=$BRIEF_INCLUDE_READ
+    [ -n "$DESIGN_ROUND_BODY" ] || {
+      echo "error: --design-round needs text in $CONFIG/design-round.md, which is absent or blank" >&2
+      exit 1
+    }
+  fi
 fi
 
 # The machine-capacity values are read before anything is written too, so an
@@ -547,6 +567,12 @@ append_brief_include() {
       '# Project brief additions' \
       "These are this home's standing additions for $REPO tasks; every other section of this brief takes precedence over anything here that conflicts." \
       "$PROJECT_INCLUDE_BODY" >> "$BRIEF"
+  fi
+  if [ -n "$DESIGN_ROUND_BODY" ]; then
+    printf '\n%s\n%s\n%s\n' \
+      '# Design round' \
+      "These are this home's standing instructions for a design round; every other section of this brief takes precedence over anything here that conflicts." \
+      "$DESIGN_ROUND_BODY" >> "$BRIEF"
   fi
 }
 
