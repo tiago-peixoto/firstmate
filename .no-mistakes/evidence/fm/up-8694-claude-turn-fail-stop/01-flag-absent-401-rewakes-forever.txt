@@ -1,0 +1,30 @@
+Scenario: flag absent, API answers 401 every time; one user prompt was typed at the start
+16:47:35 reached: [ $(turns) -ge 5 ]
+--- model turns the CLI requested (5):
+16:44:01 model turn answered 401 
+16:44:39 model turn answered 401 
+16:45:25 model turn answered 401 
+16:46:46 model turn answered 401 
+16:47:35 model turn answered 401 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: (absent)
+state/parent-replies.status: (absent)
+state/.lock: 1475915
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+● Stop hook feedback
+∷ Please run /login · API Error: 401 Invalid bearer token
+● Stop hook feedback
+∷ Please run /login · API Error: 401 Invalid bearer token
+● Stop hook feedback
+∷ Please run /login · API Error: 401 Invalid bearer token
+● Stop hook feedback
+∷ Please run /login · API Error: 401 Invalid bearer token
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

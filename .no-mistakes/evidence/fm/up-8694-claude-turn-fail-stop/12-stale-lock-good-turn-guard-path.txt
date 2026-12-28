@@ -1,0 +1,59 @@
+Scenario: breaker tripped, Claude quits (stale lock), watcher from before is still alive, conversation resumed, one good turn (this change)
+16:51:49 >>> user types: status please
+16:52:01 reached: [ "$(count)" = 3 ]
+>>> Claude quit: lock names dead pid 1951815, saved count 3
+watcher beacon age: 9s
+16:52:17 >>> local API now answers: ok
+after resume, lock pid: 1951815
+16:52:22 >>> user types: account fixed, continue
+16:52:24 reached: [ $(turns) -ge 2 ]
+16:52:33 turns=4 lock=1994339 count=[] resolved=1 hook=[epoch=1 owner_pid=1998104 outcome=arming]
+16:52:33 >>> fleet event arrives
+16:52:34 reached: [ $(turns) -gt 4 ]
+turns woken by the event: 1
+epoch=1 owner_pid=1998104 outcome=rewake
+--- model turns the CLI requested (5):
+16:51:58 model turn answered 401 
+16:52:23 model turn answered ok 
+16:52:25 model turn answered ok 
+16:52:28 model turn answered ok 
+16:52:33 model turn answered ok 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798473120]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798473147]: Claude completed a turn; automatic continuations can resume.
+state/parent-replies.status: (absent)
+state/.lock: 1994339
+--- screen
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+❯ account fixed, continue
+● Good turn from local API.
+∷ Ran 4 stop hooks
+  ⎿  Stop hook reported a problem
+     [[ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-turnend-guard.sh -
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+     ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 15s ago).
+     ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+     ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+● Good turn from local API.
+∷ Ran 4 stop hooks
+  ⎿  Stop hook reported a problem
+     [[ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-turnend-guard.sh -
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+     ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: 17s ago).
+     ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+     ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+● Good turn from local API.
+✻ Cogitated for 7s · done 4:52 PM
+● Stop hook feedback
+● Good turn from local API.
+✻ Churned for 0s · done 4:52 PM
+                                                                                                                                            ◐ medium ·
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

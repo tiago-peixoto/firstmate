@@ -1,0 +1,34 @@
+Scenario: breaker tripped, Claude quits (stale lock), watcher from before is still alive, conversation resumed, one good turn (before the fix, commit 19c075c2)
+16:49:59 >>> user types: status please
+16:50:08 reached: [ "$(count)" = 3 ]
+>>> Claude quit: lock names dead pid 1830382, saved count 3
+watcher beacon age: 13s
+16:50:24 >>> local API now answers: ok
+after resume, lock pid: 1830382
+16:50:29 >>> user types: account fixed, continue
+16:50:31 reached: [ $(turns) -ge 2 ]
+16:50:40 turns=2 lock=1869086 count=[3] resolved=0 hook=[epoch=1 owner_pid=1880108 outcome=arming]
+16:50:40 >>> fleet event arrives
+16:51:05 (timed out waiting: [ $(turns) -gt 2 ])
+turns woken by the event: 0
+epoch=1 owner_pid=1880108 outcome=arming
+--- model turns the CLI requested (2):
+16:50:08 model turn answered 401 
+16:50:30 model turn answered ok 
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798473008]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1869086
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root-old
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+❯ account fixed, continue
+● Good turn from local API.
+✻ Cogitated for 0s · done 4:50 PM
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

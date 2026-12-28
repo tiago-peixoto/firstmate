@@ -1,0 +1,34 @@
+Scenario: flag present, API answers 500; one user prompt typed at the start
+16:45:59 reached: [ "$(count)" = 3 ]
+16:45:59 fleet events keep arriving for 50s
+16:46:49 new model turns in that window: 0
+16:46:49 >>> user types: try again
+--- model turns the CLI requested (4):
+16:44:01 model turn answered 500 
+16:44:39 model turn answered 500 
+16:45:23 model turn answered 500 
+16:46:51 model turn answered 500 
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472724]: Claude cannot complete turns (transient_or_unknown). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1475918
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+● Stop hook feedback
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+● Stop hook feedback
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+❯ try again
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Send a message to try again
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

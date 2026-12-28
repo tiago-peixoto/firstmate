@@ -1,0 +1,35 @@
+Scenario: earlier Stop hook still waits on its watcher when a later turn trips the breaker
+16:48:46 >>> user types: hello
+16:49:02 reached: [ $(turns) -ge 2 ] && grep -q "^epoch=[2-9].*outcome=arming" $H/state/.claude-autoarm-epoch
+16:49:08 >>> local API now answers: 401
+16:49:08 >>> user types: next
+16:49:10 reached: [ "$(count)" = 3 ]
+16:49:10 earlier hook pid 1788003 still waiting
+16:49:10 >>> fleet event arrives
+16:49:56 reached: ! kill -0 $P 2>/dev/null
+model turns after the stop: 0
+epoch=2 owner_pid=1788003 outcome=arming updated_at=1798472941 owner_session_id=72692db3-04a3-4431-a6fc-f71e0d571ade claude_session=72692db3-04a3-4431-a6fc-f71e0d571ade
+--- model turns the CLI requested (3):
+16:48:54 model turn answered ok 
+16:48:58 model turn answered ok 
+16:49:09 model turn answered 401 
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472950]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1757685
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ hello
+● Good turn from local API.
+✻ Cogitated for 8s · done 4:48 PM
+● Stop hook feedback
+● Good turn from local API.
+✻ Worked for 0s · done 4:48 PM
+❯ next
+∷ Please run /login · API Error: 401 Invalid bearer token
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Once fixed, send a message
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

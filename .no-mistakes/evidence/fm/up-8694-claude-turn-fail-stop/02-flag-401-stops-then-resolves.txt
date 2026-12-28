@@ -1,0 +1,36 @@
+Scenario: flag present, one user prompt was answered 401
+16:45:59 fleet events keep arriving for 50s
+16:46:49 new model turns in that window: 0
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472641]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1475969
+16:46:50 >>> local API now answers: ok
+16:46:50 >>> user types: account fixed, continue
+16:46:52 reached: [ $(turns) -ge 2 ] && [ -z "$(count)" ]
+16:47:29 reached: [ $(turns) -ge 3 ]
+--- model turns the CLI requested (3):
+16:44:00 model turn answered 401 
+16:46:51 model turn answered ok 
+16:47:28 model turn answered ok 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472641]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798472811]: Claude completed a turn; automatic continuations can resume.
+state/parent-replies.status: (absent)
+state/.lock: 1475969
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+❯ account fixed, continue
+● Good turn from local API.
+✻ Churned for 1s · done 4:46 PM
+● Stop hook feedback
+● Good turn from local API.
+✻ Cogitated for 0s · done 4:47 PM
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

@@ -1,0 +1,60 @@
+Scenario: captain goes away, Claude sign-in expires, captain returns
+Away posture recorded at 2026-12-28T15:47:29Z: hold-for-return only. No phone channel is configured; anything that needs you waits for your return. Your away instructions are recorded verbatim; the away session will carry them out where it can, and anything it is unsure of, or that needs you, waits for your return. Destructive, irreversible, and security-sensitive actions are never pre-authorizable, whatever the words say. Expected return: not given. Spend cap: 4 concurrent workers.
+Away posture (recorded):
+  entered: 2026-12-28T15:47:29Z
+  expected return: not given
+  spend cap: 4 concurrent workers
+16:47:29 >>> user types: status please
+16:47:50 reached: [ "$(count)" = 3 ]
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472870]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1679098
+$ bin/fm-afk-return.sh
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.1yAlKE/h-g/state/afk-contracts/1798472849.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+=== Return brief (away 2026-12-28T15:47:29Z -> 2026-12-28T15:47:58Z, 29s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+  - status file unreadable: /tmp/fm-lab.1yAlKE/h-g/state/labtask.status; catch-up stays gated
+  - supervisor-health.status: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+Your instructions:
+  your words at entry:
+    watch the fleet
+  the away session took no action under them.
+Waiting on you:
+  held listing unavailable: /tmp/fm-lab.1yAlKE/h-g/data/backlog.md: /tmp/fm-lab.1yAlKE/root/bin/fm-backlog-transition-lib.sh: line 345: exec: tasks-axi: not found; catch-up stays gated
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  0 outcome(s) handled by the away session (0 routine, 0 escalated above)
+  (no routine outcomes recorded in the store for this window)
+Cost: 0 supervision outcome(s) recorded (0 routine, 0 captain); 1 task(s) live at return.
+fm-afk-return: catch-up must finish before the captain request
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+catch-up wake: OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+catch-up wake: supervisor-health [key=claude-turn-failure] blocked: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+catch-up wake: OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+catch-up wake: OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+catch-up lifecycle: status file unreadable: /tmp/fm-lab.1yAlKE/h-g/state/labtask.status; catch-up stays gated
+catch-up lifecycle: held set unreadable: /tmp/fm-lab.1yAlKE/h-g/data/backlog.md; catch-up stays gated
+fm-afk-return: handle each blocker now, or close it with resolved [key=...] and append a durable reclassification reason, then run bin/fm-afk-return.sh check
+--- model turns the CLI requested (1):
+16:47:48 model turn answered 401 
+state/.claude-turn-failure-count: 3
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472870]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+state/parent-replies.status: (absent)
+state/.lock: 1679098
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Once fixed, send a message
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

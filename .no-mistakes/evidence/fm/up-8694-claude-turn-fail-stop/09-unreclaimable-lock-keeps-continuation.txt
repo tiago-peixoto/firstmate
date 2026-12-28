@@ -1,0 +1,22 @@
+Scenario: flag present, count lock directory cannot be reclaimed, API answers 401
+16:51:50 >>> user types: status please
+16:52:48 reached: [ $(turns) -ge 2 ]
+--- model turns the CLI requested (2):
+16:52:00 model turn answered 401 
+16:52:48 model turn answered 401 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: (absent)
+state/parent-replies.status: (absent)
+state/.lock: 1951820
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root-i
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+● Stop hook feedback
+∷ Please run /login · API Error: 401 Invalid bearer token
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

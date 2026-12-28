@@ -1,0 +1,28 @@
+Scenario: one transient 500, then the API recovers
+16:47:28 >>> user types: status please
+16:47:46 reached: [ "$(count)" = 1 ]
+16:47:46 >>> local API now answers: ok
+nobody types anything
+16:48:25 reached: [ $(turns) -ge 2 ]
+16:48:26 reached: [ -z "$(count)" ]
+--- model turns the CLI requested (2):
+16:47:45 model turn answered 500 
+16:48:24 model turn answered ok 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: (absent)
+state/parent-replies.status: (absent)
+state/.lock: 1679100
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+● Stop hook feedback
+● Good turn from local API.
+✻ Sautéed for 0s · done 4:48 PM
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

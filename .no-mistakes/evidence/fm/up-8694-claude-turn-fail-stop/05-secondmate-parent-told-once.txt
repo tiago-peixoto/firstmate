@@ -1,0 +1,39 @@
+Scenario: secondmate home bound to a local parent home, flag present
+16:47:28 >>> user types: status please
+16:47:53 reached: [ "$(count)" = 3 ]
+parent home state/labmate.status: blocked [key=claude-turn-failure] [at=1798472873]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+16:47:53 >>> local API now answers: 500
+16:47:53 >>> user types: again
+16:47:55 reached: [ $(turns) -ge 2 ]
+after a second failure of another kind:
+parent home state/labmate.status: blocked [key=claude-turn-failure] [at=1798472873]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+16:48:07 >>> local API now answers: ok
+16:48:07 >>> user types: fixed
+16:48:09 reached: [ -z "$(count)" ]
+parent home state/labmate.status: blocked [key=claude-turn-failure] [at=1798472873]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798472889]: Claude completed a turn; automatic continuations can resume.
+--- model turns the CLI requested (3):
+16:47:51 model turn answered 401 
+16:47:54 model turn answered 500 
+16:48:08 model turn answered ok 
+state/.claude-turn-failure-count: (absent)
+state/supervisor-health.status: blocked [key=claude-turn-failure] [at=1798472873]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798472889]: Claude completed a turn; automatic continuations can resume.
+state/parent-replies.status: (absent)
+state/.lock: 1679101
+--- screen
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fm-lab.1yAlKE/root
+❯ status please
+∷ Please run /login · API Error: 401 Invalid bearer token
+❯ again
+∷ API Error: 500 Internal server error. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your inference
+  gateway (127.0.0.1:34893).
+❯ fixed
+● Good turn from local API.
+· Beaming… (running Stop hooks… 3/4 · 1s · ↓ 3 tokens)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt
