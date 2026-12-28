@@ -1,0 +1,26 @@
+## Same session, credential works again
+turn requests: 3 | count file: absent | epoch: epoch=1 owner_pid=2339279 outcome=arming updated_at=1798461148 owner_session_id=16da4ce3-694f-4f61-bed7-fa60e9b5aae6 claude_session=16da4ce3-694f-4f61-bed7-fa60e9b5aae6 linux-starttime=824116324 cmdline-hex=62617368002f746d702f666d2d6c61622e77396e4c7a712f62696e2f666d2d636c617564652d73746f702d6175746f61726d2e736800 linux-starttime=824115046 cmdline-hex=2f686f6d652f66697273746d6174652f2e6c6f63616c2f62696e2f636c6175646500 
+supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798461154]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461322]: Claude completed a turn; automatic continuations can resume.
+--- pending worker event wakes the session again without a prompt:
+requests (time, kind, injected API result):
+13:32:27 turn mode=ok
+13:32:34 turn mode=401
+13:35:21 turn mode=ok
+13:35:31 turn mode=ok
+❯ say ahoy
+● ahoy (synthetic reply)
+✻ Cogitated for 1s · done 1:32 PM
+❯ say ahoy
+∷ Please run /login · API Error: 401 synthetic: credential rejected
+❯ credential fixed, say ahoy
+● ahoy (synthetic reply)
+✻ Crunched for 2s · done 1:35 PM
+● Stop hook feedback
+● ahoy (synthetic reply)
+* Julienning… (running Stop hooks… 3/4 · 1s · ↓ 5 tokens)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt

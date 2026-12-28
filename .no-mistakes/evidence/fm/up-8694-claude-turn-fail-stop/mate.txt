@@ -1,0 +1,39 @@
+## Secondmate, parent bound: HTTP 401
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+--- captain prompts again, HTTP 500
+turns 2
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+turn requests: 2 | count file: 3 | epoch: 
+supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+--- API ok, new prompt
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461025]: Claude completed a turn; automatic continuations can resume.
+turn requests: 3 | count file: absent | epoch: 
+supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461025]: Claude completed a turn; automatic continuations can resume.
+## Parent binding missing: HTTP 401
+continuations kept, blocked lines at parent: 1
+turn requests: 6 | count file: 0 resolving | epoch: epoch=3 owner_pid=2242095 outcome=rewake updated_at=1798461076 session_pid=1988932 recovery_generation=2246355.1798461073.9Uj2WE claude_session=a7df5d70-e782-45cf-a134-7f146aaf6047 linux-starttime=824108567 cmdline-hex=62617368002f746d702f666d2d6c61622e4c7662586b342f62696e2f666d2d636c617564652d73746f702d6175746f61726d2e736800 
+supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461025]: Claude completed a turn; automatic continuations can resume.
+blocked [key=claude-turn-failure] [at=1798461064]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+--- binding restored; turns at report 6, 14s later 6
+requests (time, kind, injected API result):
+13:30:10 turn mode=401
+13:30:12 turn mode=500
+13:30:24 turn mode=ok
+13:31:03 turn mode=401
+13:31:10 turn mode=401
+13:31:17 turn mode=401
+parent:
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461025]: Claude completed a turn; automatic continuations can resume.
+blocked [key=claude-turn-failure] [at=1798461077]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+turn requests: 6 | count file: 3 resolving | epoch: epoch=3 owner_pid=2242095 outcome=rewake updated_at=1798461076 session_pid=1988932 recovery_generation=2246355.1798461073.9Uj2WE claude_session=a7df5d70-e782-45cf-a134-7f146aaf6047 linux-starttime=824108567 cmdline-hex=62617368002f746d702f666d2d6c61622e4c7662586b342f62696e2f666d2d636c617564652d73746f702d6175746f61726d2e736800 
+supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798461010]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798461025]: Claude completed a turn; automatic continuations can resume.
+blocked [key=claude-turn-failure] [at=1798461064]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.

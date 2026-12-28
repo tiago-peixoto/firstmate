@@ -1,0 +1,30 @@
+## Control: flag absent
+good turn done; its Stop hook waits on the watcher:
+2339124 bash /tmp/fm-lab.q6TMS9/bin/fm-claude-stop-autoarm.sh
+next turn failed with 401; earlier hook still running:
+2339124 bash /tmp/fm-lab.q6TMS9/bin/fm-claude-stop-autoarm.sh
+turns: 2
+worker event closes the watcher:
+earlier hook exited
+turns after the event: 4
+requests (time, kind, injected API result):
+13:32:27 turn mode=ok
+13:32:34 turn mode=401
+13:33:20 turn mode=401
+13:33:22 turn mode=401
+turn requests: 4 | count file: absent | epoch: epoch=2 owner_pid=2386242 outcome=rewake updated_at=1798461207 session_pid=2325962 recovery_generation=2340954.1798461196.58VBB3 claude_session=c34a4b64-b244-4ef2-89ba-258d3de8c9db linux-starttime=824121816 cmdline-hex=62617368002f746d702f666d2d6c61622e7136544d53392f62696e2f666d2d636c617564652d73746f702d6175746f61726d2e736800 
+supervisor-health.status:
+(absent)
+❯ say ahoy
+● ahoy (synthetic reply)
+✻ Cooked for 1s · done 1:32 PM
+❯ say ahoy
+∷ Please run /login · API Error: 401 synthetic: credential rejected
+● Stop hook feedback
+∷ Please run /login · API Error: 401 synthetic: credential rejected
+✢ Wandering… (running UserPromptSubmit hook · 0s)
+  ⎿  Tip: Use plan mode to prepare for a complex request before making changes · shift+tab to cycle to plan mode
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt
