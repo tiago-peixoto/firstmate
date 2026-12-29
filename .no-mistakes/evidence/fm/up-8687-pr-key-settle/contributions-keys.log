@@ -1,0 +1,2 @@
+ok - a merged or closed PR closes only the mate's open parent keys that name it, and only with the switch on
+exit=0

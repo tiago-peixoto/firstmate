@@ -1,0 +1,4 @@
+ok - snapshot and pending create nothing in a home without state
+ok - a merged or closed contribution settles once, is not re-read, and never wakes again
+ok - parent consumes measured child coverage and refuses expired child silence
+exit=0

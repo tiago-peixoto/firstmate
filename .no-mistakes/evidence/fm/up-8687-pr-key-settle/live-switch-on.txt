@@ -1,0 +1,52 @@
+### switch=on; forge=real github.com via gh
+--- parent drain BEFORE
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+mate-x [key=merged-pr] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9274 is ready to merge, approve?
+mate-x [key=merged-paren] blocked: waiting on approval (https://github.com/kunchenguid/firstmate/pull/9274).
+mate-x [key=closed-pr] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9243 is ready to merge, approve?
+mate-x [key=open-pr] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9276 is ready to merge, approve?
+mate-x [key=replaced] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9276 replaces https://github.com/kunchenguid/firstmate/pull/9274, approve?
+mate-x [key=unowned] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9270 is ready to merge, approve?
+mate-x [key=captain-hold-rollout-1] needs-decision: captain hold rollout: https://github.com/kunchenguid/firstmate/pull/9274 lands first; which region?
+mate-x [key=done-after] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9274 is ready to merge, approve?
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+--- mate poll 1
+contribution-wake: check: contributions t9243 d644797a036ed0942c309af7966cbd7f03c54443eb34f654212e7de1d91bc8b5
+contribution-wake: check: contributions t9274 7d2a65648d233329a15881f1facb6ee746a89456aed8e7e22505d8ce55da43c4
+contribution-wake: check: contributions t9274 3d08d3481181b74f283539523a31e9540b9bc31276a3cea220bcb75dab386190
+contribution-wake: check: contributions t9274 837eb90e2ef2e9eda8c1d1f7bca798d56e723a046d94fa4f6b15ae174d332e3d
+contribution-wake: check: contributions t9274 54e4887e922603a1cb72184d556e25195158785a1071886452715f24839a266f
+exit=0
+--- mate poll 2
+contribution-wake: check: contributions t9276 f30cb19f88a27c40e54edbb2e418fcee6cef5817eb63f15c7197e9f87b95aba7
+exit=0
+--- mate poll 3
+exit=0
+--- observed forge states
+https://github.com/kunchenguid/firstmate/pull/9243 closed error=null
+https://github.com/kunchenguid/firstmate/pull/9274 merged error=null
+https://github.com/kunchenguid/firstmate/pull/9276 open error=null
+--- lines appended to parent channel
+> resolved [key=merged-pr] [at=1798576408]: PR https://github.com/kunchenguid/firstmate/pull/9274 merged
+> resolved [key=merged-paren] [at=1798576408]: PR https://github.com/kunchenguid/firstmate/pull/9274 merged
+> resolved [key=closed-pr] [at=1798576408]: PR https://github.com/kunchenguid/firstmate/pull/9243 closed without merging
+> resolved [key=done-after] [at=1798576408]: PR https://github.com/kunchenguid/firstmate/pull/9274 merged
+poll 3 appended nothing
+--- parent drain AFTER
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+mate-x [key=open-pr] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9276 is ready to merge, approve?
+mate-x [key=replaced] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9276 replaces https://github.com/kunchenguid/firstmate/pull/9274, approve?
+mate-x [key=unowned] needs-decision: PR https://github.com/kunchenguid/firstmate/pull/9270 is ready to merge, approve?
+mate-x [key=captain-hold-rollout-1] needs-decision: captain hold rollout: https://github.com/kunchenguid/firstmate/pull/9274 lands first; which region?
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+exit=0

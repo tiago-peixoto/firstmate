@@ -1,0 +1,4 @@
+ok - forge events settle only declared questions and preserve unfinished work
+ok - a closed PR of a task without a captain hold raises no event
+ok - a task settled by its first PR gets no closed event for its second closed PR
+exit=0

@@ -1,0 +1,64 @@
+== base:on (base=57115c5a new=target)
+uname: absent from PATH
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 1 exit=0
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 2 exit=0
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/base/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 3 exit=0
+bearings exit=0 contributions={"k":1,"c":1}
+needs-decision [key=k]: PR https://github.com/o/r/pull/8 is ready
+script exit=0
+== new:on (base=57115c5a new=target)
+uname: absent from PATH
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 1 exit=0
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 2 exit=0
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 3 exit=0
+bearings exit=0 contributions={"k":1,"c":1}
+needs-decision [key=k]: PR https://github.com/o/r/pull/8 is ready
+resolved [key=k] [at=1798576498]: PR https://github.com/o/r/pull/8 merged
+script exit=0
+== new:off (base=57115c5a new=target)
+uname: absent from PATH
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 1 exit=0
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 2 exit=0
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-lab-work.6tSqJO/new/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll 3 exit=0
+bearings exit=0 contributions={"k":1,"c":1}
+needs-decision [key=k]: PR https://github.com/o/r/pull/8 is ready
+script exit=0
