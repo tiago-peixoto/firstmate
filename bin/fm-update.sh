@@ -30,8 +30,13 @@
 # home to that root. FAST-FORWARD ONLY, exactly like
 # fm-fleet-sync.sh: never force, never create a merge commit, never stash.
 # A secondmate divergence whose complete local tree result is already present at
-# the target is reconciled with reset --keep; every other unsafe target is
-# skipped and reported, with divergence recorded durably by fm-ff-lib.sh.
+# the target is reconciled with reset --keep. After a history rebuild of main,
+# any clean home, the primary included, whose commits are all in an old main the
+# rebuild saved on origin moves to the rebuilt main the same way; fm-ff-lib.sh
+# owns that proof. It does not apply under config/self-update-source, nor to a
+# remote home on a --commit run, whose `sync` is shared with session start.
+# Every other unsafe target is skipped and reported, with divergence recorded
+# durably by fm-ff-lib.sh.
 # A tracked-files update never touches the gitignored operational
 # dirs (data/, state/, config/, projects/, .no-mistakes/), so a secondmate's
 # in-flight work is never disrupted. Worktrees of this repo share one object
@@ -279,6 +284,8 @@ EOF
 }
 
 [ -n "$TARGET_COMMIT" ] || read_self_update_source
+# shellcheck disable=SC2034 # Read by bin/fm-ff-lib.sh.
+[ -n "$SELF_UPDATE_REMOTE" ] || FF_SAVED_MAIN_REMOTE=origin
 
 # --- main firstmate repo ---------------------------------------------------
 

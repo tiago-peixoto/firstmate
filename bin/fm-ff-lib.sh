@@ -32,9 +32,12 @@
 # linked-worktree homes.
 # A clean secondmate divergence is reconciled only when a three-way tree proof
 # shows that its complete local result is already present in the target, as
-# happens after an upstream squash merge. Every other divergence stays put and
-# records an inspectable state/.secondmate-update-reconcile/<id>.pending marker
-# in the supervising home until a later successful convergence clears it.
+# happens after an upstream squash merge. With FF_SAVED_MAIN_REMOTE set, which
+# only the update command does, a clean home left on the main that a history
+# rebuild replaced also moves (see divergence_is_saved_old_main). Every other
+# secondmate divergence stays put and records an inspectable
+# state/.secondmate-update-reconcile/<id>.pending marker in the supervising home
+# until a later successful convergence clears it.
 # Locally leased homes start at a detached HEAD on the default branch, so their
 # fast-forward advances HEAD only and never moves the shared default branch or
 # any other worktree's checkout. A standalone remote home may instead advance
@@ -345,6 +348,33 @@ divergence_is_redundant() { # <dir> <local-commit> <target-commit>
   return "$result"
 }
 
+# Prove that LOCAL is a leftover of a main that a history rebuild replaced: every
+# commit it has is in one old main the rebuild saved on FF_SAVED_MAIN_REMOTE, as
+# branch backup/<default>-<date> or tag archive/<default>-before-rebuild-<date>-<id>.
+# The remote is asked directly because a local ref does not prove the old main was
+# ever pushed. A target that is itself inside a saved old main is refused: that
+# move would take the home back to replaced history instead of forward to the
+# rebuilt main.
+FF_SAVED_MAIN_REMOTE=""
+divergence_is_saved_old_main() { # <dir> <local-commit> <target-commit> <default-branch>
+  local dir=$1 local_commit=$2 target_commit=$3 default=$4 saved names sha result=1
+  [ -n "$FF_SAVED_MAIN_REMOTE" ] || return 1
+  saved=$(git -C "$dir" ls-remote "$FF_SAVED_MAIN_REMOTE" \
+    "refs/heads/backup/$default-[0-9]*" \
+    "refs/tags/archive/$default-before-rebuild-[0-9]*" 2>/dev/null) || return 1
+  [ -n "$saved" ] || return 1
+  names=$(printf '%s\n' "$saved" | awk '$2 !~ /\^\{\}$/ { print $2 }')
+  # shellcheck disable=SC2086 # one ref name per word
+  git -C "$dir" fetch --quiet --no-tags "$FF_SAVED_MAIN_REMOTE" $names 2>/dev/null || return 1
+  while read -r sha _; do
+    if git -C "$dir" merge-base --is-ancestor "$target_commit" "$sha" 2>/dev/null; then return 1; fi
+    if git -C "$dir" merge-base --is-ancestor "$local_commit" "$sha" 2>/dev/null; then result=0; fi
+  done <<EOF
+$saved
+EOF
+  return "$result"
+}
+
 # List this home's LIVE secondmate direct reports from state/<id>.meta records.
 # The meta file is the liveness signal; data/secondmates.md is only the fallback
 # for durable fields such as home= when an older/incomplete meta lacks them.
@@ -406,7 +436,7 @@ ff_target() {
     return 0
   fi
 
-  local default base cur instr local_rev base_rev before after out
+  local default base cur instr local_rev base_rev before after out reconciled=""
   default=$(default_branch "$dir") || {
     echo "$label: skipped: cannot determine default branch"
     return 0
@@ -468,21 +498,26 @@ ff_target() {
   if ! git -C "$dir" merge-base --is-ancestor HEAD "$base" 2>/dev/null; then
     if [ -n "$secondmate_id" ] && [ -n "$reconciliation_state" ] \
       && divergence_is_redundant "$dir" "$local_rev" "$base_rev"; then
+      reconciled="redundant divergence"
+    elif divergence_is_saved_old_main "$dir" "$local_rev" "$base_rev" "$default"; then
+      reconciled="rebuilt $default"
+    fi
+    if [ -n "$reconciled" ]; then
       instr=$(changed_instr "$dir" "$base")
       before=$(git -C "$dir" rev-parse --short HEAD)
       if git -C "$dir" reset --keep "$base" >/dev/null 2>&1; then
         after=$(git -C "$dir" rev-parse --short HEAD)
         FF_STATUS="updated"
         FF_INSTR="$instr"
-        secondmate_update_reconcile_clear "$reconciliation_state" "$secondmate_id" || true
+        [ -z "$reconciliation_state" ] || secondmate_update_reconcile_clear "$reconciliation_state" "$secondmate_id" || true
         if [ -n "$instr" ]; then
-          echo "$label: reconciled redundant divergence $before..$after (instructions changed: $instr)"
+          echo "$label: reconciled $reconciled $before..$after (instructions changed: $instr)"
         else
-          echo "$label: reconciled redundant divergence $before..$after"
+          echo "$label: reconciled $reconciled $before..$after"
         fi
         return 0
       fi
-      echo "$label: skipped: redundant divergence could not be reconciled with reset --keep"
+      echo "$label: skipped: $reconciled could not be reconciled with reset --keep"
       return 0
     fi
     if [ -n "$secondmate_id" ] && [ -n "$reconciliation_state" ]; then
