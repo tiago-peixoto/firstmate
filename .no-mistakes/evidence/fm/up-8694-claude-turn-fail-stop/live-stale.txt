@@ -1,0 +1,58 @@
+scenario stale, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:57:37 trip, then quit Claude
+-- model turns: 200=0 401=1 500=0
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574259]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+.lock names dead pid 3657453
+[API emulator now answers 200]
+
+### 20:57:41 resume conversation, good turn
+.lock before prompt: 3657453
+.lock after: 3699965
+-- model turns: 200=3 401=1 500=0
+-- count file: absent
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574259]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798574273]: Claude completed a turn; automatic continuations can resume.
+
+### 20:57:53 worker events must wake it
+-- model turns: 200=4 401=1 500=0
+-- count file: absent
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574259]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+resolved [key=claude-turn-failure] [at=1798574273]: Claude completed a turn; automatic continuations can resume.
+❯ hello
+∷ Please run /login · API Error: 401 lab emulator 401
+❯ signed in again
+● Lab turn completed.
+∷ Ran 4 stop hooks
+  ⎿  Stop hook reported a problem
+     [[ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-turnend-guard.sh
+     --claude]: ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+     ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+     ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+     ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+● Lab turn completed.
+∷ Ran 4 stop hooks
+  ⎿  Stop hook reported a problem
+     [[ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-turnend-guard.sh
+     --claude]: ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     ●  TURN WOULD END BLIND - SUPERVISION IS OFF
+     ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
+     ●  The Stop-owned auto-arm did not claim this home either, so recovery is NOT already under way.
+     ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+     ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+● Lab turn completed.
+✻ Churned for 10s · done 8:57 PM
+● Stop hook feedback
+● Lab turn completed.
+✻ Sautéed for 0s · done 8:58 PM
+                                                                                                                                  ◐ medium · /effort
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

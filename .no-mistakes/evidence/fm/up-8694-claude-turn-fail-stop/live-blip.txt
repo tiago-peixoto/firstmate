@@ -1,0 +1,29 @@
+scenario blip, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:57:36 one server error, then API recovers
+-- model turns: 200=0 401=0 500=1
+-- count file: 1
+-- supervisor-health.status:
+(absent)
+[API emulator now answers 200]
+-- model turns: 200=1 401=0 500=1
+-- count file: absent
+-- supervisor-health.status:
+(absent)
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fmtf.6uMs/repo
+▎ Auto mode is now Claude Code's default permission mode.
+▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing,
+▎ runs the ones it assesses as lower-risk, and blocks the rest.
+▎ https://code.claude.com/docs/en/permission-modes
+❯ hello
+∷ API Error: 500 lab emulator 500. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your
+  inference gateway (127.0.0.1:18485).
+● Stop hook feedback
+● Lab turn completed.
+✻ Worked for 0s · done 8:57 PM
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

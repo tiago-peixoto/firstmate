@@ -1,0 +1,25 @@
+scenario off, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:57:37 flag absent, prompt fails with 401
+/tmp/fmtf.6uMs/run.sh: line 4: [: -ge: unary operator expected
+-- model turns: 200=0 401=3 500=0
+-- count file: absent
+-- supervisor-health.status:
+(absent)
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fmtf.6uMs/repo
+▎ Auto mode is now Claude Code's default permission mode.
+▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing,
+▎ runs the ones it assesses as lower-risk, and blocks the rest.
+▎ https://code.claude.com/docs/en/permission-modes
+❯ hello
+∷ Please run /login · API Error: 401 lab emulator 401
+● Stop hook feedback
+∷ Please run /login · API Error: 401 lab emulator 401
+● Stop hook feedback
+∷ Please run /login · API Error: 401 lab emulator 401
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

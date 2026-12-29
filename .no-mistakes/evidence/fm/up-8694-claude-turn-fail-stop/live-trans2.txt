@@ -1,0 +1,35 @@
+scenario trans2, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:59:15 server error on every turn, one user prompt only
+
+### 20:59:40 breaker tripped
+-- model turns: 200=0 401=0 500=3
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574380]: Claude cannot complete turns (transient_or_unknown). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+
+### 21:00:25 after more worker events
+-- model turns: 200=0 401=0 500=3
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574380]: Claude cannot complete turns (transient_or_unknown). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fmtf.6uMs/repo
+▎ Auto mode is now Claude Code's default permission mode.
+▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing,
+▎ runs the ones it assesses as lower-risk, and blocks the rest.
+▎ https://code.claude.com/docs/en/permission-modes
+❯ hello
+∷ API Error: 500 lab emulator 500. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your
+  inference gateway (127.0.0.1:18491).
+● Stop hook feedback
+∷ API Error: 500 lab emulator 500. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your
+  inference gateway (127.0.0.1:18491).
+● Stop hook feedback
+∷ API Error: 500 lab emulator 500. This is a server-side issue, usually temporary — try again in a moment. If it persists, check your
+  inference gateway (127.0.0.1:18491).
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

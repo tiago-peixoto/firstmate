@@ -1,0 +1,12 @@
+dropped from upstream row: []
+added by PR: ['#claude-turn-failure-stop-configclaude-turn-failure-stop']
+resolves #pi-supervision-branch
+resolves #supervision-host-configsupervision-host
+resolves #completed-result-replay-configresult-replay
+resolves #codex-native-stop-park-configcodex-stop-park
+resolves #claude-turn-failure-stop-configclaude-turn-failure-stop
+resolves #away-standing-order-dispatch-configaway-standing-dispatch
+resolves #warm-cache-compaction-configwarm-compact
+resolves #freshness-gate-configfm-ask-freshness
+resolves #calm-preference-configcalm
+resolves #primary-permission-prompt-alert-configprimary-prompt-alert

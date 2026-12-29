@@ -1,0 +1,33 @@
+scenario silence, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:59:15 good turn; its Stop hook now waits on the watcher (flag: present)
+autoarm hook claim: epoch=1 owner_pid=3798491 outcome=arming
+[API emulator now answers 401]
+-- model turns: 200=1 401=1 500=0
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574361]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+
+### 20:59:22 worker events for 36s
+autoarm hook claim: epoch=1 owner_pid=3798491 outcome=arming
+watcher deliveries: 2
+-- model turns: 200=1 401=1 500=0
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574361]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fmtf.6uMs/repo
+▎ Auto mode is now Claude Code's default permission mode.
+▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing,
+▎ runs the ones it assesses as lower-risk, and blocks the rest.
+▎ https://code.claude.com/docs/en/permission-modes
+❯ hello
+● Lab turn completed.
+✻ Cogitated for 1s · done 8:59 PM
+❯ second prompt
+∷ Please run /login · API Error: 401 lab emulator 401
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Once fixed, send a message
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

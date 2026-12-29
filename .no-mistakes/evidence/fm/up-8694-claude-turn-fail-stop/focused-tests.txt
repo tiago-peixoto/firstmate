@@ -1,0 +1,22 @@
+ok - auto-arm: StopFailure rewakes are paced to one per cooldown and never dropped
+ok - auto-arm: with the flag, a stop the parent cannot hear of keeps the continuation and retries the report
+ok - auto-arm: a failure after a tripped stop neither re-records nor re-reports the blocker
+ok - auto-arm: StopFailure failure continuations are paced by the same cooldown
+shard 0 exit 0
+ok - auto-arm: without config/claude-turn-failure-stop every StopFailure keeps its continuation
+ok - auto-arm: with the flag, an unsaved failure count publishes no blocker and keeps the continuation
+ok - auto-arm: a stop interrupted before its parent report is finished by the next failure or resolved by a good turn
+ok - auto-arm: a paced StopFailure rewake stands down when AFK or a lost need appears during its wait
+shard 1 exit 0
+ok - auto-arm: with the flag, transient errors keep continuations until three in a row, and a good turn resets
+ok - auto-arm: with the flag, a blocker that cannot be recorded keeps the continuation
+ok - auto-arm: existing count-file values are still read as finished stops
+shard 2 exit 0
+ok - auto-arm: with the flag, an account error stops at once and reaches the parent once
+ok - auto-arm: with the flag, a stop also silences a Stop hook still waiting from an earlier turn
+ok - auto-arm: the turn-failure stop also runs after stale-lock recovery
+shard 3 exit 0
+ok - auto-arm: with the flag, an undelivered resolution is retried and never holds a transient error to a stop
+ok - auto-arm: removing config/claude-turn-failure-stop releases a tripped breaker
+ok - auto-arm: an unreclaimable turn-failure lock keeps the continuation
+shard 4 exit 0

@@ -1,0 +1,8 @@
+scenario stalebase, HEAD tree 6376a732b51f8000d8e529a02588d25be84eb1a3, 2.1.358 (Claude Code)
+.lock names dead pid 3774458
+[API emulator now answers 200]
+-- model turns: 200=3 401=1 500=0
+-- count file: absent
+-- supervisor-health.status:
+(absent)
+guard blocks shown: 2

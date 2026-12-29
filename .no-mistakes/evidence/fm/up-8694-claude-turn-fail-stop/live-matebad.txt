@@ -1,0 +1,42 @@
+scenario matebad, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+
+### 20:57:36 secondmate without parent binding, 401
+/tmp/fmtf.6uMs/run.sh: line 4: [: -ge: unary operator expected
+-- model turns: 200=0 401=2 500=0
+-- count file: 0 resolving
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574258]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+-- parent's labmate.status:
+(absent)
+
+### 20:57:53 parent binding repaired, no new prompt
+-- model turns: 200=0 401=2 500=0
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574258]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+-- parent's labmate.status:
+blocked [key=claude-turn-failure] [at=1798574273]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+
+### 20:57:56 events after the report landed
+turns before=2 after=2
+-- model turns: 200=0 401=2 500=0
+-- count file: 3
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574258]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+-- parent's labmate.status:
+blocked [key=claude-turn-failure] [at=1798574273]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/fmtf.6uMs/repo
+▎ Auto mode is now Claude Code's default permission mode.
+▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before executing,
+▎ runs the ones it assesses as lower-risk, and blocks the rest.
+▎ https://code.claude.com/docs/en/permission-modes
+❯ hello
+∷ Please run /login · API Error: 401 lab emulator 401
+● Stop hook feedback
+∷ Please run /login · API Error: 401 lab emulator 401
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

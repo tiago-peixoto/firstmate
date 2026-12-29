@@ -1,0 +1,8 @@
+scenario stalehead, HEAD tree 1aadb0076cc0626de00f14038b81ff5b8b371555, 2.1.358 (Claude Code)
+.lock names dead pid 3774464
+[API emulator now answers 200]
+-- model turns: 200=3 401=1 500=0
+-- count file: absent
+-- supervisor-health.status:
+blocked [key=claude-turn-failure] [at=1798574357]: Claude cannot complete turns (authentication_failed). Automatic continuations stopped. Correct the account or service error and send a new prompt.
+guard blocks shown: 2
