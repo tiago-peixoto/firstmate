@@ -10,6 +10,8 @@
 #     skipped and reported, never forced or stashed, so unlanded work survives.
 #     Divergence leaves a durable reconciliation record, while a clean local
 #     result already present upstream after a squash merge heals automatically.
+#     After a history rebuild, a clean target whose commits are all in the old
+#     main saved on origin moves to the rebuilt main.
 #   - The update is a single-parent fast-forward (never a merge commit) and a
 #     fast-forward of one worktree never disturbs another worktree's checkout
 #     or the shared default branch.
@@ -384,6 +386,107 @@ test_squash_merged_divergence_reconciles() {
   assert_contains "$out" "restart-secondmates: fm-sm1" \
     "the reconciled live secondmate was excluded from restart"
   pass "T5b squash-merged divergence heals and rejoins live convergence"
+}
+
+# Replace origin's main with a rebuilt history that shares only the first commit,
+# as the fork rebuild does. Each further argument is a ref that saves the old main.
+# The old main keeps a file the rebuilt one lacks, so the squash-merge proof
+# cannot be what moves a home.
+rebuild_main() {
+  local w=$1 ref
+  shift
+  for ref in "$@"; do git -C "$w/origin.git" update-ref "$ref" refs/heads/main; done
+  git -C "$w/seed" checkout -q -b rebuilt "$(git -C "$w/seed" rev-list --max-parents=0 HEAD)"
+  printf 'rebuilt\n' > "$w/seed/AGENTS.md"
+  git -C "$w/seed" add -A
+  git -C "$w/seed" commit -qm rebuilt
+  git -C "$w/seed" push -q -f origin rebuilt:main
+}
+
+# A world whose primary and homes all sit on an old main two commits past c1.
+new_old_main_world() {
+  local w
+  w=$(new_world "$1")
+  printf 'dropped by the rebuild\n' > "$w/seed/OLD.md"
+  git -C "$w/seed" add -A
+  git -C "$w/seed" commit -qm old-only
+  git -C "$w/seed" push -q origin main
+  bump_origin "$w" readme
+  git -C "$w/main" pull -q --ff-only origin main
+  printf '%s\n' "$w"
+}
+
+# --- T5c: after a rebuild, homes wholly inside the saved old main move -------
+test_rebuilt_main_moves_homes_inside_saved_old_main() {
+  local w out new before_own before_dirty id marker
+  w=$(new_old_main_world t5c)
+  for id in sm1 behind own dirty; do add_sm "$w" "$id"; done
+  add_standalone_sm "$w" alone
+  git -C "$w/behind" checkout -q --detach HEAD~1
+  printf 'own work\n' > "$w/own/OWN.md"
+  git -C "$w/own" add OWN.md
+  git -C "$w/own" commit -qm own-work
+  before_own=$(git -C "$w/own" rev-parse HEAD)
+  printf 'uncommitted\n' >> "$w/dirty/AGENTS.md"
+  before_dirty=$(git -C "$w/dirty" rev-parse HEAD)
+  printf 'data/\n' >> "$w/main/.git/info/exclude"
+  mkdir -p "$w/sm1/data"
+  printf 'private\n' > "$w/sm1/data/keep"
+
+  # With no saved old main there is nothing to compare with, so nothing moves.
+  rebuild_main "$w"
+  new=$(git -C "$w/seed" rev-parse HEAD)
+  out=$(run_update "$w")
+  assert_contains "$out" "firstmate: skipped: diverged from origin/main" "an unsaved old main must not move the primary"
+  assert_contains "$out" "secondmate sm1: skipped: diverged from origin/main" "an unsaved old main must not move a secondmate"
+  marker="$w/home/state/.secondmate-update-reconcile/sm1.pending"
+  assert_present "$marker" "setup: the skipped home left no divergence record"
+
+  git -C "$w/main" push -q origin main:refs/heads/backup/main-2026-01-02
+  out=$(run_update "$w")
+
+  assert_contains "$out" "firstmate: reconciled rebuilt main" "the primary did not move to the rebuilt main"
+  assert_equals "$(git -C "$w/main" rev-parse HEAD)" "$new" "the primary is not on the rebuilt main"
+  assert_equals "$(git -C "$w/main" symbolic-ref --short HEAD)" "main" "the primary left its branch"
+  for id in sm1 behind alone; do
+    assert_contains "$out" "secondmate $id: reconciled rebuilt main" "$id did not move to the rebuilt main"
+    assert_equals "$(git -C "$w/$id" rev-parse HEAD)" "$new" "$id is not on the rebuilt main"
+  done
+  assert_absent "$marker" "the moved home kept its divergence record"
+  assert_grep "private" "$w/sm1/data/keep" "an ignored folder was touched"
+  assert_contains "$out" "restart-secondmates: fm-alone fm-behind fm-sm1" "the restart set is not exactly the moved homes"
+
+  assert_contains "$out" "secondmate own: skipped: diverged from origin/main" "a home with its own commit must be skipped and named"
+  assert_equals "$(git -C "$w/own" rev-parse HEAD)" "$before_own" "a home with its own commit was moved"
+  assert_contains "$out" "secondmate dirty: skipped: dirty working tree" "a dirty home must be skipped and named"
+  assert_equals "$(git -C "$w/dirty" rev-parse HEAD)" "$before_dirty" "a dirty home was moved"
+  assert_grep "uncommitted" "$w/dirty/AGENTS.md" "a dirty home lost its edit"
+  pass "T5c a rebuilt main moves only clean homes wholly inside the saved old main"
+}
+
+# --- T5d: the archive tag alone is proof, and a named-commit run uses it -----
+test_named_commit_moves_homes_inside_archived_old_main() {
+  local w out old new
+  w=$(new_old_main_world t5d)
+  add_sm "$w" sm1
+  : > "$w/fake/dead-sm1" # a named-commit run waits on the restart of a running mate
+  old=$(git -C "$w/main" rev-parse HEAD)
+  rebuild_main "$w" "refs/tags/archive/main-before-rebuild-2026-01-02-${old:0:8}"
+  new=$(git -C "$w/seed" rev-parse HEAD)
+
+  out=$(PATH="$w/fakebin:$PATH" FM_FAKE_DIR="$w/fake" \
+    FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --commit "$new" 2>&1)
+
+  assert_contains "$out" "firstmate: reconciled rebuilt main" "a named-commit run did not move the primary"$'\n'"$out"
+  assert_equals "$(git -C "$w/main" rev-parse HEAD)" "$new" "the primary is not on the named commit"
+  assert_equals "$(git -C "$w/sm1" rev-parse HEAD)" "$new" "the secondmate is not on the named commit"
+
+  # Naming a commit of the replaced history must not take homes back to it.
+  out=$(PATH="$w/fakebin:$PATH" FM_FAKE_DIR="$w/fake" \
+    FM_ROOT_OVERRIDE="$w/main" FM_HOME="$w/home" "$UPDATE" --commit "$old" 2>&1)
+  assert_equals "$(git -C "$w/main" rev-parse HEAD)" "$new" "the primary went back to replaced history"$'\n'"$out"
+  assert_equals "$(git -C "$w/sm1" rev-parse HEAD)" "$new" "the secondmate went back to replaced history"
+  pass "T5d a named-commit run accepts the archive tag and never returns to replaced history"
 }
 
 # --- T6: the git side is idempotent; the restart set is not -----------------
@@ -773,6 +876,8 @@ test_legacy_remote_advance_restarts
 test_dirty_secondmate_skipped
 test_diverged_secondmate_skipped
 test_squash_merged_divergence_reconciles
+test_rebuilt_main_moves_homes_inside_saved_old_main
+test_named_commit_moves_homes_inside_archived_old_main
 test_already_current_secondmate_still_restarts
 test_already_current_unprovable_mate_is_nudged
 test_registry_backstop_dedup_and_self_exclusion

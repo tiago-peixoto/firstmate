@@ -1212,6 +1212,34 @@ test_remote_sync_without_target_follows_host_copy() {
   pass "R7 a sync with no target still follows the host's own refreshed Firstmate copy"
 }
 
+# --- R7b: after a rebuild, only the update path moves a home on the old main ---
+test_remote_update_moves_home_inside_saved_old_main() {
+  local w c1 new out
+  w=$(new_remote_world remote-rebuild)
+  c1=$(head_of "$w/main")
+  printf 'dropped by the rebuild\n' > "$w/main/OLD.md"
+  git -C "$w/main" add OLD.md
+  git -C "$w/main" commit -qm old-only
+  git -C "$w/main" push -q origin main main:refs/heads/backup/main-2026-01-02
+  git -C "$w/coderoot" pull -q --ff-only
+  add_remote_home "$w" sm "$w/forge.git" "$(head_of "$w/main")"
+  git -C "$w/main" reset -q --hard "$c1"
+  bump_primary "$w" instr
+  new=$(head_of "$w/main")
+  git -C "$w/main" push -q -f origin main
+
+  remote_sync "$w" sm "$new"
+  [ "$REMOTE_SYNC_RC" -ne 0 ] || fail "a plain sync moved a home off the old main"
+  assert_contains "$REMOTE_SYNC_OUT" "diverged from $new" "the plain sync skip does not name the reason"
+
+  out=$(FM_HOME="$w/sm" FM_ROOT_OVERRIDE="$w/coderoot" \
+    "$ROOT/bin/fm-remote-secondmate-control.sh" update sm 2>&1) || fail "the remote update failed: $out"
+  assert_contains "$out" "synced: $new" "the remote update did not report the rebuilt main"
+  [ "$(head_of "$w/coderoot")" = "$new" ] || fail "the remote code root is not on the rebuilt main"
+  [ "$(head_of "$w/sm")" = "$new" ] || fail "the remote home is not on the rebuilt main"
+  pass "R7b a remote update moves a home wholly inside the saved old main"
+}
+
 # --- R8: session start hands the remote host the PRIMARY's commit --------------
 # The deferred network stage is the only startup path that reaches a remote home,
 # so this drives the real bin/fm-bootstrap.sh network phase across the real
@@ -1458,6 +1486,7 @@ test_remote_sync_uses_present_objects
 test_remote_sync_skips_unimportable_target
 test_remote_sync_skips_dirty_diverged_and_feature_branch
 test_remote_sync_without_target_follows_host_copy
+test_remote_update_moves_home_inside_saved_old_main
 test_bootstrap_syncs_remote_home_to_primary_commit
 test_bootstrap_reports_outdated_host_actionably
 test_bootstrap_nudges_remote_home_only_when_owed
