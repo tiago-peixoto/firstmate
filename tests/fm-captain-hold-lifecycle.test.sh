@@ -3602,9 +3602,9 @@ test_calls_lists_each_call_with_source_messages_and_present() {
 }
 
 # Each open captain call holds the lowest decision number no other open call
-# holds, so the captain can answer by number across messages; a number is free
-# again only once its call is answered. present and calls print the stored
-# number on the decision card, with its fields in the card's order.
+# holds, so the captain can answer by number across messages. present and calls
+# print the stored number on the decision card, with its fields in the card's
+# order.
 test_hold_numbers_calls_and_prints_the_decision_card() {
   local home out card
   home=$(make_home numbered-calls)
@@ -3648,13 +3648,44 @@ test_hold_numbers_calls_and_prints_the_decision_card() {
     || fail "fixture: could not hold the third call"
   out=$(run_captain "$home" present budget-call) || fail "present refused the third call"
   assert_contains "$out" '**3. Budget cap**' "an open call's number must not be reused"
-  printf 'go with A\n' > "$home/decision.txt"
-  run_captain "$home" answer codebase-call --decision-file "$home/decision.txt" >/dev/null || fail "fixture: could not answer the first call"
-  run_captain "$home" hold scope-call --title "Scope cut" --repo sample --reason "Cut the export?" >/dev/null \
-    || fail "fixture: could not hold the fourth call"
-  out=$(run_captain "$home" present scope-call) || fail "present refused the fourth call"
-  assert_contains "$out" '**1. Scope cut**' "a call held after number 1 closed must take number 1 again"
   pass "hold numbers each open call with the lowest free number, and present and calls print it on the decision card"
+}
+
+# A number does not name a second question on the day its first one closed, by
+# whichever command closed it; from the next day it is free again.
+test_a_number_does_not_return_on_the_day_its_call_closed() {
+  local home out day=2026-07-14T12:00:00Z next=2026-07-15T00:00:00Z call
+  home=$(make_home number-same-day)
+  printf 'go with A\n' > "$home/decision.txt"
+  for call in answered released reconciled open; do
+    FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" hold "$call-call" --title "Call $call" --repo sample \
+      --reason "Which one?" >/dev/null || fail "fixture: could not hold $call-call"
+  done
+  FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" answer answered-call --decision-file "$home/decision.txt" >/dev/null \
+    || fail "fixture: could not answer call 1"
+  FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" answer released-call --decision-file "$home/decision.txt" --release >/dev/null \
+    || fail "fixture: could not release call 2"
+  FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" reconcile close reconciled-call --evidence-file "$home/decision.txt" >/dev/null \
+    || fail "fixture: could not reconcile call 3"
+
+  FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" hold same-day-call --title "Same day" --repo sample \
+    --reason "Which one?" >/dev/null || fail "fixture: could not hold the same-day call"
+  out=$(run_captain "$home" present same-day-call) || fail "present refused the same-day call"
+  assert_contains "$out" '**5. Same day**' "a number answered, released or reconciled today must not return today"
+  FM_CAPTAIN_HOLD_NOW=$day run_captain "$home" hold released-call --reason "Which one now?" >/dev/null \
+    || fail "fixture: could not hold the released work again"
+  out=$(run_captain "$home" present released-call) || fail "present refused the released work held again"
+  assert_contains "$out" '**6. Call released**' "a new question on released work must not take back the number freed today"
+
+  FM_CAPTAIN_HOLD_NOW=$next run_captain "$home" hold open-call --reason "Which one, again?" >/dev/null \
+    || fail "fixture: could not re-hold the open call"
+  out=$(run_captain "$home" present open-call) || fail "present refused the re-held open call"
+  assert_contains "$out" '**4. Call open**' "a re-hold of an open call must keep its number"
+  FM_CAPTAIN_HOLD_NOW=$next run_captain "$home" hold next-day-call --title "Next day" --repo sample \
+    --reason "Which one?" >/dev/null || fail "fixture: could not hold the next-day call"
+  out=$(run_captain "$home" present next-day-call) || fail "present refused the next-day call"
+  assert_contains "$out" '**1. Next day**' "a number freed on an earlier day must be free again"
+  pass "a decision number does not return on the day its call closed, and is free again the next day"
 }
 
 # One origin's questions belong on one held task, so a second open hold for the
@@ -3704,3 +3735,4 @@ test_present_shows_the_originating_report_or_why_it_cannot
 test_hold_refuses_a_second_open_hold_for_one_origin
 test_calls_lists_each_call_with_source_messages_and_present
 test_hold_numbers_calls_and_prints_the_decision_card
+test_a_number_does_not_return_on_the_day_its_call_closed

@@ -83,10 +83,12 @@
 # `--not-checked` (`Not checked:`) and `--no-answer` (`If you do not answer:`).
 # A flag replaces any line the reason already has under its label; a reason
 # may also carry those lines itself.
-# `hold` records the lowest decision number no other open captain call holds
-# on a `Captain hold number: <n>` body line, so the captain can answer "7"
-# across messages. A number is free again once its call is answered or
-# released; a re-hold of an active call keeps its number.
+# `hold` records the lowest free decision number on a `Captain hold number: <n>`
+# body line, so the captain can answer "7" across messages. A number is taken
+# while an open captain call holds it and for the rest of the UTC day this
+# script closed or released that call, so one number never names two questions
+# in one day. `state/captain-hold-numbers/<n>` holds the day number <n> was last
+# freed. A re-hold of an active call keeps its number.
 #
 # `answer` records the captain's exact words and resolves the call in the same
 # act. It requires a non-empty captain decision file of at most 8192 bytes.
@@ -1138,13 +1140,30 @@ print_call_card() {  # <number> <title> <repo> <decoded-reason>
     }'
 }
 
-# The lowest number no other open captain call holds, recorded on <task-id>
+HOLD_NUMBER_DIR="$STATE/captain-hold-numbers"
+
+hold_number_day() {
+  local now=${FM_CAPTAIN_HOLD_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+  printf '%s' "${now%%T*}"
+}
+
+# Runs before the close: a concurrent hold that no longer lists the call as
+# open must already find its number here.
+retire_hold_number() {  # <task-id>
+  local number
+  task_show "$1" || return 1
+  number=$(body_hold_number "$(decode_shown_value "$(show_field "$TASK_SHOW_OUTPUT" body)")")
+  [ -n "$number" ] || return 0
+  (umask 077; mkdir -p "$HOLD_NUMBER_DIR" && hold_number_day > "$HOLD_NUMBER_DIR/$number")
+}
+
+# The lowest free number (see `hold` in the header), recorded on <task-id>
 # under a home-wide lock so two concurrent holds never take the same number.
 # <keep> 1 is an active re-hold, which keeps the number it already has.
 CAPTAIN_NUMBER_LOCK=
 CAPTAIN_NUMBER_LOCK_HELD=0
 record_hold_number() {  # <task-id> <keep-0-or-1>; refreshes show
-  local id=$1 keep=$2 ids other taken=' ' number=1
+  local id=$1 keep=$2 ids other taken=' ' number=1 today
   [ "$keep" = 1 ] && [ -n "$(body_hold_number "$(decode_shown_value "$(show_field "$show" body)")")" ] && return 0
   CAPTAIN_NUMBER_LOCK="$STATE/.captain-hold-number.lock"
   fm_lock_acquire_wait "$CAPTAIN_NUMBER_LOCK"
@@ -1157,7 +1176,8 @@ record_hold_number() {  # <task-id> <keep-0-or-1>; refreshes show
   done <<EOF
 $ids
 EOF
-  while case "$taken" in *" $number "*) true ;; *) false ;; esac; do
+  today=$(hold_number_day)
+  while case "$taken" in *" $number "*) true ;; *) grep -qsx "$today" "$HOLD_NUMBER_DIR/$number" ;; esac; do
     number=$((number + 1))
   done
   task_show_or_fail "$id" "task $id disappeared before recording its decision number"
@@ -1713,6 +1733,7 @@ release_attended() {
 }
 
 close_answered() {  # <task-id> <release-0-or-1>
+  retire_hold_number "$1" || return 1
   if [ "$2" = 1 ]; then
     tasks_axi unhold "$1" >/dev/null
   else
@@ -1803,6 +1824,7 @@ command_answer() {
     [ "$hold_kind" = captain ] \
       || fail "task $id was never held for the captain; nothing to record an answer on"
     write_resolution_record "$id" repaired "$body"
+    retire_hold_number "$id" || fail "could not retire the decision number of $id"
     remove_interrupted_answer_stamp "$id"
     task_show "$id" || fail "task $id disappeared while recording the answer"
     show=$TASK_SHOW_OUTPUT
@@ -2375,7 +2397,7 @@ Settlement policy: $(jq -r .on "$policy") -> $action"
     write_resolution_record "$id" "$mode" "$body"
   fi
   if [ "$action" = close ]; then close_answered "$id" 0
-  else tasks_axi unhold "$id" >/dev/null; fi
+  else close_answered "$id" 1; fi
   remove_interrupted_answer_stamp "$id"
   publish_parent_hold "$id" "$occurrence" resolved "PR $event: $url ($action)"
   [ "$PARENT_HOLD_PUBLISHED" = 1 ] || fail "could not publish PR settlement for $id"
