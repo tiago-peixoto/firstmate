@@ -1,0 +1,108 @@
+ok - issue reply opt-in preserves default maintainer wakes and baselines old outside replies once
+ok - a newer decision written after the poll read the key stays open when its PR differs from the merged one
+ok - retained delivery keeps its PR policy and interrupted settlement replays once
+ok - unchecked ownership is disclosed and cannot prove silence
+ok - a listed collaborator bot and its re-raise remain review-bot fleet signals
+ok - mixed freshness retains measured captain work and discloses the gap
+ok - an unavailable current head leaves verdict freshness unknown
+ok - unsupported ownership stays silent and unmeasured; legacy errors clear without fabricated evidence
+ok - parent consumes measured child coverage and refuses expired child silence
+ok - a genuine forge failure inside the budget still records the error, its cause and wakes
+jq: error (at /tmp/fm-contributions.2jRzwN/after.json:1): null (null) cannot be matched, as it is not a string
+ok - a URL owned by two tasks is observed once and every owner receives the result
+ok - a home with many settled records and a malformed one still observes its open PR within the check bound
+ok - rotation preserves timed-out records and refreshes every slow PR on successive cycles
+ok - a late owner settled beside a retired final record stays unretired and known
+ok - a closed pull request stops raising its threads
+shard failures=0
+exit 0
+ok - five due URLs rotate within ceil(5/2) sweeps, oldest first with URL ties and one attempt per URL
+ok - an issue the home opened wakes once for another account and settles when closed
+ok - a declared release waits while the home is away and applies on the next attended poll
+ok - errored evidence, a different PR, and a changed question cannot settle a hold
+ok - newest check with no verdict is distinct from passing and pending
+ok - review-bot watching is off until a home lists a bot
+ok - malformed durable evidence cannot prove silence
+ok - away yolo delivery is fleet work without granting merge authority
+ok - legacy cleanup preserves unsupported ownership and supported missing-evidence failure in the same file
+ok - unreadable pending signals refuse an empty-inbox claim
+ok - one HTTP 500 is retried once and a successful retry stays healthy
+ok - a merged or closed contribution settles once, is not re-read, and never wakes again
+ok - a record without a trailing newline stays readable beside its neighbours
+ok - the effective budget is cut down to the watcher per-check bound with margin
+ok - retire is idempotent and refuses non-captain, unknown, malformed and signal-bearing pairs
+ok - the unanswered re-raise and the review-thread read stay off unless a reply age is configured
+shard failures=0
+exit 0
+ok - scheduler attempts move failed heads behind the tail without changing observation freshness
+ok - a linked ticket opened by someone else wakes only for maintainer replies
+ok - a declared release waits while another process holds the away-record lock
+ok - forge events settle only declared questions and preserve unfinished work
+ok - new maintainer comment wakes once and stays pending until acknowledged
+ok - the armed allowlist is stable across working directories and policy toggles
+ok - a transient ready-for-pr label wakes and its exact acknowledgement survives replay
+actionable: PR https://github.com/o/r/pull/8 is registered but its ready line did not reach the parent channel (rc=3)
+ok - cross-home away yolo delivery is fleet work
+ok - shared contribution signal wakes once while retaining both acknowledgements
+ok - record task identity is the directory dirname/basename named
+ok - two transient failures wake once and name the failed read in the record
+ok - a late owner inherits a terminal observation without a forge read or wake
+ok - records beyond one read batch are all read
+ok - generated checks enforce configured and inherited budgets at runtime
+ok - an acknowledged unanswered thread under a hold is raised again after a day, daily, until the author replies
+ok - arm copies a configured reply age into the generated check
+shard failures=0
+exit 0
+ok - a rejected sole owner is not read and five eligible URLs rotate in three two-read sweeps
+ok - a declared settlement defers quietly while another command holds the task
+ok - linking a follow-up PR keeps the declared policy valid
+ok - disabled, unmatched, and superseded policies cannot settle a hold
+ok - a host without shasum keys contribution signals with sha256sum
+ok - ready-for-pr on a filed issue becomes a planning wake
+ok - recorded judgment keeps its exact head and is stale immediately on a published replacement
+ok - retired ownership persists and unsupported forge remains visibly unmeasured
+ok - watcher keeps observer diagnostics separate from contribution wakes
+ok - snapshot and pending create nothing in a home without state
+ok - an HTTP 404 is reported without retrying
+ok - a retry converges every owner whose saved row is not terminal, keeping its own acknowledgement state
+ok - a later URL waits when fewer than fifteen seconds remain for its observation
+ok - a genuinely unavailable forge records an error and wakes once per failure episode
+ok - a resolved thread with no reply counts as answered
+ok - a many-review PR stores only classified review fields and stays readable
+shard failures=0
+exit 0
+ok - a newly created owner keeps its observation while a later refused URL updates only scheduler state
+ok - a task settled by its first PR gets no closed event for its second closed PR
+ok - a closed PR of a task without a captain hold raises no event
+ok - only required-captain contributions are rows; other actors are counted
+ok - new maintainer review wakes once and stays pending until acknowledged
+ok - a fresh open issue remains measured maintainer triage
+ok - verdict help and refusal name exactly the actors the command accepts
+ok - unsupported forge coverage is disclosed without inventing fleet work
+ok - expired child unsupported-forge coverage remains unmeasured
+ok - budget exhausted mid-observation (exhaust) keeps the prior record and stays silent
+ok - real gh error shapes drive the intended retry decision and keep their error
+ok - an open PR linked from a done task keeps being observed
+ok - eight 3-second PR reads complete fresh within one 20-second poll cycle
+ok - a late owner does not restart a shared forge failure episode
+ok - only inline threads and reviews requesting changes with text, no author reply, resolution or later verdict are tracked as unanswered
+shard failures=0
+exit 0
+ok - unsafe scheduler state is refused before forge reads or writes
+ok - a merged or closed PR closes only the mate's open parent keys that name it, and only with the switch on
+ok - a hold linked after the closure gets its own closed event once
+ok - replaced-head verdict is stale and cannot create a captain requirement
+ok - new maintainer inline wakes once and stays pending until acknowledged
+ok - an absent check lane remains missing across repeated observations
+ok - a current forge observation refreshes a verdict after a replacement
+ok - held unsupported forge coverage remains unmeasured
+not ok - watcher did not surface the new contribution signal: 
+FAILED test_watcher_surfaces_new_contribution_once
+ok - budget exhausted mid-observation (hang) keeps the prior record and stays silent
+ok - a URL never inherits the previous URL read diagnostic
+ok - a home with many settled records still observes its open PR within the check bound
+ok - a read killed at the five-second bound is budget refusal and stays silent
+ok - retire stops the unavailable check, leaves rotation and restores complete coverage
+ok - the reply age is a validated seconds setting
+shard failures=1
+exit 1

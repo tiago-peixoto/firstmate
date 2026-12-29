@@ -1,0 +1,7 @@
+bash 3.2.57(2)-release
+1..3
+ok - Perl fallback bounds stalled GitHub calls without coreutils timeout
+ok - --include-prs is the only path that fetches, and it enriches correctly
+ok - a partial GitHub failure degrades gracefully
+FM_TEST_COMPLETE
+exit 0

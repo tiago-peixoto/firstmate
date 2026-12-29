@@ -1,0 +1,4 @@
+bash 3.2.57(2)-release
+ok - a merged or closed PR closes only the mate's open parent keys that name it, and only with the switch on
+ok - a newer decision written after the poll read the key stays open when its PR differs from the merged one
+exit 0

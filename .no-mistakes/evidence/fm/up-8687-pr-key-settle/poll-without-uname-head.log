@@ -1,0 +1,12 @@
+saving poll:
+poll exit 0
+poll with every tool except uname, switch on:
+/tmp/fm-e2e.zrFXqm/head/bin/fm-pr-lib.sh: line 386: uname: command not found
+/tmp/fm-e2e.zrFXqm/head/bin/fm-pr-lib.sh: line 394: uname: command not found
+/tmp/fm-e2e.zrFXqm/head/bin/fm-pr-lib.sh: line 386: uname: command not found
+poll exit 0
+needs-decision [key=pr8]: PR https://github.com/o/r/pull/8 is ready to merge
+needs-decision [key=pr9]: PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+blocked [key=cred]: waiting on a credential
+resolved [key=pr8] [at=1798564255]: PR https://github.com/o/r/pull/8 merged
+driver exit 0

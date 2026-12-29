@@ -1,0 +1,35 @@
+##### switch on: open decisions before
+pr8	needs-decision	PR https://github.com/o/r/pull/8 is ready to merge
+pr9	needs-decision	PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+cred	blocked	waiting on a credentialpoll exit 0
+poll exit 0
+--- parent channel after
+needs-decision [key=pr8]: PR https://github.com/o/r/pull/8 is ready to merge
+needs-decision [key=pr9]: PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+blocked [key=cred]: waiting on a credential
+resolved [key=pr8] [at=1798564041]: PR https://github.com/o/r/pull/8 merged
+--- open decisions after
+pr9	needs-decision	PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+cred	blocked	waiting on a credential##### switch off: open decisions before
+pr8	needs-decision	PR https://github.com/o/r/pull/8 is ready to merge
+pr9	needs-decision	PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+cred	blocked	waiting on a credentialpoll exit 0
+poll exit 0
+--- parent channel after
+needs-decision [key=pr8]: PR https://github.com/o/r/pull/8 is ready to merge
+needs-decision [key=pr9]: PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+blocked [key=cred]: waiting on a credential
+--- open decisions after
+pr8	needs-decision	PR https://github.com/o/r/pull/8 is ready to merge
+pr9	needs-decision	PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+cred	blocked	waiting on a credential##### restricted PATH (no uname), switch on, merged PR saved
+poll exit 0
+--- snapshot
+snapshot exit 127
+
+--- poll
+poll exit 127
+needs-decision [key=pr8]: PR https://github.com/o/r/pull/8 is ready to merge
+needs-decision [key=pr9]: PR https://github.com/o/r/pull/9 replaces https://github.com/o/r/pull/8
+blocked [key=cred]: waiting on a credential
+driver exit 0
