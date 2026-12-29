@@ -1,0 +1,39 @@
+$ [mate] fm-captain-hold.sh hold api-call --title API shape --reason REST or gRPC? --repo s --key api-shape
+api-call
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+CHECK ok: no divergence while both open
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (answered in the status log, still held in the backlog - nothing was closed automatically):
+api-call [key=api-shape] reads resolved in mate's status log but is still held for the captain: API shape
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+CHECK ok: parent-closed key reported
+$ [mate] fm-captain-hold.sh answer api-call --decision-file /tmp/fm-lab.2yXanC/d
+answered: api-call
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+CHECK ok: silent after answer
+$ [mate] fm-captain-hold.sh hold db-call --title DB --reason Postgres? --repo s --key db
+db-call
+  (exit 0)
+# parent channel made unwritable
+$ [mate] fm-captain-hold.sh answer db-call --decision-file /tmp/fm-lab.2yXanC/d
+actionable: task db-call is held for the captain in this home but that did not reach the parent channel (rc=4)
+answered: db-call
+  (exit 0)
+# parent channel restored
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+CHECK ok: lost answer reported
+CHECK ok: answer retry named
+$ [mate] fm-captain-hold.sh answer db-call --decision-file /tmp/fm-lab.2yXanC/d
+answered: db-call
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+CHECK ok: retry closes key, silent
+$ [parent] fm-wake-drain.sh
+CHECK ok: parent has no open decision
+SCENARIO diverged: PASS

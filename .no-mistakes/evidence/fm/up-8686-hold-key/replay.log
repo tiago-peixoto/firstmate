@@ -1,0 +1,57 @@
+$ [mate] fm-captain-hold.sh hold db-call --title DB --reason Postgres? --repo s --key db
+db-call
+  (exit 0)
+# parent channel made unwritable
+$ [mate] fm-captain-hold.sh answer db-call --decision-file /tmp/fm-lab.XxCwbA/d
+actionable: task db-call is held for the captain in this home but that did not reach the parent channel (rc=4)
+answered: db-call
+  (exit 0)
+# parent channel restored
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+CHECK ok: gate off, no status log: divergence once
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+CHECK ok: gate on, nothing pending: divergence once
+$ [mate] fm-wake-drain.sh
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+w done: UNIQUE_RESULT
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 2751903.1798583079.HMDnP8
+CHECK ok: result presented
+CHECK ok: divergence once with status log
+# status log removed (replacement gap)
+$ [mate] fm-wake-drain.sh
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+w done: UNIQUE_RESULT
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 2751903.1798583079.HMDnP8
+CHECK ok: pending result still repeats without a log
+CHECK ok: divergence once beside it
+$ [mate] fm-wake-drain.sh --ack-through 0 --recovery-generation 2751903.1798583079.HMDnP8
+CHECK ok: ack accepted
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+db-call [key=db] was answered in the backlog but still reads open in mate's status log: DB
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+CHECK ok: acknowledged result gone
+CHECK ok: divergence still shown once
+$ [mate] fm-captain-hold.sh answer db-call --decision-file /tmp/fm-lab.XxCwbA/d
+answered: db-call
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+CHECK ok: silent after answer retry
+SCENARIO replay: PASS

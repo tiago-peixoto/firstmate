@@ -1,0 +1,44 @@
+$ [mate] fm-captain-hold.sh hold k --title T --reason which? --repo s --key first
+k
+  (exit 0)
+$ [mate] fm-captain-hold.sh hold k --reason which? --key second
+fm-captain-hold: task k is already held for the captain without --key second; answer it before holding it under a different key
+  (exit 1)
+CHECK ok: different key refused
+$ [mate] fm-captain-hold.sh hold k --reason which? --key first
+k
+  (exit 0)
+CHECK ok: same key repeats
+$ [mate] fm-captain-hold.sh hold e --title E --reason later? --repo s --key exp --until 2020-01-01
+e
+  (exit 0)
+$ [mate] fm-captain-hold.sh hold e --reason later? --key other
+fm-captain-hold: task e is already held for the captain without --key other; answer it before holding it under a different key
+  (exit 1)
+CHECK ok: expired hold refuses new key
+$ [mate] fm-captain-hold.sh hold u --title U --reason plain? --repo s
+u
+  (exit 0)
+$ [mate] fm-captain-hold.sh hold u --reason plain? --key late
+fm-captain-hold: task u is already held for the captain without --key late; answer it before holding it under a different key
+  (exit 1)
+CHECK ok: key cannot be added to an active unkeyed hold
+$ [mate] fm-captain-hold.sh hold z --title Z --reason z? --repo s --key a b]
+fm-captain-hold: key must be a non-empty privacy-safe slug: a b]
+  (exit 1)
+CHECK ok: malformed key refused
+$ [parent] fm-captain-hold.sh hold m --title M --reason m? --repo s --key x
+fm-captain-hold: --key links a hold to a decision on the parent channel, and this main home has none
+  (exit 1)
+CHECK ok: main home refuses --key
+--- parent channel
+needs-decision [key=first] [at=1798582961]: which?
+needs-decision [key=first] [at=1798582968]: captain hold k: which?
+needs-decision [key=exp] [until=2020-01-01] [at=1798582985]: captain hold e: later?
+needs-decision [key=captain-hold-u-1] [at=1798582993]: captain hold u: plain?
+---
+CHECK ok: key second never published
+CHECK ok: key other never published
+CHECK ok: key late never published
+CHECK ok: refused main and malformed holds recorded nothing
+SCENARIO refuse: PASS

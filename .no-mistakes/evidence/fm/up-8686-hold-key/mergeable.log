@@ -1,0 +1,10 @@
+upstream main: 57115c5ab6a8c88665da342459e7bc75ffab96cd	refs/heads/main
+PR branch on fork: 7924ecf281d12dc475f1e10e70698935b2349b47	refs/heads/fm/up-8686-hold-key
+HEAD: ef00112faad3563d72452999af68334d81a6fc22
+old PR head vs main: merge-tree exit 1 (1 = conflict)
+CONFLICT (content): Merge conflict in bin/fm-wake-drain.sh
+new head vs main: merge-tree exit 0
+tree: ad803faeba091ec883a0fb8cd645b10500c8f23f = HEAD tree ad803faeba091ec883a0fb8cd645b10500c8f23f
+old PR head is an ancestor of HEAD: push is a fast-forward
+ef00112f 8127762e no-mistakes(review): document hold --key reminder non-exemption
+8127762e 7924ecf2 57115c5a Merge remote-tracking branch 'origin/main' into fm/up-8686-hold-key

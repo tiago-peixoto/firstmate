@@ -1,0 +1,28 @@
+$ [mate] fm-captain-hold.sh hold g --title Gate --reason ship? --repo s --key gate
+g
+  (exit 0)
+$ [mate] fm-captain-hold.sh bind board
+bound: board -> (any)
+  (exit 0)
+reconcile: g
+reconcile-requests: created=1 skipped=0
+# parent channel made unwritable
+$ [mate] fm-captain-hold.sh reconcile close g --evidence-file /tmp/fm-lab.98Ai4v/ev
+actionable: task g is held for the captain in this home but that did not reach the parent channel (rc=4)
+fm-captain-hold: could not publish the reconciled captain-held task g to its parent
+  (exit 1)
+# parent channel restored
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+g [key=gate] was reconciled in the backlog but still reads open in mate's status log: Gate
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a reconciled call, re-run bin/fm-captain-hold.sh reconcile close <task> with the same evidence file to close the open key.
+CHECK ok: mode named
+CHECK ok: reconcile retry named
+CHECK ok: answer retry not advised
+$ [mate] fm-captain-hold.sh reconcile close g --evidence-file /tmp/fm-lab.98Ai4v/ev
+reconciled: g
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+CHECK ok: silent after retry
+SCENARIO reconcile: PASS

@@ -1,0 +1,63 @@
+$ [mate] fm-captain-hold.sh hold p --title Land --reason land it? --repo s --key pr
+p
+  (exit 0)
+$ [mate] fm-captain-hold.sh pr-policy p https://github.com/kunchenguid/firstmate/pull/8564 merged close
+pr-policy: p https://github.com/kunchenguid/firstmate/pull/8564 merged close
+  (exit 0)
+enroll 0
+# parent channel made unwritable
+contribution-wake: check: contributions p 8eb5ef1e3b0f59672807c53ac391c7d97bce49e171aebb953b9a4e69c38b2ed6
+contribution-wake: check: contributions p 0c40a9aaf4fe0b4d6eab17b7b923fa7f5d9ebafeea250928352a1d434cab819c
+contribution-wake: check: contributions p df269b03e8e9b4ccae8b0cfd75972d6e342c05b7c38ca6d936c394c525b66c02
+contribution-wake: check: contributions p d3958959bc4b91af8997c815d22b2100b2b40a638d0c7310c023c95af6ccdc41
+contribution-wake: check: contributions p 25bd4a395aba71498831b2f62899475d02c1fc7dcc7e1cd478041e21af088fa2
+contribution-wake: check: contributions p 0d02598756ed83953f512190c89816c8f551a3c15740e7f31b14a17fcb169c79
+contribution-wake: check: contributions p 368e6730afc269a7d69f5699108b7bc7b698a0cae278dc846eb838cf3e599a66
+contribution-wake: check: contributions p 24bc40ed58478c012f9f0724d47236989c946b689b10031d692d01333b46d7a3
+contribution-wake: check: contributions p 2a4c153fd1c846e8d4f793bd0fd779d9c379c84e659425a443b056161b6d6ad2
+contributions: PR hold settlement failed for p https://github.com/kunchenguid/firstmate/pull/8564: fm-captain-hold: could not publish PR settlement for p
+poll 0
+{"url":"https://github.com/kunchenguid/firstmate/pull/8564","error":null,"state":"merged"}
+$ [mate] fm-captain-hold.sh settle-pr p https://github.com/kunchenguid/firstmate/pull/8564
+actionable: task p is held for the captain in this home but that did not reach the parent channel (rc=4)
+fm-captain-hold: could not publish PR settlement for p
+  (exit 1)
+# parent channel restored
+$ [mate] fm-wake-drain.sh
+1798582977	1	check	contribution-8eb5ef1e3b0f59672807c53ac391c7d97bce49e171aebb953b9a4e69c38b2ed6	check: contributions p 8eb5ef1e3b0f59672807c53ac391c7d97bce49e171aebb953b9a4e69c38b2ed6
+1798582978	2	check	contribution-0c40a9aaf4fe0b4d6eab17b7b923fa7f5d9ebafeea250928352a1d434cab819c	check: contributions p 0c40a9aaf4fe0b4d6eab17b7b923fa7f5d9ebafeea250928352a1d434cab819c
+1798582979	3	check	contribution-df269b03e8e9b4ccae8b0cfd75972d6e342c05b7c38ca6d936c394c525b66c02	check: contributions p df269b03e8e9b4ccae8b0cfd75972d6e342c05b7c38ca6d936c394c525b66c02
+1798582980	4	check	contribution-d3958959bc4b91af8997c815d22b2100b2b40a638d0c7310c023c95af6ccdc41	check: contributions p d3958959bc4b91af8997c815d22b2100b2b40a638d0c7310c023c95af6ccdc41
+1798582981	5	check	contribution-25bd4a395aba71498831b2f62899475d02c1fc7dcc7e1cd478041e21af088fa2	check: contributions p 25bd4a395aba71498831b2f62899475d02c1fc7dcc7e1cd478041e21af088fa2
+1798582982	6	check	contribution-0d02598756ed83953f512190c89816c8f551a3c15740e7f31b14a17fcb169c79	check: contributions p 0d02598756ed83953f512190c89816c8f551a3c15740e7f31b14a17fcb169c79
+1798582983	7	check	contribution-368e6730afc269a7d69f5699108b7bc7b698a0cae278dc846eb838cf3e599a66	check: contributions p 368e6730afc269a7d69f5699108b7bc7b698a0cae278dc846eb838cf3e599a66
+1798582984	8	check	contribution-24bc40ed58478c012f9f0724d47236989c946b689b10031d692d01333b46d7a3	check: contributions p 24bc40ed58478c012f9f0724d47236989c946b689b10031d692d01333b46d7a3
+1798582986	9	check	contribution-2a4c153fd1c846e8d4f793bd0fd779d9c379c84e659425a443b056161b6d6ad2	check: contributions p 2a4c153fd1c846e8d4f793bd0fd779d9c379c84e659425a443b056161b6d6ad2
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 9 --recovery-generation 2619820.1798582977.vvrISf
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+p [key=pr] was forge-closed in the backlog but still reads open in mate's status log: Land https://github.com/kunchenguid/firstmate/pull/8564
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call settled by its PR, re-run bin/fm-captain-hold.sh settle-pr <task> <PR-url> to close the open key.
+CHECK ok: forge mode named
+CHECK ok: settle retry named
+$ [mate] fm-captain-hold.sh settle-pr p https://github.com/kunchenguid/firstmate/pull/8564
+pr-settled: p https://github.com/kunchenguid/firstmate/pull/8564 merged close
+  (exit 0)
+$ [mate] fm-wake-drain.sh
+1798582977	1	check	contribution-8eb5ef1e3b0f59672807c53ac391c7d97bce49e171aebb953b9a4e69c38b2ed6	check: contributions p 8eb5ef1e3b0f59672807c53ac391c7d97bce49e171aebb953b9a4e69c38b2ed6
+1798582978	2	check	contribution-0c40a9aaf4fe0b4d6eab17b7b923fa7f5d9ebafeea250928352a1d434cab819c	check: contributions p 0c40a9aaf4fe0b4d6eab17b7b923fa7f5d9ebafeea250928352a1d434cab819c
+1798582979	3	check	contribution-df269b03e8e9b4ccae8b0cfd75972d6e342c05b7c38ca6d936c394c525b66c02	check: contributions p df269b03e8e9b4ccae8b0cfd75972d6e342c05b7c38ca6d936c394c525b66c02
+1798582980	4	check	contribution-d3958959bc4b91af8997c815d22b2100b2b40a638d0c7310c023c95af6ccdc41	check: contributions p d3958959bc4b91af8997c815d22b2100b2b40a638d0c7310c023c95af6ccdc41
+1798582981	5	check	contribution-25bd4a395aba71498831b2f62899475d02c1fc7dcc7e1cd478041e21af088fa2	check: contributions p 25bd4a395aba71498831b2f62899475d02c1fc7dcc7e1cd478041e21af088fa2
+1798582982	6	check	contribution-0d02598756ed83953f512190c89816c8f551a3c15740e7f31b14a17fcb169c79	check: contributions p 0d02598756ed83953f512190c89816c8f551a3c15740e7f31b14a17fcb169c79
+1798582983	7	check	contribution-368e6730afc269a7d69f5699108b7bc7b698a0cae278dc846eb838cf3e599a66	check: contributions p 368e6730afc269a7d69f5699108b7bc7b698a0cae278dc846eb838cf3e599a66
+1798582984	8	check	contribution-24bc40ed58478c012f9f0724d47236989c946b689b10031d692d01333b46d7a3	check: contributions p 24bc40ed58478c012f9f0724d47236989c946b689b10031d692d01333b46d7a3
+1798582986	9	check	contribution-2a4c153fd1c846e8d4f793bd0fd779d9c379c84e659425a443b056161b6d6ad2	check: contributions p 2a4c153fd1c846e8d4f793bd0fd779d9c379c84e659425a443b056161b6d6ad2
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 9 --recovery-generation 2619820.1798582977.vvrISf
+CHECK ok: silent after retry
+--- parent channel
+needs-decision [key=pr] [at=1798582960]: land it?
+needs-decision [key=pr] [at=1798582968]: captain hold p: land it?
+resolved [key=pr] [at=1798583011]: captain hold p: PR merged: https://github.com/kunchenguid/firstmate/pull/8564 (close)
+---
+SCENARIO settle: PASS

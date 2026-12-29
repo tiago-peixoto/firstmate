@@ -1,0 +1,28 @@
+$ [mate] fm-captain-hold.sh hold api-call --title API shape --reason REST or gRPC? --repo s --key api-shape
+api-call
+  (exit 0)
+$ [mate] fm-captain-hold.sh hold cache-call --title Cache size --reason small or large? --repo s
+cache-call
+  (exit 0)
+$ [mate] fm-captain-hold.sh answer api-call --decision-file /tmp/fm-lab.ly3nOo/d
+answered: api-call
+  (exit 0)
+$ [mate] fm-captain-hold.sh answer cache-call --decision-file /tmp/fm-lab.ly3nOo/d
+answered: cache-call
+  (exit 0)
+--- parent channel
+needs-decision [key=api-shape] [at=1798582961]: REST or gRPC?
+needs-decision [key=cache] [at=1798582961]: small or large?
+needs-decision [key=api-shape] [at=1798582968]: captain hold api-call: REST or gRPC?
+needs-decision [key=captain-hold-cache-call-1] [at=1798582973]: captain hold cache-call: small or large?
+resolved [key=api-shape] [at=1798582979]: captain hold api-call: answered
+resolved [key=captain-hold-cache-call-1] [at=1798582984]: captain hold cache-call: answered
+---
+$ [parent] fm-wake-drain.sh
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+mate [key=cache] needs-decision: small or large?
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+CHECK ok: keyed decision closed on parent
+CHECK ok: unkeyed hold leaves the mate's own key open (old behaviour unchanged)
+SCENARIO close: PASS

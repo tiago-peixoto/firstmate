@@ -1,0 +1,34 @@
+$ [mate] fm-captain-hold.sh hold a --title A --reason REST? --repo s --key api --until 2027-02-01
+a
+  (exit 0)
+--- parent channel
+needs-decision [key=api] [at=1000]: REST?
+needs-decision [key=api] [until=2027-02-01] [at=1000]: captain hold a: REST?
+---
+$ [parent] fm-watch.sh (exit 0)
+check: open decision overdue: mate key=api age=1798582063s
+CHECK ok: keyed hold is reminded (documented non-exemption)
+$ [mate] fm-captain-hold.sh hold b --title B --reason gRPC? --repo s --until 2027-02-01
+b
+  (exit 0)
+--- parent channel
+needs-decision [key=captain-hold-b-1] [until=2027-02-01] [at=1000]: captain hold b: gRPC?
+---
+$ [parent] fm-watch.sh (exit 0)
+check: rearm-resurface
+CHECK ok: unkeyed deferred hold stays quiet (watch run 1)
+$ [parent] fm-watch.sh (exit 124)
+Terminated                 sleep "$SIGNAL_GRACE"
+CHECK ok: unkeyed deferred hold stays quiet (watch run 2)
+$ [parent] fm-watch.sh (exit 124)
+Terminated                 sleep "$SIGNAL_GRACE"
+CHECK ok: unkeyed deferred hold stays quiet (watch run 3)
+# control: same line with an expired deferral
+$ [parent] fm-watch.sh (exit 0)
+check: open decision overdue: mate key=captain-hold-b-1 age=1798582095s
+$ [parent] fm-watch.sh (exit 0)
+check: rearm-resurface
+$ [parent] fm-watch.sh (exit 0)
+check: rearm-resurface
+CHECK ok: control reminds, so the watcher did evaluate the key
+SCENARIO remind: PASS

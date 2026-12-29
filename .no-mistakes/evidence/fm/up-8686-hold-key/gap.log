@@ -1,0 +1,25 @@
+=== target
+$ [mate] fm-wake-drain.sh
+1798583059	1	signal	w.status	signal: w.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2721822.1798583059.nOKymF
+wake annotation: latest wake-EVENT observed at drain, not current state: w.status: done: UNIQUE_RESULT
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+w done: UNIQUE_RESULT
+# log removed, wake row still queued
+$ [mate] fm-wake-drain.sh
+1798583059	1	signal	w.status	signal: w.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2721822.1798583059.nOKymF
+CHECK ok: status sections skipped (known gap of PR 8564)
+=== base 57115c5a
+$ [mate] fm-wake-drain.sh
+1798583071	1	signal	w.status	signal: w.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2741713.1798583071.RogXUq
+wake annotation: latest wake-EVENT observed at drain, not current state: w.status: done: UNIQUE_RESULT
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+w done: UNIQUE_RESULT
+# log removed, wake row still queued
+$ [mate] fm-wake-drain.sh
+1798583071	1	signal	w.status	signal: w.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 2741713.1798583071.RogXUq
+CHECK ok: status sections skipped (known gap of PR 8564)
+SCENARIO gap: PASS

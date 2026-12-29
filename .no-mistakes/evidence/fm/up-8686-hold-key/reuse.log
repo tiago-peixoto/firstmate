@@ -1,0 +1,27 @@
+$ [mate] fm-captain-hold.sh hold q-call --title Queue --reason Kafka or SQS? --repo s --key q
+q-call
+  (exit 0)
+# parent channel made unwritable
+$ [mate] fm-captain-hold.sh answer q-call --decision-file /tmp/fm-lab.WMWZv9/d --release
+actionable: task q-call is held for the captain in this home but that did not reach the parent channel (rc=4)
+released: q-call
+  (exit 0)
+# parent channel restored
+$ [mate] fm-wake-drain.sh
+RECORD DIVERGENCE (the status log and the backlog disagree about a captain call - nothing was closed automatically):
+q-call [key=q] was released in the backlog but still reads open in mate's status log: Queue
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word.
+RECORD DIVERGENCE: for a call answered by the captain in the backlog, re-run the same answer with its decision file to close the open key.
+CHECK ok: lost release reported first
+--- parent channel
+needs-decision [key=q] [at=1798582961]: Kafka or SQS?
+needs-decision [key=q] [at=1798582968]: captain hold q-call: Kafka or SQS?
+needs-decision [key=q] [at=1798582984]: which region?
+---
+$ [mate] fm-wake-drain.sh
+CHECK ok: new question under reused key is not called answered
+$ [mate] fm-captain-hold.sh hold q-call --reason second call
+q-call
+  (exit 0)
+CHECK ok: later unkeyed occurrence uses derived key
+SCENARIO reuse: PASS
