@@ -72,7 +72,9 @@
 #                          [--expected-return <UTC ISO 8601>] [--spend <n>]
 #                              Write the away-posture record now, with no
 #                              separate confirmation, then print the entry
-#                              announcement, the read-back, and every open
+#                              announcement, the read-back, each worker that
+#                              takes a place and why (away only;
+#                              fm-afk-contract.sh live-workers), and every open
 #                              captain hold (fm-captain-hold.sh calls), or that
 #                              they could not be listed. With no words
 #                              while away it is a refresh; new words replace
@@ -405,6 +407,7 @@ fm_afk_launch_enter() {
   fi
   "$FM_AFK_CONTRACT_CMD" enter "$@" || return
   fm_afk_launch_host_engine_note
+  fm_afk_launch_record_quiet || fm_afk_contract_explain_live_workers "$FM_AFK_LAUNCH_STATE"
   fm_afk_launch_open_holds
 }
 

@@ -273,7 +273,13 @@ test_exhausted_capacity_defers_without_leaving_anything_behind() {
     "the deferral did not name the capacity and its holders"
   assert_contains "$out" "task task-c was not launched and its backlog item stays queued" \
     "the deferral did not say the task stays queued"
+  assert_contains "$out" "Workers that take a place: 2" "the deferral did not count its holders"
+  assert_contains "$out" "  live-b: reads " "the deferral did not say why a holder counts"
   assert_nothing_created "$case_dir" "$home" task-c "$before" "$worktrees"
+  printf 'needs-decision [at=1]: which option\n' > "$home/state/live-b.status"
+  rc=0
+  out=$(spawn_ship "$case_dir" task-c) || rc=$?
+  expect_code 0 "$rc" "a worker waiting for the captain still held its place: $out"
   pass "a spawn beyond capacity is deferred before any record, brief, endpoint, worktree, or backlog move exists"
 }
 

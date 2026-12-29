@@ -487,11 +487,13 @@ test_fixed_cap_output_matches_the_baseline() {
       b=$(PATH="$fakebin:$PATH" FM_HOME="$home" "$CAPACITY" "$@" 2>&1; echo "exit=$?")
       a=$(printf '%s\n' "$a" | sed -E 's/"generated_epoch": ?[0-9]+/"generated_epoch":0/')
       b=$(printf '%s\n' "$b" | sed -E 's/"generated_epoch": ?[0-9]+/"generated_epoch":0/')
+      # The refusal's list of counted workers came after the baseline.
+      b=$(printf '%s\n' "$b" | sed -E '/^Workers that take a place: 3$/d; /^  s[123]: reads /d')
       [ "$a" = "$b" ] || fail "fixed-cap $mode output differs from $ref: $(diff <(printf '%s\n' "$a") <(printf '%s\n' "$b") | head -20)"
     done
   done
   assert_contains "$b" "exit=75" "the breached fixed cap must still refuse admission"
-  pass "fixed caps with room and over their floors print byte-identical report, document, and admission output to ${ref:0:12}"
+  pass "fixed caps with room and over their floors print the report, document, and admission output of ${ref:0:12}"
 }
 
 # --- F: live load on this host (opt-in) ---------------------------------------

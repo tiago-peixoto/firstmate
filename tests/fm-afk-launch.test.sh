@@ -168,6 +168,31 @@ unit_enter_prints_every_open_captain_hold() {
   rm -rf "$st"
 }
 
+unit_away_enter_prints_each_counted_worker() {
+  local st out list
+  st=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-enter-workers.XXXXXX")
+  mkdir -p "$st/state" "$st/data"
+  printf 'window=fm-ship-a\nkind=ship\n' > "$st/state/ship-a.meta"
+  printf 'window=fm-ship-b\nkind=ship\n' > "$st/state/ship-b.meta"
+  printf 'needs-decision [at=1]: which option\n' > "$st/state/ship-b.status"
+  list=$(FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" "$ROOT/bin/fm-afk-contract.sh" live-workers --explain)
+  out=$(FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" FM_DATA_OVERRIDE="$st/data" FM_AFK_MODE=quiet "$LAUNCH" enter 2>&1)
+  case "$out" in
+    *'Workers that take a place'*) fail "enter: quiet mode printed the counted workers: $out" ;;
+    *) pass "enter: quiet mode prints no counted workers" ;;
+  esac
+  out=$(FM_HOME="$st" FM_STATE_OVERRIDE="$st/state" FM_DATA_OVERRIDE="$st/data" "$LAUNCH" enter 2>&1)
+  case "$list" in
+    'Workers that take a place: 1'$'\n''  ship-a: '?*) ;;
+    *) fail "enter: the counted list is wrong: $list" ;;
+  esac
+  case "$out" in
+    *"$list"*) pass "enter: away entry prints each counted worker with its reason" ;;
+    *) fail "enter: away entry did not print the counted workers: $out" ;;
+  esac
+  rm -rf "$st"
+}
+
 # No launch path waits for a separate go: the retired two-step subcommands are
 # refused by name and write nothing, so no caller can stage a mandate that then
 # waits on a human response before it binds.
@@ -1962,6 +1987,7 @@ unit_clear_stale
 unit_per_task_markers_session_scoped
 unit_enter_records_the_posture_in_one_step_without_a_daemon
 unit_enter_prints_every_open_captain_hold
+unit_away_enter_prints_each_counted_worker
 unit_retired_two_step_entry_is_refused
 unit_pi_never_launches_the_daemon
 unit_test_harness_seam_requires_the_marker

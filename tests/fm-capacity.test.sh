@@ -106,6 +106,23 @@ test_target_yields_open_lanes_and_full() {
   pass "a target yields open lanes, full, and never a negative count"
 }
 
+test_full_cap_names_its_workers_and_skips_one_waiting_for_the_captain() {
+  local home fakebin out rc
+  home=$(make_home waiting 2 0)
+  fakebin=$(make_probes "$TMP_ROOT/p-waiting" 0.50 60 8 20971520)
+  printf '2\n' > "$home/config/lane-capacity"
+  out=$(PATH="$fakebin:$BASE_PATH" FM_HOME="$home" "$CAPACITY" --admit 2>&1); rc=$?
+  expect_code 75 "$rc" "a full cap"
+  assert_contains "$out" "$(FM_HOME="$home" "$ROOT/bin/fm-afk-contract.sh" live-workers --explain)" \
+    "the refusal did not print the shared list"
+  assert_contains "$out" '  ship-1: ' "the refusal did not name a counted worker"
+  printf 'needs-decision [at=1]: which option\n' > "$home/state/ship-1.status"
+  out=$(PATH="$fakebin:$BASE_PATH" FM_HOME="$home" "$CAPACITY" --admit 2>&1); rc=$?
+  expect_code 0 "$rc" "a worker waiting for the captain still held its lane: $out"
+  assert_contains "$(run_capacity "$home" "$fakebin")" 'Lanes: 1 running of 2 target, 1 open.' "the report kept the waiting worker's lane"
+  pass "a full cap names its workers with their reasons, and one waiting for the captain gives its lane back"
+}
+
 test_host_constraints_close_lanes() {
   local home fakebin out
   home=$(make_home constrained 1 0)
@@ -561,6 +578,7 @@ test_watcher_publishes_only_when_opted_in() {
 test_no_target_prints_counts_only
 test_no_target_never_prints_constrained_line
 test_target_yields_open_lanes_and_full
+test_full_cap_names_its_workers_and_skips_one_waiting_for_the_captain
 test_host_constraints_close_lanes
 test_unavailable_probes_degrade
 test_invalid_target_is_reported
