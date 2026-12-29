@@ -1548,6 +1548,8 @@ test_away_record_relocates_main_owned_actions_to_the_branch() {
   status=$?
   [ "$status" -eq 1 ] || fail "spend-cap refusal exited $status, not 1: $out"
   assert_contains "$out" "caps concurrent workers at 2 and 2 ordinary task(s) are live" "spend-cap refusal lost its count"
+  assert_contains "$out" "$(FM_HOME="$home" "$ROOT/bin/fm-afk-contract.sh" live-workers --explain)" "spend-cap refusal did not list the counted workers"
+  assert_contains "$out" "  task-b: " "spend-cap refusal did not name a counted worker"
   # The cap binds main too: the posture, not the actor, is what caps spend.
   out=$(FM_HOME="$home" FM_ROOT_OVERRIDE="$root" "$ROOT/bin/fm-spawn.sh" task-new --mode no-mistakes --yolo off 2>&1)
   status=$?

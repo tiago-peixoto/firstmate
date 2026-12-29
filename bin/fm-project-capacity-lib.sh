@@ -41,7 +41,9 @@
 #   - names the same project identity, meaning its project resolves to the same
 #     shared project lock path (fm_treehouse_project_lock_path), which is keyed
 #     by the project's resolved origin, so workers in any clone of that origin
-#     are counted, and
+#     are counted,
+#   - is not waiting for the captain, as bin/fm-afk-contract.sh "SPEND CAP"
+#     defines it, and
 #   - has no recorded PR handoff: the pr= line bin/fm-pr-check.sh records when a
 #     worker's PR is ready, after which the worker waits on review or merge and
 #     no longer uses local resources.
@@ -170,15 +172,19 @@ fm_project_capacity_lookup() {  # <config-dir> <project-name>
 # it is not counted.
 # Sets FM_PROJECT_CAPACITY_OCCUPANTS to the count and
 # FM_PROJECT_CAPACITY_OCCUPANT_IDS to a comma-separated list of the holders,
-# each outside <first-state> qualified with its home. Returns 1 with
+# each outside <first-state> qualified with its home, and
+# FM_PROJECT_CAPACITY_OCCUPANT_REASONS to one indented `<holder>: <why it counts>`
+# line for each. Returns 1 with
 # FM_PROJECT_CAPACITY_ERROR when the local homes cannot be enumerated, or when
 # a state directory or task record in them cannot be read, since skipping it
 # could undercount the holders.
 fm_project_capacity_occupants() {  # <project-lock> <project-dir> <first-state> <own-id>
-  local want=$1 own=$2 first=$3 self=$4 state meta kind project lock id label i
+  local want=$1 own=$2 first=$3 self=$4 state meta kind project lock id label i verdict
+  local bin=${BASH_SOURCE[0]%/*}
   local -a cache_dirs cache_locks
   FM_PROJECT_CAPACITY_OCCUPANTS=0
   FM_PROJECT_CAPACITY_OCCUPANT_IDS=
+  FM_PROJECT_CAPACITY_OCCUPANT_REASONS=
   FM_PROJECT_CAPACITY_ERROR=
   fm_local_firstmate_state_dirs "$first" || {
     FM_PROJECT_CAPACITY_ERROR=$FM_LOCAL_FIRSTMATE_ERROR
@@ -220,9 +226,24 @@ fm_project_capacity_occupants() {  # <project-lock> <project-dir> <first-state> 
       [ -n "$lock" ] && [ "$lock" = "$want" ] || continue
       id=$(basename "$meta" .meta)
       label=$id
-      [ "$state" = "$first" ] || label="$id in $(dirname "$state")"
+      if [ "$state" = "$first" ]; then
+        verdict=$(FM_STATE_OVERRIDE=$state "$bin/fm-afk-contract.sh" live-workers --explain "$id" 2>/dev/null </dev/null) || verdict=
+      else
+        label="$id in $(dirname "$state")"
+        verdict=$(unset FM_CONFIG_OVERRIDE
+          FM_HOME=$(dirname "$state") FM_STATE_OVERRIDE=$state \
+            "$bin/fm-afk-contract.sh" live-workers --explain "$id" 2>/dev/null </dev/null) || verdict=
+      fi
+      case "$verdict" in
+        'not counted - waiting for the captain') continue ;;
+        'counted - '*) verdict=${verdict#counted - } ;;
+        'not counted - '*) verdict="${verdict#not counted - }, but keeps its place until its ready PR is recorded or it is cleaned up" ;;
+        *) verdict='its state could not be read' ;;
+      esac
       FM_PROJECT_CAPACITY_OCCUPANTS=$((FM_PROJECT_CAPACITY_OCCUPANTS + 1))
       FM_PROJECT_CAPACITY_OCCUPANT_IDS="${FM_PROJECT_CAPACITY_OCCUPANT_IDS:+$FM_PROJECT_CAPACITY_OCCUPANT_IDS, }$label"
+      FM_PROJECT_CAPACITY_OCCUPANT_REASONS="$FM_PROJECT_CAPACITY_OCCUPANT_REASONS  $label: $verdict
+"
     done
   done
   return 0

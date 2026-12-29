@@ -741,6 +741,36 @@ SH
   got=$(PATH="$fb:$PATH" contract "$live" live-workers)
   [ "$got" = 8 ] || fail "only $got of 8 workers not proven idle count against the away spend cap"
   pass "live-workers skips a worker only when its state and its agent both prove it idle"
+
+  # Codex gives no idle signal, so only its own wait for the captain drops it.
+  local waits="$home/waits"
+  mkdir -p "$waits/state"
+  codex_worker() {  # <id> <status-line>...
+    fm_write_meta "$waits/state/$1.meta" "window=fm:fm-$1" "worktree=$home/wt" \
+      "project=$home/wt" "kind=scout" "mode=no-mistakes" "harness=codex"
+    printf '%s\n' "${@:2}" > "$waits/state/$1.status"
+  }
+  codex_worker asks 'working [at=1]: reading' 'needs-decision [at=2]: which option'
+  codex_worker held 'needs-decision [at=1]: which option' 'captain-held [at=2]: which option'
+  codex_worker resumed 'needs-decision [at=1]: which option' 'working [at=2]: on it'
+  codex_worker answered 'needs-decision [at=1]: which option' 'resolved [at=2]: option b'
+  codex_worker finished 'done [at=1]: report written'
+  codex_worker told 'needs-decision [at=1]: which option'
+  mkdir -p "$waits/state/told.inbox"
+  : > "$waits/state/told.inbox/1.msg"
+  idle_worker "$waits" busy 'needs-decision [at=1]: which option'
+  sed -i.bak 's/state=idle/state=busy/' "$waits/state/busy.busy-state"
+
+  got=$(PATH="$fb:$PATH" contract "$waits" live-workers --explain)
+  assert_contains "$got" 'Workers that take a place: 5' "the list's count is wrong"
+  [ "$(printf '%s\n' "$got" | sed -n 's/^  \([a-z]*\): ..*/\1/p' | paste -sd ' ' -)" = 'answered busy finished resumed told' ] \
+    || fail "the list named the wrong workers or left one without a reason: $got"
+  assert_contains "$got" '  told: reads unknown, but an instruction is waiting in the steering inbox' "told's reason is wrong"
+  assert_contains "$got" '  busy: reads working: harness busy (claude-hook)' "busy's reason is wrong"
+  [ "$(PATH="$fb:$PATH" contract "$waits" live-workers)" = 5 ] || fail "the count and the list disagree"
+  [ "$(PATH="$fb:$PATH" contract "$waits" live-workers --explain asks)" = 'not counted - waiting for the captain' ] \
+    || fail "one worker's verdict is wrong"
+  pass "live-workers --explain lists each counted worker with its reason and leaves out the ones waiting for the captain"
 }
 
 test_readback_renders_words_verbatim_with_the_record_scalars

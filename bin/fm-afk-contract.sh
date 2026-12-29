@@ -102,10 +102,13 @@
 #   fm-afk-contract.sh field <name> [--path <record>]
 #   fm-afk-contract.sh words [--path <record>]
 #   fm-afk-contract.sh validate [--path <record>]  exit 0 when the record is readable and complete
-#   fm-afk-contract.sh live-workers
+#   fm-afk-contract.sh live-workers [--explain [<task-id>]]
 #     Print the count of ordinary workers live in this home right now (SPEND
 #     CAP below). Reads no record, so it answers before an entry as well as during
-#     one.
+#     one. --explain prints `Workers that take a place: <count>` and then one
+#     indented `<task-id>: <why it counts>` line for each. With a task id it
+#     prints that worker's verdict alone: `counted - <why>` or
+#     `not counted - <why>`.
 #   fm-afk-contract.sh archive              move the record aside; print its path
 #   fm-afk-contract.sh archived <entered_epoch>   print that archived record's path
 #
@@ -139,13 +142,19 @@
 #     cancelled run, so no validation run is spending for it
 #   - bin/fm-park.sh quiet-check reads the agent itself as idle, with no job of
 #     its own declared running and no instruction waiting in its inbox
+# A worker waiting for the captain does not count either, and that one wait is
+# also believed when the harness gives no idle signal (Codex): the newest event
+# in its status log is needs-decision or captain-held, nothing reads it as busy,
+# and no instruction waits in its inbox.
 # Anything else counts, including an unreadable or gone endpoint, a harness with
 # no idle signal, and a read that hits its time bound, so doubt refuses a spawn
 # rather than overspending. An idle worker that is answered counts again, and
 # nothing here stops that answer, so live workers can pass the cap that way.
-# fm_afk_contract_live_ordinary_workers, exposed as `live-workers`, is the one
-# implementation both the entry default and that refusal read, so the two can
-# never count differently.
+# fm_afk_contract_worker_verdict is the one implementation of this rule. The
+# entry default, the list `fm-afk-launch.sh enter` prints, that refusal, and
+# bin/fm-capacity.sh's fixed cap all read it through `live-workers`, so they can
+# never count or explain differently; bin/fm-project-capacity-lib.sh reads it
+# for its holders.
 # Without --spend, entry records the count standing at that moment, so away mode
 # never narrows work already under way; it never records less than
 # FM_AFK_CONTRACT_SPEND_DEFAULT, so an idle home still enters with the ordinary
@@ -197,37 +206,78 @@ fm_afk_contract_present() {  # [state-dir]
   [ -f "$(fm_afk_contract_path "${1:-$FM_AFK_CONTRACT_STATE}")" ]
 }
 
-# Succeeds only when the worker is proven idle (the header's SPEND CAP).
-fm_afk_contract_worker_idle() {  # <state-dir> <task-id>
-  local reading
+# Whether one worker counts and why (the header's SPEND CAP): prints
+# `counted - <why>` or `not counted - <why>`.
+fm_afk_contract_worker_verdict() {  # <state-dir> <task-id>
+  local reading quiet verb idle='finished or idle'
+  # shortcut: a Codex worker answered without its decision being closed stays uncounted
+  # until its next status line; drop this once Codex has a proven idle signal.
+  verb=$(status_line_verb "$(last_status_line "$1/$2.status")")
+  case "$verb" in
+    needs-decision|"${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}") idle='waiting for the captain' ;;
+  esac
   reading=$(FM_STATE_OVERRIDE="$1" FM_CREW_STATE_NO_FORGE=1 fm_run_timed "$FM_AFK_CONTRACT_IDLE_READ_SECS" \
-    "$FM_AFK_CONTRACT_DIR/fm-crew-state.sh" "$2" 2>/dev/null) || return 1
+    "$FM_AFK_CONTRACT_DIR/fm-crew-state.sh" "$2" 2>/dev/null) || reading=
   case "$reading" in
     # The confirmed stop retired the agent's busy record, so quiet-check cannot vouch for it.
-    'state: paused · source: review-park '*'; agent stopped, '*) return 0 ;;
+    'state: paused · source: review-park '*'; agent stopped, '*) printf 'not counted - %s\n' "$idle"; return 0 ;;
     'state: done '*|'state: parked '*|'state: paused '*|'state: blocked '*|'state: failed '*) ;;
     'state: unknown · source: run-step · run cancelled'*) ;;
-    *) return 1 ;;
+    '') printf 'counted - its state could not be read\n'; return 0 ;;
+    'state: unknown '*) [ "$idle" = 'waiting for the captain' ] || { fm_afk_contract_reads_as "$reading"; return 0; } ;;
+    *) fm_afk_contract_reads_as "$reading"; return 0 ;;
   esac
-  FM_STATE_OVERRIDE="$1" fm_run_timed "$FM_AFK_CONTRACT_IDLE_READ_SECS" \
-    "$FM_AFK_CONTRACT_DIR/fm-park.sh" quiet-check "$2" >/dev/null 2>&1
+  if quiet=$(FM_STATE_OVERRIDE="$1" fm_run_timed "$FM_AFK_CONTRACT_IDLE_READ_SECS" \
+    "$FM_AFK_CONTRACT_DIR/fm-park.sh" quiet-check "$2" 2>/dev/null); then
+    printf 'not counted - %s\n' "$idle"
+    return 0
+  fi
+  case "$idle:$quiet" in
+    'waiting for the captain:the agent is not idle (unknown '*) printf 'not counted - %s\n' "$idle" ;;
+    *) printf 'counted - reads %s, but %s\n' "$(fm_afk_contract_reading_state "$reading")" "${quiet:-its agent could not be read}" ;;
+  esac
 }
 
-# The ordinary workers live in this home right now (the header's SPEND CAP). A
-# secondmate is a persistent home rather than spend. Each worker is read in
-# parallel because bin/fm-spawn.sh counts while holding the task-set lock.
-fm_afk_contract_live_ordinary_workers() {  # [state-dir]
-  local state=${1:-$FM_AFK_CONTRACT_STATE} meta id live
+fm_afk_contract_reading_state() {  # <fm-crew-state line>
+  local state=${1#state: }
+  printf '%s\n' "${state%% *}"
+}
+
+fm_afk_contract_reads_as() {  # <fm-crew-state line>
+  printf 'counted - reads %s: %s\n' "$(fm_afk_contract_reading_state "$1")" "${1##*" · "}"
+}
+
+# The ordinary workers live in this home right now, counted and named (the
+# header's SPEND CAP; `live-workers --explain` owns the format). A secondmate is
+# a persistent home rather than spend. Each worker is read in parallel because
+# bin/fm-spawn.sh counts while holding the task-set lock.
+fm_afk_contract_explain_live_workers() {  # [state-dir]
+  local state=${1:-$FM_AFK_CONTRACT_STATE} meta id verdict live
   live=$(
     for meta in "$state"/*.meta; do
       [ -f "$meta" ] || continue
       [ "$(grep '^kind=' "$meta" 2>/dev/null | tail -1 | cut -d= -f2-)" != secondmate ] || continue
       id=${meta##*/}
-      { fm_afk_contract_worker_idle "$state" "${id%.meta}" </dev/null || echo live; } &
+      id=${id%.meta}
+      {
+        verdict=$(fm_afk_contract_worker_verdict "$state" "$id" </dev/null)
+        case "$verdict" in
+          'not counted - '*) ;;
+          *) printf '  %s: %s\n' "$id" "${verdict#counted - }" ;;
+        esac
+      } &
     done
     wait
   )
-  printf '%s\n' "$(printf '%s' "$live" | grep -c live)"
+  printf 'Workers that take a place: %s\n' "$(printf '%s' "$live" | grep -c .)"
+  [ -z "$live" ] || printf '%s\n' "$live" | LC_ALL=C sort
+}
+
+fm_afk_contract_live_ordinary_workers() {  # [state-dir]
+  local list
+  list=$(fm_afk_contract_explain_live_workers "${1:-$FM_AFK_CONTRACT_STATE}")
+  list=${list%%$'\n'*}
+  printf '%s\n' "${list##* }"
 }
 
 # The cap to record when the captain gave no --spend: the count standing at
@@ -718,8 +768,12 @@ fm_afk_contract_main() {
       path=$(fm_afk_contract_select_path "$@") || { fm_afk_contract_usage >&2; return 2; }
       fm_afk_contract_validate "$path" ;;
     live-workers)
-      [ "$#" -eq 0 ] || { fm_afk_contract_usage >&2; return 2; }
-      fm_afk_contract_live_ordinary_workers ;;
+      case "$#:${1-}" in
+        0:) fm_afk_contract_live_ordinary_workers ;;
+        1:--explain) fm_afk_contract_explain_live_workers ;;
+        2:--explain) fm_afk_contract_worker_verdict "$FM_AFK_CONTRACT_STATE" "$2" ;;
+        *) fm_afk_contract_usage >&2; return 2 ;;
+      esac ;;
     clauses|flags|refused|grants)
       fm_afk_contract_log "'$cmd' was retired with the clause and merge-grant apparatus: the record is the captain's words (read them with 'words' or 'readback')"
       return 2 ;;

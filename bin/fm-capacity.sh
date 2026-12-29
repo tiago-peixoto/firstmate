@@ -33,13 +33,18 @@
 # lanes counts task metadata records whose kind is not secondmate (ship and
 # scout work, including records not yet reconciled after an endpoint died).
 # secondmates counts persistent secondmates separately; they hold no lane.
+# Once lanes reaches a fixed cap, only the workers that count under
+# bin/fm-afk-contract.sh "SPEND CAP" hold a lane, so one waiting for the captain
+# gives its lane back. --publish keeps counting every record, so its verdict can
+# read full while --admit still admits: it runs every 30 seconds, and reading
+# each worker costs most of a CPU second.
 #
 # target is the cap from config/lane-capacity. Absent means no target, so
 # free_lanes=unknown reason=no-target and the counts are still printed. A
 # malformed file reports target=invalid reason=invalid-target, names the
 # problem and its line on stderr, and exits 1.
 #
-# With a target, free_lanes is target minus lanes (never below 0), unless a
+# With a target, free_lanes is target minus the lanes held (never below 0), unless a
 # constraint holds, in which case free_lanes=0 and reason names every
 # constraint, comma-separated, in this order:
 #   cpu       probe basis: 1-minute load average >= logical cores
@@ -53,6 +58,8 @@
 #   reserve   a reserve-flag file exists
 #   battery   a fresh beat reports the machine on battery
 # Otherwise reason is ok when free_lanes > 0 and full when it is 0.
+# While a fixed cap is full, the --admit refusal first prints the workers that
+# hold the lanes with their reasons (fm-afk-contract.sh live-workers --explain).
 # The human "Constrained" hold line is printed only when config/lane-capacity
 # exists; without it the report is counts and host figures only, with no
 # dispatch advice.
@@ -1138,6 +1145,8 @@ fi
 free_lanes=unknown
 admit=false
 auto_doc=
+held=$lanes
+counted=
 if [ "$cap_mode" = auto ]; then
   auto_budget
 else
@@ -1145,7 +1154,14 @@ case "$target" in
   none) reason=no-target ;;
   invalid) reason=invalid-target ;;
   *)
-    free_lanes=$((target - lanes))
+    if [ "$mode" != publish ] && [ "$lanes" -ge "$target" ] && [ "$lanes" -gt 0 ]; then
+      counted=$(FM_STATE_OVERRIDE="$STATE" "$SCRIPT_DIR/fm-afk-contract.sh" live-workers --explain 2>/dev/null </dev/null) || counted=
+      held=${counted%%$'\n'*}
+      held=${held##* }
+      is_uint "$held" || { held=$lanes counted=; }
+      [ "$held" -ge "$target" ] || counted=
+    fi
+    free_lanes=$((target - held))
     [ "$free_lanes" -ge 0 ] || free_lanes=0
     if [ -n "$constraints" ]; then
       free_lanes=0
@@ -1155,7 +1171,7 @@ case "$target" in
       admit=true
     else
       reason=full
-      reasons="full: $lanes of $target lanes
+      reasons="full: $held of $target lanes
 "
       pub_reasons=$reasons
     fi
@@ -1170,6 +1186,7 @@ if [ "$mode" = admit ]; then
     exit 1
   fi
   [ "$admit" = true ] && exit 0
+  [ -z "$counted" ] || printf '%s\n' "$counted" >&2
   echo "deferred: lane capacity of this home ($LANE_CONFIG) does not admit another lane: $(printf '%s' "$reasons" | paste -sd ';' - | sed 's/;/; /g')" >&2
   exit 75
 fi
@@ -1202,7 +1219,7 @@ if [ "$mode" = report ]; then
   case "$target" in
     none) [ "$cap_mode" = auto ] || echo "Lanes: $lanes running, no target set (config/lane-capacity absent)." ;;
     invalid) echo "Lanes: $lanes running, target unreadable ($target_error)." ;;
-    *) [ "$cap_mode" = auto ] || echo "Lanes: $lanes running of $target target, $free_lanes open." ;;
+    *) [ "$cap_mode" = auto ] || echo "Lanes: $held running of $target target, $free_lanes open." ;;
   esac
   [ "$secondmates" -eq 0 ] || echo "Secondmates: $secondmates (hold no lane)."
   mem_text="${mem_free_pct}%"; [ "$mem_free_pct" != unknown ] || mem_text=unknown
