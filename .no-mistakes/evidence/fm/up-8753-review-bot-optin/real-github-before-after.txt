@@ -1,0 +1,199 @@
+# target c5a2987304218fe93a7aa1483a4f2a425f39efb8, base main 4ca2f287; real gh, real github.com (GET/GraphQL query only)
+## Independent oracle: type Bot inline comments, unresolved thread, no later author reply
+{"pr":"8182","state":"OPEN","bot_inline_total":8,"open":[4571171573]}
+{"pr":"5709","state":"OPEN","bot_inline_total":9,"open":[5081189490]}
+{"pr":"8839","state":"OPEN","bot_inline_total":1,"open":[5082565855]}
+{"pr":"9114","state":"OPEN","bot_inline_total":7,"open":[]}
+
+## BEFORE (base main), no config
+-- pending:
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5840459262","type":"comment","token":"comment:5840459262:2026-09-25T22:21:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5846971971","type":"comment","token":"comment:5846971971:2026-09-26T14:15:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5858512149","type":"comment","token":"comment:5858512149:2026-09-27T18:21:27Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5872255877","type":"comment","token":"comment:5872255877:2026-09-28T14:40:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6194792657","type":"comment","token":"comment:6194792657:2026-10-15T14:42:26Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6318416548","type":"comment","token":"comment:6318416548:2026-10-21T14:21:24Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6378727116","type":"comment","token":"comment:6378727116:2026-10-24T02:25:20Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6418609473","type":"comment","token":"comment:6418609473:2026-10-26T14:31:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6439205580","type":"comment","token":"comment:6439205580:2026-10-27T10:14:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6862677859","type":"comment","token":"comment:6862677859:2026-11-13T19:22:16Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6867536195","type":"comment","token":"comment:6867536195:2026-11-13T23:28:41Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7205577819","type":"comment","token":"comment:7205577819:2026-11-26T23:28:57Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7208995558","type":"comment","token":"comment:7208995558:2026-11-27T03:26:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7216967411","type":"comment","token":"comment:7216967411:2026-11-27T11:20:50Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7261234971","type":"comment","token":"comment:7261234971:2026-11-29T19:22:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7597628796","type":"comment","token":"comment:7597628796:2026-12-15T11:51:32Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7856046503","type":"comment","token":"comment:7856046503:2026-12-18T23:15:13Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7923850765","type":"comment","token":"comment:7923850765:2026-12-21T19:25:23Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8154881496","type":"comment","token":"comment:8154881496:2026-12-28T15:17:37Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8172895784","type":"comment","token":"comment:8172895784:2026-12-29T03:23:15Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8190349987","type":"comment","token":"comment:8190349987:2026-12-29T15:23:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6652279819","type":"comment","token":"comment:6652279819:2026-11-05T07:25:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6656622188","type":"comment","token":"comment:6656622188:2026-11-05T11:17:12Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6661746082","type":"comment","token":"comment:6661746082:2026-11-05T15:20:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6672160819","type":"comment","token":"comment:6672160819:2026-11-05T23:25:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6675951635","type":"comment","token":"comment:6675951635:2026-11-06T03:20:02Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6679973776","type":"comment","token":"comment:6679973776:2026-11-06T07:48:56Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6693360968","type":"comment","token":"comment:6693360968:2026-11-06T19:19:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703870055","type":"comment","token":"comment:6703870055:2026-11-07T07:22:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703880911","type":"comment","token":"comment:6703880911:2026-11-07T07:23:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6782091689","type":"comment","token":"comment:6782091689:2026-11-10T23:24:08Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6799869321","type":"comment","token":"comment:6799869321:2026-11-11T15:26:34Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6867491716","type":"comment","token":"comment:6867491716:2026-11-13T23:25:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6870857106","type":"comment","token":"comment:6870857106:2026-11-14T03:19:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7295004194","type":"comment","token":"comment:7295004194:2026-11-30T23:20:35Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7299616404","type":"comment","token":"comment:7299616404:2026-12-15T11:24:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-8190351220","type":"comment","token":"comment:8190351220:2026-12-29T15:23:42Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7244611761","type":"comment","token":"comment:7244611761:2026-11-28T19:31:43Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7247526034","type":"comment","token":"comment:7247526034:2026-11-28T23:34:52Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7250201227","type":"comment","token":"comment:7250201227:2026-11-29T03:41:31Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7252550731","type":"comment","token":"comment:7252550731:2026-11-29T07:33:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7371189890","type":"comment","token":"comment:7371189890:2026-12-03T07:35:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7661888479","type":"comment","token":"comment:7661888479:2026-12-12T23:20:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7665082824","type":"comment","token":"comment:7665082824:2026-12-13T03:22:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8114636929","type":"comment","token":"comment:8114636929:2026-12-27T07:15:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8177929347","type":"comment","token":"comment:8177929347:2026-12-29T07:22:01Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7613276609","type":"comment","token":"comment:7613276609:2026-12-11T07:25:06Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7618774794","type":"comment","token":"comment:7618774794:2026-12-15T11:51:39Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8190355423","type":"comment","token":"comment:8190355423:2026-12-29T15:23:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8203314448","type":"comment","token":"comment:8203314448:2026-12-29T23:26:25Z:","author":"kunchenguid","review_bot":null}
+-- wakes queued: 50
+{"task":"pr5709","err":null,"state":"open"}
+{"task":"pr8182","err":null,"state":"open"}
+{"task":"pr8839","err":null,"state":"open"}
+{"task":"pr9114","err":null,"state":"open"}
+
+## TARGET, no config (default)
+-- pending:
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5840459262","type":"comment","token":"comment:5840459262:2026-09-25T22:21:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5846971971","type":"comment","token":"comment:5846971971:2026-09-26T14:15:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5858512149","type":"comment","token":"comment:5858512149:2026-09-27T18:21:27Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5872255877","type":"comment","token":"comment:5872255877:2026-09-28T14:40:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6194792657","type":"comment","token":"comment:6194792657:2026-10-15T14:42:26Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6318416548","type":"comment","token":"comment:6318416548:2026-10-21T14:21:24Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6378727116","type":"comment","token":"comment:6378727116:2026-10-24T02:25:20Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6418609473","type":"comment","token":"comment:6418609473:2026-10-26T14:31:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6439205580","type":"comment","token":"comment:6439205580:2026-10-27T10:14:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6862677859","type":"comment","token":"comment:6862677859:2026-11-13T19:22:16Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6867536195","type":"comment","token":"comment:6867536195:2026-11-13T23:28:41Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7205577819","type":"comment","token":"comment:7205577819:2026-11-26T23:28:57Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7208995558","type":"comment","token":"comment:7208995558:2026-11-27T03:26:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7216967411","type":"comment","token":"comment:7216967411:2026-11-27T11:20:50Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7261234971","type":"comment","token":"comment:7261234971:2026-11-29T19:22:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7597628796","type":"comment","token":"comment:7597628796:2026-12-15T11:51:32Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7856046503","type":"comment","token":"comment:7856046503:2026-12-18T23:15:13Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7923850765","type":"comment","token":"comment:7923850765:2026-12-21T19:25:23Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8154881496","type":"comment","token":"comment:8154881496:2026-12-28T15:17:37Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8172895784","type":"comment","token":"comment:8172895784:2026-12-29T03:23:15Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8190349987","type":"comment","token":"comment:8190349987:2026-12-29T15:23:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6652279819","type":"comment","token":"comment:6652279819:2026-11-05T07:25:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6656622188","type":"comment","token":"comment:6656622188:2026-11-05T11:17:12Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6661746082","type":"comment","token":"comment:6661746082:2026-11-05T15:20:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6672160819","type":"comment","token":"comment:6672160819:2026-11-05T23:25:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6675951635","type":"comment","token":"comment:6675951635:2026-11-06T03:20:02Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6679973776","type":"comment","token":"comment:6679973776:2026-11-06T07:48:56Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6693360968","type":"comment","token":"comment:6693360968:2026-11-06T19:19:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703870055","type":"comment","token":"comment:6703870055:2026-11-07T07:22:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703880911","type":"comment","token":"comment:6703880911:2026-11-07T07:23:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6782091689","type":"comment","token":"comment:6782091689:2026-11-10T23:24:08Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6799869321","type":"comment","token":"comment:6799869321:2026-11-11T15:26:34Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6867491716","type":"comment","token":"comment:6867491716:2026-11-13T23:25:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6870857106","type":"comment","token":"comment:6870857106:2026-11-14T03:19:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7295004194","type":"comment","token":"comment:7295004194:2026-11-30T23:20:35Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7299616404","type":"comment","token":"comment:7299616404:2026-12-15T11:24:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-8190351220","type":"comment","token":"comment:8190351220:2026-12-29T15:23:42Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7244611761","type":"comment","token":"comment:7244611761:2026-11-28T19:31:43Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7247526034","type":"comment","token":"comment:7247526034:2026-11-28T23:34:52Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7250201227","type":"comment","token":"comment:7250201227:2026-11-29T03:41:31Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7252550731","type":"comment","token":"comment:7252550731:2026-11-29T07:33:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7371189890","type":"comment","token":"comment:7371189890:2026-12-03T07:35:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7661888479","type":"comment","token":"comment:7661888479:2026-12-12T23:20:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7665082824","type":"comment","token":"comment:7665082824:2026-12-13T03:22:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8114636929","type":"comment","token":"comment:8114636929:2026-12-27T07:15:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8177929347","type":"comment","token":"comment:8177929347:2026-12-29T07:22:01Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7613276609","type":"comment","token":"comment:7613276609:2026-12-11T07:25:06Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7618774794","type":"comment","token":"comment:7618774794:2026-12-15T11:51:39Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8190355423","type":"comment","token":"comment:8190355423:2026-12-29T15:23:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8203314448","type":"comment","token":"comment:8203314448:2026-12-29T23:26:25Z:","author":"kunchenguid","review_bot":null}
+-- wakes queued: 50
+{"task":"pr5709","err":null,"state":"open"}
+{"task":"pr8182","err":null,"state":"open"}
+{"task":"pr8839","err":null,"state":"open"}
+{"task":"pr9114","err":null,"state":"open"}
+
+## TARGET, any-bot flag on
+-- pending:
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5840459262","type":"comment","token":"comment:5840459262:2026-09-25T22:21:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5846971971","type":"comment","token":"comment:5846971971:2026-09-26T14:15:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5858512149","type":"comment","token":"comment:5858512149:2026-09-27T18:21:27Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-5872255877","type":"comment","token":"comment:5872255877:2026-09-28T14:40:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6194792657","type":"comment","token":"comment:6194792657:2026-10-15T14:42:26Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6318416548","type":"comment","token":"comment:6318416548:2026-10-21T14:21:24Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6378727116","type":"comment","token":"comment:6378727116:2026-10-24T02:25:20Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6418609473","type":"comment","token":"comment:6418609473:2026-10-26T14:31:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6439205580","type":"comment","token":"comment:6439205580:2026-10-27T10:14:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6862677859","type":"comment","token":"comment:6862677859:2026-11-13T19:22:16Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-6867536195","type":"comment","token":"comment:6867536195:2026-11-13T23:28:41Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7205577819","type":"comment","token":"comment:7205577819:2026-11-26T23:28:57Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7208995558","type":"comment","token":"comment:7208995558:2026-11-27T03:26:53Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7216967411","type":"comment","token":"comment:7216967411:2026-11-27T11:20:50Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7261234971","type":"comment","token":"comment:7261234971:2026-11-29T19:22:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7597628796","type":"comment","token":"comment:7597628796:2026-12-15T11:51:32Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7856046503","type":"comment","token":"comment:7856046503:2026-12-18T23:15:13Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-7923850765","type":"comment","token":"comment:7923850765:2026-12-21T19:25:23Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8154881496","type":"comment","token":"comment:8154881496:2026-12-28T15:17:37Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8172895784","type":"comment","token":"comment:8172895784:2026-12-29T03:23:15Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#issuecomment-8190349987","type":"comment","token":"comment:8190349987:2026-12-29T15:23:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/5709#discussion_r5081189490","type":"review-comment","token":"review-comment:5081189490::","author":"greptile-apps[bot]","review_bot":true}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6652279819","type":"comment","token":"comment:6652279819:2026-11-05T07:25:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6656622188","type":"comment","token":"comment:6656622188:2026-11-05T11:17:12Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6661746082","type":"comment","token":"comment:6661746082:2026-11-05T15:20:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6672160819","type":"comment","token":"comment:6672160819:2026-11-05T23:25:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6675951635","type":"comment","token":"comment:6675951635:2026-11-06T03:20:02Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6679973776","type":"comment","token":"comment:6679973776:2026-11-06T07:48:56Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6693360968","type":"comment","token":"comment:6693360968:2026-11-06T19:19:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703870055","type":"comment","token":"comment:6703870055:2026-11-07T07:22:40Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6703880911","type":"comment","token":"comment:6703880911:2026-11-07T07:23:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6782091689","type":"comment","token":"comment:6782091689:2026-11-10T23:24:08Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6799869321","type":"comment","token":"comment:6799869321:2026-11-11T15:26:34Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6867491716","type":"comment","token":"comment:6867491716:2026-11-13T23:25:59Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-6870857106","type":"comment","token":"comment:6870857106:2026-11-14T03:19:10Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7295004194","type":"comment","token":"comment:7295004194:2026-11-30T23:20:35Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-7299616404","type":"comment","token":"comment:7299616404:2026-12-15T11:24:00Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#issuecomment-8190351220","type":"comment","token":"comment:8190351220:2026-12-29T15:23:42Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8182#discussion_r4571171573","type":"review-comment","token":"review-comment:4571171573::","author":"greptile-apps[bot]","review_bot":true}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7244611761","type":"comment","token":"comment:7244611761:2026-11-28T19:31:43Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7247526034","type":"comment","token":"comment:7247526034:2026-11-28T23:34:52Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7250201227","type":"comment","token":"comment:7250201227:2026-11-29T03:41:31Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7252550731","type":"comment","token":"comment:7252550731:2026-11-29T07:33:55Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7371189890","type":"comment","token":"comment:7371189890:2026-12-03T07:35:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7661888479","type":"comment","token":"comment:7661888479:2026-12-12T23:20:45Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-7665082824","type":"comment","token":"comment:7665082824:2026-12-13T03:22:33Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8114636929","type":"comment","token":"comment:8114636929:2026-12-27T07:15:29Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#issuecomment-8177929347","type":"comment","token":"comment:8177929347:2026-12-29T07:22:01Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/8839#discussion_r5082565855","type":"review-comment","token":"review-comment:5082565855::","author":"greptile-apps[bot]","review_bot":true}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7613276609","type":"comment","token":"comment:7613276609:2026-12-11T07:25:06Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-7618774794","type":"comment","token":"comment:7618774794:2026-12-15T11:51:39Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8190355423","type":"comment","token":"comment:8190355423:2026-12-29T15:23:51Z:","author":"kunchenguid","review_bot":null}
+{"url":"https://github.com/kunchenguid/firstmate/pull/9114#issuecomment-8203314448","type":"comment","token":"comment:8203314448:2026-12-29T23:26:25Z:","author":"kunchenguid","review_bot":null}
+-- wakes queued: 53
+{"task":"pr5709","err":null,"state":"open"}
+{"task":"pr8182","err":null,"state":"open"}
+{"task":"pr8839","err":null,"state":"open"}
+{"task":"pr9114","err":null,"state":"open"}
+
+## default unchanged: base vs target without the flag
+IDENTICAL output
+## target flag on vs target flag off
+22a23
+> {"url":"https://github.com/kunchenguid/firstmate/pull/5709#discussion_r5081189490","type":"review-comment","token":"review-comment:5081189490::","author":"greptile-apps[bot]","review_bot":true}
+38a40
+> {"url":"https://github.com/kunchenguid/firstmate/pull/8182#discussion_r4571171573","type":"review-comment","token":"review-comment:4571171573::","author":"greptile-apps[bot]","review_bot":true}
+47a50
+> {"url":"https://github.com/kunchenguid/firstmate/pull/8839#discussion_r5082565855","type":"review-comment","token":"review-comment:5082565855::","author":"greptile-apps[bot]","review_bot":true}
+52c55
+< -- wakes queued: 50
+---
+> -- wakes queued: 53
+## oracle ids vs admitted unlisted bot ids
+MATCH (3 ids)

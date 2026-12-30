@@ -1,0 +1,45 @@
+PR head 54f1e280 + upstream main 4ca2f287
+-- merging the old PR head with main:
+tests/fm-contributions.test.sh
+
+Auto-merging .agents/skills/operational-home-layout/SKILL.md
+Auto-merging bin/fm-contributions.sh
+Auto-merging docs/configuration.md
+Auto-merging tests/fm-contributions.test.sh
+CONFLICT (content): Merge conflict in tests/fm-contributions.test.sh
+-- merging HEAD (c5a29873) with main:
+227cb21aa640895ed5bb62072d9dd1b260bc2450
+clean, exit 0
+HEAD is a fast-forward of the PR head: no force push needed
+-- conflict resolution (combined diff):
+diff --cc .agents/skills/operational-home-layout/SKILL.md
+index c52b7cab,2a8e9835..76002958
+--- a/.agents/skills/operational-home-layout/SKILL.md
++++ b/.agents/skills/operational-home-layout/SKILL.md
+@@@ -70,10 -74,9 +74,10 @@@ config/pr-follow  optional presence fla
+  config/shell-history-ignorespace  optional presence flag making spawn prefix typed pane-shell lines with a space so ignorespace-aware shell history skips them; LOCAL, gitignored, and not inherited; 
+  config/park-on-review config/auto-land  optional presence flags: the first opts this home into default-off parking of idle ship lanes whose PR only awaits human review, the second opts this home int
+  config/reclaim-pool-slots  optional presence flag opting this home in to destroying a finished task's returned Treehouse pool slot at teardown (default: slot is kept); LOCAL, gitignored, and not inh
+- config/hold-pr-settle  optional presence flag opting this home into default-off settlement of captain holds that declare a PR policy; LOCAL, gitignored, and not inherited; see docs/configuration.md 
++ config/hold-pr-settle  optional presence flag opting this home into default-off settlement of captain holds that declare a PR policy and, in a secondmate home, closure of keyed parent-channel decisi
+  config/hold-answer-words  optional presence flag opting this home into default-off refusal of a captain-hold answer that is only an option letter, plus a Selected answer: line in resolution records;
+  config/contribution-review-bots  optional exact GitHub-login allowlist for review-bot signals on owned pull requests; LOCAL, gitignored, and not inherited; see docs/configuration.md "Contribution re
+ +config/contribution-review-any-bot  optional presence flag admitting unanswered inline review comments from any type Bot GitHub account as review-bot signals on owned pull requests; LOCAL, gitignore
+  config/contribution-issue-replies  optional presence flag opting this home into default-off wakes for other accounts' replies on GitHub issues the signed-in account opened; LOCAL, gitignored, and no
+  config/pipeline-spend  optional presence flag opting this home in to default-off per-task no-mistakes spend recording in data/pipeline-spend.jsonl; LOCAL, gitignored, and not inherited; see docs/con
+  config/nm-home-resolver  optional one-line absolute path of a site-provided executable that maps a task copy to its no-mistakes home for host-side reads when NM_HOME is unset; LOCAL, gitignored, and
+diff --cc tests/fm-contributions.test.sh
+index 45d94352,56750f67..180d5305
+--- a/tests/fm-contributions.test.sh
++++ b/tests/fm-contributions.test.sh
+@@@ -2755,7 -2717,7 +2854,7 @@@ failures=
+  for test_name in test_oldest_observations_use_the_whole_rotation test_scheduler_attempts_preserve_owner_observations test_rejected_sole_owner_never_uses_a_read_slot test_scheduler_accepts_owner_crea
+    ( "$test_name" ) || failures=$((failures + 1))
+  done
+- for test_name in test_issue_reply_opt_in_baseline test_enrolled_issue_replies test_linked_issue_keeps_maintainer_filter test_forge_settlement_defers_while_the_task_is_busy test_settled_task_gets_no_
+ -for test_name in test_issue_reply_opt_in_baseline test_enrolled_issue_replies test_linked_issue_keeps_maintainer_filter test_forge_settlement_defers_while_the_task_is_busy test_settled_task_gets_no_
+++for test_name in test_issue_reply_opt_in_baseline test_enrolled_issue_replies test_linked_issue_keeps_maintainer_filter test_forge_settlement_defers_while_the_task_is_busy test_settled_task_gets_no_
+    ( "$test_name" ) || failures=$((failures + 1))
+  done
+  [ "$failures" -eq 0 ] || fail "$failures contribution regressions"
+tests in the run list on main or the PR but missing after the merge: []; counts pr=95 main=93 merged=97
