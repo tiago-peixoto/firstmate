@@ -1,0 +1,164 @@
+######## words given, nothing recorded
+enter rc=0
+$ bin/fm-afk-return.sh begin
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.Weecrw/state/afk-contracts/1798676024.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+=== Return brief (away 2026-12-31T00:13:44Z -> 2026-12-31T00:13:51Z, 7s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+Your instructions:
+  your words at entry:
+    merge task landed PR when green
+  no record of an action under them was found; that does not prove none was taken.
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  0 outcome(s) handled by the away session (0 routine, 0 escalated above)
+  (no routine outcomes recorded in the store for this window)
+Cost: 0 supervision outcome(s) recorded (0 routine, 0 captain); 0 task(s) live at return.
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+fm-afk-return: catch-up clear; ordinary captain work may proceed
+exit=0
+
+######## words given, only an unrelated outcome recorded
+enter rc=0
+$ bin/fm-afk-return.sh begin
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.1EwOWc/state/afk-contracts/1798676033.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+=== Return brief (away 2026-12-31T00:13:53Z -> 2026-12-31T00:14:00Z, 7s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+Your instructions:
+  your words at entry:
+    merge task landed PR when green
+  no record of an action under them was found; that does not prove none was taken.
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  1 outcome(s) handled by the away session (1 routine, 0 escalated above)
+  the drain's BRANCH OUTCOMES section presents the visible outcomes: each task's captain outcomes on one line until you acknowledge them, visible routine notes once, past its limit as a count
+Cost: 1 supervision outcome(s) recorded (1 routine, 0 captain); 0 task(s) live at return.
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+catch-up wake: BRANCH OUTCOMES, ROUTINE (handled by the supervision session since your last drain; for your awareness, nothing to acknowledge):
+catch-up wake: [seq 1] landed: worker finished its tests
+fm-afk-return: catch-up clear; ordinary captain work may proceed
+exit=0
+
+######## words given, action recorded
+enter rc=0
+$ bin/fm-afk-return.sh begin
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.Wtrzjy/state/afk-contracts/1798676043.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+=== Return brief (away 2026-12-31T00:14:03Z -> 2026-12-31T00:14:12Z, 9s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+Your instructions:
+  your words at entry:
+    merge task landed PR when green
+  the away session acted on them:
+    - landed: per your away instructions: merged landed PR
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  1 outcome(s) handled by the away session (1 routine, 0 escalated above)
+  the drain's BRANCH OUTCOMES section presents the visible outcomes: each task's captain outcomes on one line until you acknowledge them, visible routine notes once, past its limit as a count
+Cost: 1 supervision outcome(s) recorded (1 routine, 0 captain); 0 task(s) live at return.
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+catch-up wake: BRANCH OUTCOMES, ROUTINE (handled by the supervision session since your last drain; for your awareness, nothing to acknowledge):
+catch-up wake: [seq 1] landed: per your away instructions: merged landed PR
+fm-afk-return: catch-up clear; ordinary captain work may proceed
+exit=0
+
+######## action recorded, store then corrupted, then repaired
+enter rc=0
+$ bin/fm-afk-return.sh begin
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.2bvarT/state/afk-contracts/1798676054.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+BRANCH OUTCOMES SKIPPED: the outcome store could not be read safely; repair it before relying on this section.
+=== Return brief (away 2026-12-31T00:14:14Z -> 2026-12-31T00:14:21Z, 7s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+  - outcome store unreadable, catch-up stays gated
+Your instructions:
+  your words at entry:
+    merge task landed PR when green
+  no record of an action under them was found; that does not prove none was taken.
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  0 outcome(s) handled by the away session (0 routine, 0 escalated above)
+  (no routine outcomes recorded in the store for this window)
+Cost: 0 supervision outcome(s) recorded (0 routine, 0 captain); 0 task(s) live at return.
+fm-afk-return: catch-up must finish before the captain request
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+catch-up lifecycle: durable wake drain failed; retry catch-up before ordinary work
+catch-up lifecycle: outcome store unreadable, catch-up stays gated
+fm-afk-return: handle each blocker now, or close it with resolved [key=...] and append a durable reclassification reason, then run bin/fm-afk-return.sh check
+exit=3
+--- operator removes the malformed line
+$ bin/fm-afk-return.sh check
+=== Return brief (away 2026-12-31T00:14:14Z -> 2026-12-31T00:14:28Z, 14s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+Your instructions:
+  your words at entry:
+    merge task landed PR when green
+  the away session acted on them:
+    - landed: per your away instructions: merged landed PR
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  1 outcome(s) handled by the away session (1 routine, 0 escalated above)
+  the drain's BRANCH OUTCOMES section presents the visible outcomes: each task's captain outcomes on one line until you acknowledge them, visible routine notes once, past its limit as a count
+Cost: 1 supervision outcome(s) recorded (1 routine, 0 captain); 0 task(s) live at return.
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+catch-up wake: BRANCH OUTCOMES, ROUTINE (handled by the supervision session since your last drain; for your awareness, nothing to acknowledge):
+catch-up wake: [seq 1] landed: per your away instructions: merged landed PR
+fm-afk-return: catch-up clear; ordinary captain work may proceed
+exit=0
+
+######## no words given
+enter rc=0
+$ bin/fm-afk-return.sh begin
+fm-afk-launch: away-posture record archived at /tmp/fm-lab.RYYtKa/state/afk-contracts/1798676070.afk-contract
+fm-afk-launch: away mode stopped; no daemon terminal was running, .afk cleared, and the posture record archived
+=== Return brief (away 2026-12-31T00:14:30Z -> 2026-12-31T00:14:38Z, 8s) ===
+Supervisor health:
+  - GAP: the watcher beat was 999999s old at return (grace 300s)
+Your instructions:
+  (no away instructions recorded)
+  no record of an action under them was found; that does not prove none was taken.
+Waiting on you:
+  (nothing)
+Tried and failed, or could not be fixed:
+  (nothing)
+Landed, cleanup due:
+  (nothing)
+Handled while away:
+  0 outcome(s) handled by the away session (0 routine, 0 escalated above)
+  (no routine outcomes recorded in the store for this window)
+Cost: 0 supervision outcome(s) recorded (0 routine, 0 captain); 0 task(s) live at return.
+catch-up health: GAP: the watcher beat was 999999s old at return (grace 300s)
+fm-afk-return: catch-up clear; ordinary captain work may proceed
+exit=0
+
