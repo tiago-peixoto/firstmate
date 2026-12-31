@@ -1,0 +1,86 @@
+actionable: task rel-01 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-01
+actionable: task rel-02 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-02
+actionable: task rel-03 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-03
+actionable: task rel-04 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-04
+actionable: task rel-05 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-05
+actionable: task rel-06 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-06
+actionable: task rel-07 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-07
+actionable: task rel-08 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-08
+actionable: task rel-09 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-09
+actionable: task rel-10 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-10
+actionable: task rel-11 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-11
+actionable: task rel-12 is held for the captain in this home but that did not reach the parent channel (rc=3)
+released: rel-12
+
+=== mate has 12 released answers, default published cap 10
+{
+  "n": 10,
+  "ids": [
+    "rel-12",
+    "rel-11",
+    "rel-10",
+    "rel-09",
+    "rel-08",
+    "rel-07",
+    "rel-06",
+    "rel-05",
+    "rel-04",
+    "rel-03"
+  ],
+  "answered_omission": [
+    {
+      "surface": "answered showing 10 of 12, ordered by task date, not release time",
+      "reveal": "raise FM_SNAPSHOT_SECONDMATE_LANDED_PER_HOME where the secondmate home publishes its summary"
+    }
+  ]
+}
+
+=== default view
+{
+  "n": 6,
+  "ids": [
+    "rel-12",
+    "rel-11",
+    "rel-10",
+    "rel-09",
+    "rel-08",
+    "rel-07"
+  ],
+  "answered_omission": [
+    {
+      "surface": "answered showing 6 of 12, ordered by task date, not release time",
+      "reveal": "--all-landed"
+    }
+  ]
+}
+
+=== advice followed: mate republishes with the bound lifted
+{
+  "n": 12,
+  "ids": [
+    "rel-12",
+    "rel-11",
+    "rel-10",
+    "rel-09",
+    "rel-08",
+    "rel-07",
+    "rel-06",
+    "rel-05",
+    "rel-04",
+    "rel-03",
+    "rel-02",
+    "rel-01"
+  ],
+  "answered_omission": []
+}

@@ -1,0 +1,457 @@
+
+=== 1 opt-in absent: answer recorded, output has no answered rows
+closed: old
+answers: closed=1 skipped=0
+false
+
+=== 2 words recorded (answer words differ from the option text)
+closed: autosync
+answers: closed=1 skipped=0
+actionable: task mooring is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mooring is held for the captain in this home but that did not reach the parent channel (rc=3)
+closed: mooring
+answers: closed=1 skipped=0
+
+=== 2b bare letter is refused by intake, no words invented
+fm-captain-hold: decision file contains only option B; include the displayed option words
+exit=1
+schema: fm-bearings.v1
+home: tmp/fm-lab.khq2Zu
+generated: "2026-12-31T05:16:50Z"
+prs: "not_requested (run: /bearings include PRs)"
+contributions: 
+  scope: owned contributions per home
+  known: 0
+  checked: 0
+  counts: 
+    captain: 0
+    fleet: 0
+    maintainer: 0
+    nobody: 0
+  complete: true
+  proven_clear: true
+  unmeasured_homes: 0
+  unreadable_records: 0
+  unmeasured: 0
+  stale_verdicts: 0
+  missing_verdicts: 0
+  captain_omitted: 0
+  captain: []
+in_flight: []
+secondmates[1]{id,state,doing,provenance,freshness,age_seconds,contradiction,reason}:
+  harbor,no_active_work,No active child work,structured-home,fresh,0,false,"-"
+secondmate_reconcile[1]{id,spawn_gen,host,kind,ids}:
+  harbor,null,null,null,"[]"
+decisions_open[2]{id,key,verb,summary,question,owner}:
+  bare,bare,captain-hold,"Bare letter: A: Off until checks pass. B: On now.","Bare letter: A: Off until checks pass. B: On now.",(main)
+  openq,openq,captain-hold,"Still open: A: Wait. B: Go.","Still open: A: Wait. B: Go.",(main)
+landed: []
+gates: []
+reports: []
+recorded_prs: []
+answered[2]{id,what,answer,owner}:
+  autosync,Auto-sync at startup?,"On now, but only on the staging host until Friday",(main)
+  mooring,Which mooring plan?,"North pier, after the tide gate is repaired",harbor
+omitted[7]{surface,reveal}:
+  backlog item bodies,"--fields bodies"
+  task paths,"--fields paths"
+  watch/steer actions,"--fields actions"
+  healthy endpoint detail,"--fields endpoints"
+  full gate title and reason text,"--fields gate-text"
+  full scout-report inventory,"--all-reports"
+  live PR discovery + checks,"--include-prs"
+{
+  "decisions_open": [
+    "bare",
+    "openq"
+  ],
+  "answered": [
+    {
+      "id": "autosync",
+      "what": "Auto-sync at startup?",
+      "answer": "On now, but only on the staging host until Friday",
+      "owner": "(main)"
+    },
+    {
+      "id": "mooring",
+      "what": "Which mooring plan?",
+      "answer": "North pier, after the tide gate is repaired",
+      "owner": "harbor"
+    }
+  ],
+  "landed": [],
+  "gates": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 3 released work: answer listed and work still queued, then re-held
+released: ship-it
+{
+  "decisions_open": [
+    "bare",
+    "openq"
+  ],
+  "answered": [
+    {
+      "id": "autosync",
+      "what": "Auto-sync at startup?",
+      "answer": "On now, but only on the staging host until Friday",
+      "owner": "(main)"
+    },
+    {
+      "id": "mooring",
+      "what": "Which mooring plan?",
+      "answer": "North pier, after the tide gate is repaired",
+      "owner": "harbor"
+    },
+    {
+      "id": "ship-it",
+      "what": "Ship the pump",
+      "answer": "B / Go, behind the pump flag.",
+      "owner": "(main)"
+    }
+  ],
+  "landed": [],
+  "gates": [
+    "ship-it"
+  ],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 3b re-held: earlier answer must vanish
+{
+  "decisions_open": [
+    "ship-it",
+    "bare",
+    "openq"
+  ],
+  "answered": [
+    {
+      "id": "autosync",
+      "what": "Auto-sync at startup?",
+      "answer": "On now, but only on the staging host until Friday",
+      "owner": "(main)"
+    },
+    {
+      "id": "mooring",
+      "what": "Which mooring plan?",
+      "answer": "North pier, after the tide gate is repaired",
+      "owner": "harbor"
+    }
+  ],
+  "landed": [],
+  "gates": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 4 adversarial quoted fields
+answered: quoted
+answered: nofield
+released: quoted-rel
+answered: shell
+answered: twice
+schema: fm-bearings.v1
+home: tmp/fm-lab.mvUoYR
+generated: "2026-12-31T05:17:13Z"
+prs: "not_requested (run: /bearings include PRs)"
+contributions: 
+  scope: owned contributions per home
+  known: 0
+  checked: 0
+  counts: 
+    captain: 0
+    fleet: 0
+    maintainer: 0
+    nobody: 0
+  complete: true
+  proven_clear: true
+  unmeasured_homes: 0
+  unreadable_records: 0
+  unmeasured: 0
+  stale_verdicts: 0
+  missing_verdicts: 0
+  captain_omitted: 0
+  captain: []
+in_flight: []
+secondmates: []
+secondmate_reconcile: []
+decisions_open: []
+landed: []
+gates[1]{id,title,blocked_by,reason,owner,filed}:
+  quoted-rel,Case quoted-rel,"-","-",(main),2026-12-31
+reports: []
+recorded_prs: []
+answered[4]{id,what,answer,owner}:
+  twice,Case twice,First words,(main)
+  shell,Case shell,"Use $(id) \"quotes\", commas, 100% & <b>é</b>; C:\\dir",(main)
+  quoted-rel,Case quoted-rel,B / Go.,(main)
+  quoted,Case quoted,B / Go.,(main)
+omitted[7]{surface,reveal}:
+  backlog item bodies,"--fields bodies"
+  task paths,"--fields paths"
+  watch/steer actions,"--fields actions"
+  healthy endpoint detail,"--fields endpoints"
+  full gate title and reason text,"--fields gate-text"
+  full scout-report inventory,"--all-reports"
+  live PR discovery + checks,"--include-prs"
+[
+  {
+    "id": "twice",
+    "what": "Case twice",
+    "answer": "First words",
+    "owner": "(main)"
+  },
+  {
+    "id": "shell",
+    "what": "Case shell",
+    "answer": "Use $(id) \"quotes\", commas, 100% & <b>é</b>; C:\\dir",
+    "owner": "(main)"
+  },
+  {
+    "id": "quoted-rel",
+    "what": "Case quoted-rel",
+    "answer": "B / Go.",
+    "owner": "(main)"
+  },
+  {
+    "id": "quoted",
+    "what": "Case quoted",
+    "answer": "B / Go.",
+    "owner": "(main)"
+  }
+]
+
+=== 4b reconciled call after hold must not claim an answer
+
+=== 5 bounding: 9 main + 12 mate
+actionable: task mate-01 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-01 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-02 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-02 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-03 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-03 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-04 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-04 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-05 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-05 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-06 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-06 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-07 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-07 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-08 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-08 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-09 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-09 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-10 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-10 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-11 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-11 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-12 is held for the captain in this home but that did not reach the parent channel (rc=3)
+actionable: task mate-12 is held for the captain in this home but that did not reach the parent channel (rc=3)
+{
+  "n": 6,
+  "owners": [
+    "(main)",
+    "harbor",
+    "(main)",
+    "harbor",
+    "(main)",
+    "harbor"
+  ],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "answered showing 6 of 19, ordered by task date, not release time",
+      "reveal": "--all-landed"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 5b --all-landed, mate summary capped at default 10
+{
+  "n": 19,
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 5c advice followed: republished uncapped
+{
+  "n": 19,
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+
+=== 6 flag removed hides words
+[
+  "harbor"
+]

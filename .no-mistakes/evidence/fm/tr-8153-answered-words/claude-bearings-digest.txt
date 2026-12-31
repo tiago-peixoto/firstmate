@@ -1,0 +1,29 @@
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 with medium effort · Claude Ultra
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/42fe67ed39fa/01MB56VQY9568D7F2F4HZ2EBG7
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+❯ /bearings
+● Bash(echo "FM_HOME=$FM_HOME"; ls -d data state config 2>&1; snapshot=$(bin/fm-bearings-snapshot.sh --json); echo "rc=$?"; printf '%s\n' "$snapshot"
+      | head -c 60000)
+  ⎿  FM_HOME=/tmp/fm-lab.8JRgQL
+     ls: cannot access 'data': No such file or directory
+     ls: cannot access 'state': No such file or directory
+     … +89 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+● Captain's Call
+  - Nothing needs your action right now, captain.
+  Recently Landed
+  - No completed work is in the current baseline. These two calls have recorded answers:
+  - Answered call, "Auto-sync at startup?": "On now, but only on the staging host until Friday".
+  - Answered call, "Ship the pump": "B / Go, behind the pump flag." The work itself is still queued.
+  Underway
+  - Nothing is underway.
+  Charted Next
+  - "Ship the pump" was filed 2026-12-05. It has no recorded blocker or date, so it can be started. This snapshot did not check live PRs, and it read
+    the temporary home /tmp/fm-lab.8JRgQL, so it may not show your real fleet.
+✻ Churned for 7s · done 6:21 AM
+● ultra  $0.48  last $0.48  8s                                                                                      Review  Audit  Board  Details [-]
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ start ship the pump behind the pump flag
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
