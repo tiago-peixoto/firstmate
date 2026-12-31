@@ -1,0 +1,26 @@
+$ bin/fm-check-register.sh nightly
+registered: state/nightly.check.sh
+[shell exit status: 0]
+$ bin/fm-check-register.sh nightly --bogus
+error: invalid custom check registration
+[shell exit status: 2]
+$ bin/fm-check-register.sh --run-once nightly
+error: invalid custom check registration
+[shell exit status: 2]
+$ bin/fm-check-register.sh ../nightly --run-once
+error: invalid custom check registration
+[shell exit status: 2]
+$ bin/fm-check-register.sh missing --run-once
+error: custom check is unavailable
+[shell exit status: 1]
+$ bin/fm-check-register.sh nightly --run-once
+registered: state/nightly.check.sh
+fm_exec_timed: usage: fm_exec_timed <positive-seconds> <positive-grace-seconds> <command> [args...]
+error: check not run
+[shell exit status: 1]
+$ bin/fm-check-register.sh nightly --run-once
+error: custom check is unavailable
+[shell exit status: 1]
+check never ran
+nightly.check-trust
+nightly.check.sh

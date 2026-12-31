@@ -1,0 +1,17 @@
+$ bin/fm-check-register.sh edited --run-once
+registered: state/edited.check.sh
+original bytes finished
+
+exit code: 0
+[shell exit status: 0]
+--- file now changed, watcher must refuse it
+$ bin/fm-watch-checkpoint.sh --seconds 8
+check: rejected untrusted state checks: <lab>/d/state/edited.check.sh
+[shell exit status: 0]
+--- run-once again re-registers the new bytes
+$ bin/fm-check-register.sh edited --run-once
+registered: state/edited.check.sh
+swapped-bytes
+
+exit code: 0
+[shell exit status: 0]

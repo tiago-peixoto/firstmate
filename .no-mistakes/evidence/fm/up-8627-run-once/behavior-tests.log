@@ -1,0 +1,12 @@
+ok - run-once shows the check's output and exit code from the trusted snapshot
+ok - run-once stops a check at FM_CHECK_TIMEOUT
+ok - run-once ends the check's children, and nothing else, on every timeout backend
+ok - run-once reports 143 for a check that exits 143 or is stopped before the bound
+ok - run-once does not report success when the check kills its runner
+ok - run-once refuses to run a check whose process group it cannot prove
+ok - run-once tells a check that never started from one that exits 125 or 127
+ok - refused arguments, unsafe checks and plain registration never run the check
+ok - empty id or missing state dir refuses loudly and never rms a stray path
+ok - an empty state override retires the check from the home state, like register
+ok - happy path removes only the named check.sh and check-trust
+ok - hard-linked or symlinked artifacts are refused and left in place

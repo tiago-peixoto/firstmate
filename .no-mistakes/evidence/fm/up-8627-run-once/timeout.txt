@@ -1,0 +1,12 @@
+$ bin/fm-check-register.sh slow --run-once
+registered: state/slow.check.sh
+before the cut
+Terminated                 bash "$1" 3>&- 4>&-
+_: line 7: 2899141 Killed                     bash -c "$1" _ "$2"
+
+exit code: 124
+[shell exit status: 124]
+elapsed ms: 2659
+background child: gone
+slow.check-trust
+slow.check.sh

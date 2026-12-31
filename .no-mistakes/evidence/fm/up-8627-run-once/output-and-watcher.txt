@@ -1,0 +1,17 @@
+$ bin/fm-check-register.sh nightly --run-once
+registered: state/nightly.check.sh
+backup is 3 days old
+running from <lab>/a/state/.fm-custom-check.m92UIV
+diagnostic on stderr
+
+exit code: 3
+[shell exit status: 3]
+times run: 1
+state after:
+nightly.check-trust
+nightly.check.sh
+--- same check through the real watcher
+$ bin/fm-watch-checkpoint.sh --seconds 8
+check: <lab>/a/state/nightly.check.sh: backup is 3 days old running from <lab>/a/state/.fm-custom-check.esthv4
+[shell exit status: 0]
+times run: 2
