@@ -1,0 +1,128 @@
+=== S1 default home: second hold accepted
+$ fm-captain-hold.sh hold d1 --title Call, d1 --reason captain must decide --repo sample --origin rev-d
+d1
+[exit 0]
+$ fm-captain-hold.sh hold d2 --title Call, d2 --reason captain must decide --repo sample --origin rev-d
+d2
+[exit 0]
+
+=== S2 opted in: second refused, named, nothing written
+$ fm-captain-hold.sh hold call-a --title Call, call-a --reason captain must decide --repo sample --origin review-x
+call-a
+[exit 0]
+c9d5ee7329d8cf38d6d3093f8bd3f719b02071544398ec09345a0c1113e0c1d7  /tmp/fm-lab.Hkl7sM/data/backlog.md
+$ fm-captain-hold.sh hold call-b --title Call, call-b --reason captain must decide --repo sample --origin review-x
+fm-captain-hold: origin review-x already has open captain hold call-a; re-hold call-a, or pass --origin review-x --separate-gate if call-b is a separate gate
+[exit 1]
+c9d5ee7329d8cf38d6d3093f8bd3f719b02071544398ec09345a0c1113e0c1d7  /tmp/fm-lab.Hkl7sM/data/backlog.md
+
+=== S3 re-hold the same task
+$ fm-captain-hold.sh hold call-a --title Call, call-a --reason captain must decide --repo sample --origin review-x
+call-a
+[exit 0]
+$ fm-captain-hold.sh hold call-a --reason reworded (still)
+call-a
+[exit 0]
+$ fm-captain-hold.sh hold call-a --reason later --until 2999-01-01
+call-a
+[exit 0]
+--- deferred still blocks
+$ fm-captain-hold.sh hold call-b --title Call, call-b --reason captain must decide --repo sample --origin review-x
+fm-captain-hold: origin review-x already has open captain hold call-a; re-hold call-a, or pass --origin review-x --separate-gate if call-b is a separate gate
+[exit 1]
+
+=== S4 separate gate recorded + re-holdable, survives release
+$ fm-captain-hold.sh hold call-b --title Call, call-b --reason captain must decide --repo sample --origin review-x --separate-gate
+call-b
+[exit 0]
+$ show call-b
+task:
+  id: call-b
+  title: "Call, call-b"
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: "fm-hold-v1:Y2FwdGFpbiBtdXN0IGRlY2lkZQ=="
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: sample
+  priority: "-"
+  created: 2026-12-31
+  closed: "-"
+  deps: none
+  links: none
+  body: "Captain hold set: 2026-12-31T01:21:10Z\nCaptain hold origin: review-x\nCaptain hold separate gate: yes\n\nOrigin: review-x"
+$ fm-captain-hold.sh hold call-b --title Call, call-b --reason captain must decide --repo sample --origin review-x
+call-b
+[exit 0]
+$ fm-captain-hold.sh answer call-b --decision-file /tmp/fm-lab.Hkl7sM/ans --release
+released: call-b
+[exit 0]
+$ fm-captain-hold.sh hold call-b --reason ask again
+call-b
+[exit 0]
+$ show call-b
+task:
+  id: call-b
+  title: "Call, call-b"
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: "fm-hold-v1:YXNrIGFnYWlu"
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: sample
+  priority: "-"
+  created: 2026-12-31
+  closed: "-"
+  deps: none
+  links: none
+  body: "Captain hold set: 2026-12-31T01:21:21Z\n\nResolution recorded by fm-captain-hold.\nDecision digest: 46438371960f0974b3c15f54488a09d835f9c48094ef97ad65355a1765ae921f\nResolution mode: released\n\nCaptain decision:\nNot yet.\n\nCaptain hold origin: review-x\nCaptain hold separate gate: yes\n\nOrigin: review-x"
+$ fm-captain-hold.sh hold call-c --title Call, call-c --reason captain must decide --repo sample --origin review-x
+fm-captain-hold: origin review-x already has open captain hold call-a; re-hold call-a, or pass --origin review-x --separate-gate if call-c is a separate gate
+[exit 1]
+--- flag without origin
+$ fm-captain-hold.sh hold call-z --title Call, call-z --reason captain must decide --repo sample --separate-gate
+fm-captain-hold: --separate-gate needs --origin
+[exit 1]
+--- move gate to another held origin
+$ fm-captain-hold.sh hold w --title Call, w --reason captain must decide --repo sample --origin review-w
+w
+[exit 0]
+$ fm-captain-hold.sh hold call-b --title Call, call-b --reason captain must decide --repo sample --origin review-w
+fm-captain-hold: origin review-w already has open captain hold w; re-hold w, or pass --origin review-w --separate-gate if call-b is a separate gate
+[exit 1]
+
+=== S5 answering frees origin
+$ fm-captain-hold.sh answer call-a --decision-file /tmp/fm-lab.Hkl7sM/ans
+answered: call-a
+[exit 0]
+$ fm-captain-hold.sh answer call-b --decision-file /tmp/fm-lab.Hkl7sM/ans
+fm-captain-hold: task call-b records this answer as a release; retry with --release
+[exit 1]
+$ fm-captain-hold.sh hold call-c --title Call, call-c --reason captain must decide --repo sample --origin review-x
+fm-captain-hold: origin review-x already has open captain hold call-b; re-hold call-b, or pass --origin review-x --separate-gate if call-c is a separate gate
+[exit 1]
+
+=== S6 different / similar origins, no origin
+$ fm-captain-hold.sh hold p1 --title Call, p1 --reason captain must decide --repo sample --origin review-x2
+p1
+[exit 0]
+$ fm-captain-hold.sh hold p2 --title Call, p2 --reason captain must decide --repo sample --origin review
+p2
+[exit 0]
+$ fm-captain-hold.sh hold p3 --title Call, p3 --reason captain must decide --repo sample
+p3
+[exit 0]
+
+=== S7 existing duplicates (d1,d2) can be re-held after opt-in; third refused
+$ fm-captain-hold.sh hold d2 --title Call, d2 --reason captain must decide --repo sample --origin rev-d
+d2
+[exit 0]
+$ fm-captain-hold.sh hold d3 --title Call, d3 --reason captain must decide --repo sample --origin rev-d
+fm-captain-hold: origin rev-d already has open captain hold d1; re-hold d1, or pass --origin rev-d --separate-gate if d3 is a separate gate
+[exit 1]

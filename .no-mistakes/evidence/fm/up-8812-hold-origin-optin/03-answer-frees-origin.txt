@@ -1,0 +1,9 @@
+=== S5 re-driven with new answer words: answering every open hold frees the origin
+$ fm-captain-hold.sh answer call-b --decision-file /tmp/fm-lab.Hkl7sM/ans2
+answered: call-b
+[exit 0]
+$ fm-captain-hold.sh hold call-c --title Call c --reason captain must decide --repo sample --origin review-x
+call-c
+[exit 0]
+$ fm-captain-hold.sh open call-c
+[exit 0]

@@ -1,0 +1,30 @@
+=== S8 open hold beyond a large backlog is still found
+$ fm-captain-hold.sh hold zz-last --title Call, zz-last --reason captain must decide --repo sample --origin review-big
+zz-last
+[exit 0]
+$ fm-captain-hold.sh hold zz-2 --title Call, zz-2 --reason captain must decide --repo sample --origin review-big
+fm-captain-hold: origin review-big already has open captain hold zz-last; re-hold zz-last, or pass --origin review-big --separate-gate if zz-2 is a separate gate
+[exit 1]
+
+=== S9 five concurrent holds for one origin
+$ fm-captain-hold.sh hold race-1 --title Call, race-1 --reason captain must decide --repo sample --origin review-race
+fm-captain-hold: origin review-race already has open captain hold race-4; re-hold race-4, or pass --origin review-race --separate-gate if race-1 is a separate gate
+[exit 1]
+$ fm-captain-hold.sh hold race-2 --title Call, race-2 --reason captain must decide --repo sample --origin review-race
+fm-captain-hold: origin review-race already has open captain hold race-4; re-hold race-4, or pass --origin review-race --separate-gate if race-2 is a separate gate
+[exit 1]
+$ fm-captain-hold.sh hold race-3 --title Call, race-3 --reason captain must decide --repo sample --origin review-race
+fm-captain-hold: origin review-race already has open captain hold race-4; re-hold race-4, or pass --origin review-race --separate-gate if race-3 is a separate gate
+[exit 1]
+$ fm-captain-hold.sh hold race-4 --title Call, race-4 --reason captain must decide --repo sample --origin review-race
+race-4
+[exit 0]
+$ fm-captain-hold.sh hold race-5 --title Call, race-5 --reason captain must decide --repo sample --origin review-race
+fm-captain-hold: origin review-race already has open captain hold race-4; re-hold race-4, or pass --origin review-race --separate-gate if race-5 is a separate gate
+[exit 1]
+accepted: 1
+
+=== S10 remove opt-in restores default
+$ fm-captain-hold.sh hold zz-2 --title Call, zz-2 --reason captain must decide --repo sample --origin review-big
+zz-2
+[exit 0]
