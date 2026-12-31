@@ -1,0 +1,4 @@
+ok - T13 a dead restart worker cannot hang the parent
+# all fm-secondmate-restart tests passed
+ok - T12 relaunch waits do not block fleet persistence polling
+# all fm-secondmate-restart tests passed

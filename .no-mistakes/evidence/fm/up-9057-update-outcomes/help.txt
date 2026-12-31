@@ -1,0 +1,4 @@
+Exit status: 0 every named mate restarted; 3 at least one was nudged or left
+unreached and every mate was still accounted for; 4 the update run still has a
+covered mate with no recorded outcome, whatever happened to the named ones;
+1 the input itself is unusable; 2 invalid use.

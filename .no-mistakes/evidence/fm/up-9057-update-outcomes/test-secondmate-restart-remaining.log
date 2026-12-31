@@ -1,0 +1,16 @@
+ok - T14 a result published during reaping is honored
+# all fm-secondmate-restart tests passed
+exit 0
+ok - T15 an already-current live mate is named by the update pass and genuinely restarted
+# all fm-secondmate-restart tests passed
+exit 0
+ok - T16 an already-current mate with an unprovable runtime keeps the honest nudge path
+# all fm-secondmate-restart tests passed
+exit 0
+ok - T17 a T3 mate is routed to the re-read message by both passes, never restarted
+# all fm-secondmate-restart tests passed
+exit 0
+ok - T18 an update is unfinished until each covered mate has exactly one outcome
+ok - T19 an update killed before it finished still names the mates it owes
+# all fm-secondmate-restart tests passed
+exit 0

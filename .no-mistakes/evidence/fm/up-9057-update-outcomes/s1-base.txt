@@ -1,0 +1,12 @@
+### BASE 76a8cb17: update with two live real-Claude mates, no restart pass
+firstmate: updated 31bd1b7c..8929897c
+no watches registered
+secondmate lab761b746af971-mate: updated 31bd1b7c..8929897c
+no watches registered
+secondmate lab761b746af971-mate2: updated 31bd1b7c..8929897c
+no watches registered
+reread-firstmate: no
+restart-secondmates: fm-lab761b746af971-mate fm-lab761b746af971-mate2
+nudge-secondmates: none
+exit=0
+ls: cannot access '/tmp/fmlab-9057t/home/state/.update-runs': No such file or directory

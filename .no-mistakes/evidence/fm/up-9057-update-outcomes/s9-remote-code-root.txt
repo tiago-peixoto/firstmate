@@ -1,0 +1,7 @@
+### host-local leg of a remote mate update; the code root has its own live mate still owed an outcome
+synced: a2b902ef6403df2436cedc214a9b0946219fb6ff instr=
+exit=0
+code root: a2b902e  remote home: a2b902e
+update-run: 20261231T052235Z.lRViHd
+update: unfinished, no outcome recorded for: rootmate
+code root --status exit=4

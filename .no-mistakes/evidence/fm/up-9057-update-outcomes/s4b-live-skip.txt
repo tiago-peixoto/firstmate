@@ -1,0 +1,19 @@
+### live mate with a local edit is skipped; the other waits
+/bin/bash: line 6: bump: command not found
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+firstmate: already current
+secondmate lab761b746af971-mate: skipped: dirty working tree
+secondmate lab761b746af971-mate2: already current
+reread-firstmate: no
+restart-secondmates: fm-lab761b746af971-mate2
+nudge-secondmates: none
+update: unfinished, no outcome recorded for: lab761b746af971-mate2
+update-run: 20261231T051332Z.c3ZVXY
+skipped: lab761b746af971-mate: dirty working tree
+update: unfinished, no outcome recorded for: lab761b746af971-mate2
+exit=4
+--- a later restart outcome may not overwrite the skip
+update-run: 20261231T051332Z.c3ZVXY
+skipped: lab761b746af971-mate: dirty working tree
+update: unfinished, no outcome recorded for: lab761b746af971-mate2
+exit=4

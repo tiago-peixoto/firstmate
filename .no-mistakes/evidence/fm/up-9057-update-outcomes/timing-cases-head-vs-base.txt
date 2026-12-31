@@ -1,0 +1,24 @@
+[head slow #1 load 11.42]
+not ok - the slow first relaunch blocked lifecycle progress for the second mate
+exit 1
+[base slow #1 load 11.42]
+not ok - the slow first relaunch blocked lifecycle progress for the second mate
+exit 1
+[head nores #1 load 12.90]
+not ok - restart result directory never appeared
+exit 1
+[base nores #1 load 12.90]
+not ok - restart result directory never appeared
+exit 1
+[head slow #2 load 12.83]
+not ok - the slow first relaunch blocked lifecycle progress for the second mate
+exit 1
+[base slow #2 load 12.83]
+not ok - the slow first relaunch blocked lifecycle progress for the second mate
+exit 1
+[head nores #2 load 13.61]
+not ok - restart result directory never appeared
+exit 1
+[base nores #2 load 13.61]
+not ok - restart result directory never appeared
+exit 1

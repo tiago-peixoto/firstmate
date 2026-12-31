@@ -1,0 +1,16 @@
+### live mate whose recorded runtime cannot prove a restart (mate 2 record names an unsupported harness)
+firstmate: already current
+secondmate lab761b746af971-mate: already current
+secondmate lab761b746af971-mate2: already current
+reread-firstmate: no
+restart-secondmates: fm-lab761b746af971-mate
+nudge-secondmates: fm-lab761b746af971-mate2
+update: unfinished, no outcome recorded for: lab761b746af971-mate lab761b746af971-mate2
+nudged: lab761b746af971-mate2: its worker runtime 'unverified-lab' has no verified restart mechanics for a second mate
+summary: 0 of 1 restarted, 1 nudged, 0 unreached
+update: unfinished, no outcome recorded for: lab761b746af971-mate
+restart exit=4
+update-run: 20261231T051541Z.K4zcbk
+nudged: lab761b746af971-mate2: its worker runtime 'unverified-lab' has no verified restart mechanics for a second mate
+update: unfinished, no outcome recorded for: lab761b746af971-mate
+status exit=4

@@ -1,0 +1,6 @@
+### update SIGKILLed after its record opens
+/bin/bash: line 11: bump: command not found
+output before kill: [WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.]
+update-run: 20261231T051334Z.56I5fr
+update: unfinished, no outcome recorded for: lab761b746af971-mate lab761b746af971-mate2
+exit=4

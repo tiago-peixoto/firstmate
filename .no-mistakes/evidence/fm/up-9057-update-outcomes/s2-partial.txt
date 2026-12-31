@@ -1,0 +1,10 @@
+### restart pass for ONE of the two mates (real Claude answers the persist request)
+restarted: lab761b746af971-mate (claude)
+summary: 1 of 1 restarted, 0 nudged, 0 unreached
+update: unfinished, no outcome recorded for: lab761b746af971-mate2
+exit=4
+--- --status
+update-run: 20261231T051222Z.abYWBN
+restarted: lab761b746af971-mate (claude)
+update: unfinished, no outcome recorded for: lab761b746af971-mate2
+exit=4

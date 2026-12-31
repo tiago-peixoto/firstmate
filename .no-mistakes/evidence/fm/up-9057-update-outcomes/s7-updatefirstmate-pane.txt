@@ -1,0 +1,22 @@
+  ⎿  1798693979      3       signal  lab761b746af971-mate.status     signal: /tmp/fmlab-9057t/home/state/lab761b746af971-mate.status
+     WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 578417.1798693978.NIzvwZ
+     wake annotation: latest wake-EVENT observed at drain, not current state: lab761b746af971-mate.status: done [corr=86e8e2d399be2f33] [at=1798694066]: open-record persistence complete: this session held no open wo
+     … +53 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+● Skill(captain-hold-lifecycle)
+  ⎿  Loaded skill
+● Bash(bin/fm-wake-drain.sh --ack-through 3 --recovery-generation 578417.1798693978.NIzvwZ; sleep 25; for m in mate mate2; do echo "== $m"; FM_HOME=$PWD bin/fm-peek.sh…)
+  ⎿  == mate
+     export FM_HOME='/tmp/fmlab-9057t/mate'
+     firstmate@firstmate-hz:/tmp/fmlab-9057t/mate$ export FM_HOME='/tmp/fmlab-9057t/mate'
+     … +50 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+● Captain, firstmate and both second mates are now on the latest, and both second mates restarted cleanly and are idle. My own operating instructions didn't change in this update.
+  There's still an open item asking you to answer a folder permission prompt on the first second mate. It looks out of date: that mate has since reported completing the instruction the prompt was blocking, and its screen
+  shows no prompt after the restart. You shouldn't need to attach to it.
+  Do you want me to close the open item about the first second mate's folder permission prompt as no longer needed?
+✻ Sautéed for 1m 22s · done 6:15 AM
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

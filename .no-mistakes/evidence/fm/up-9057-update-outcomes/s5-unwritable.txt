@@ -1,0 +1,14 @@
+### record path is unwritable (state/.update-runs is a file)
+before: 8929897c  origin: c0c2141d
+mkdir: Already exists
+error: cannot write this update's outcome record under /tmp/fmlab-9057t/b/state/.update-runs; nothing was updated
+exit=1
+after:  8929897c
+--- read-only state directory
+mkdir: Permission denied
+error: cannot write this update's outcome record under /tmp/fmlab-9057t/b/state/.update-runs; nothing was updated
+exit=1
+after:  8929897c
+### --status with no recorded run
+update: no recorded run
+exit=1

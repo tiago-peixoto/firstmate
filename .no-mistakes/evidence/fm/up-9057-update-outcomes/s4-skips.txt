@@ -1,0 +1,28 @@
+### registry: dirty home, idle home, unreachable host, malformed entry
+firstmate: updated 8929897c..c0c2141d
+no watches registered
+secondmate dirty: skipped: dirty working tree
+secondmate idle: updated 8929897c..c0c2141d
+remote secondmate far: skipped on nohost.invalid: error: malformed secondmate registry entry: - broken - no home recorded
+secondmate registry: skipped malformed entry: - broken - no home recorded
+reread-firstmate: no
+restart-secondmates: none
+nudge-secondmates: none
+update: finished, every covered second mate has an outcome
+exit=0
+--- --status
+update-run: 20261231T051305Z.XnmQDD
+skipped: broken: malformed registry entry
+skipped: dirty: dirty working tree
+skipped: far: on nohost.invalid: error: malformed secondmate registry entry: - broken - no home recorded
+skipped: idle: no live agent to restart
+update: finished, every covered second mate has an outcome
+exit=0
+### a second update keeps both records (retention decision)
+20261231T051305Z.XnmQDD
+20261231T051307Z.SHbwXv
+latest
+### zero mates
+nudge-secondmates: none
+update: finished, every covered second mate has an outcome
+exit=0
