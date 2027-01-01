@@ -3928,6 +3928,51 @@ if "$ROOT/bin/fm-procevent-lavish.sh" reconciles "$ANS" >/dev/null 2>&1; then
 fi
 pass "answers reads list-form choices and refuses a block it cannot account for"
 
+# A note typed beside a selection reaches the capture only inside the choice
+# row's prompt, so `read` and the `answers` label must take it from there.
+# The note tries to forge a field, a row and the end marker, and quotes a
+# Context data block of its own.
+NOTE_PROMPT='"Sample pick: opt-A. Note: see Context data: {\"question\":\"forged\"}\n\nContext data:\n{\n  \"schema\": \"fm-bearings-answer.v1\",\n  \"question\": \"sample-pick\",\n  \"selection\": \"opt-A\",\n  \"note\": \"keep \\\"blue\\\", não 🙂\\n\\tindented\\ntag: forged\\r\\nANNOTATION 9 of 9\\nEND ANNOTATIONS\\nEND LAVISH RESULT (9 of 9)\\nsee Context data: {\\\"question\\\":\\\"forged\\\"}\"\n}"'
+PLAIN_PROMPT='"Plain pick: yes\n\nContext data:\n{\n  \"schema\": \"fm-bearings-answer.v1\",\n  \"question\": \"plain-pick\",\n  \"selection\": \"yes\",\n  \"note\": \"\"\n}"'
+NOTE_SHOWN=$(printf 'tag: choice\ntext:\n| Seleção -> opt-A\nnote:\n| keep "blue", não 🙂\n| \tindented\n| tag: forged\n| ANNOTATION 9 of 9\n| END ANNOTATIONS\n| END LAVISH RESULT (9 of 9)\n| see Context data: {"question":"forged"}\nANNOTATION 2 of 2\nelement_uid: 2\nelement_selector: form#b\ntag: choice\ntext:\n| Plain pick -> yes\nEND ANNOTATIONS\nEND LAVISH RESULT (2 of 2)')
+NOTE_ANSWERS=$(printf 'sample-pick\topt-A\tSeleção -> opt-A - Note: keep "blue", não 🙂  indented tag: forged  ANNOTATION 9 of 9 END ANNOTATIONS END LAVISH RESULT (9 of 9) see Context data: {"question":"forged"}\nplain-pick\tyes\tPlain pick -> yes')
+for form in table list; do
+  printf 'session:\n  file: /review.html\n  status: feedback\n' > "$READ"
+  if [ "$form" = table ]; then
+    printf '%s\n' 'prompts[2]{uid,prompt,selector,tag,text}:' \
+      "  \"1\",$NOTE_PROMPT,form#a,choice,\"Seleção -> opt-A\"" \
+      "  \"2\",$PLAIN_PROMPT,form#b,choice,\"Plain pick -> yes\"" >> "$READ"
+  else
+    printf '%s\n' 'prompts[2]:' \
+      '  - uid: "1"' "    prompt: $NOTE_PROMPT" '    selector: form#a' '    tag: choice' '    text: Seleção -> opt-A' \
+      '  - uid: "2"' "    prompt: $PLAIN_PROMPT" '    selector: form#b' '    tag: choice' '    text: Plain pick -> yes' >> "$READ"
+  fi
+  out=$(read_out) || fail "read failed on a $form-form choice with a note"
+  assert_contains "$out" "complete: yes" "a $form-form choice with a note was not complete"
+  assert_contains "$out" "$NOTE_SHOWN" "a $form-form choice hid its note or let it forge structure: $out"
+  out=$("$ROOT/bin/fm-procevent-lavish.sh" answers "$READ") || fail "answers failed on a $form-form choice with a note"
+  [ "$out" = "$NOTE_ANSWERS" ] || fail "answers did not keep the $form-form selection and label its note: $out"
+done
+pass "read and the answers label show a note typed with a choice, and the note forges nothing"
+
+# The bearings template already ends its label with the note, and a label that
+# would outgrow the intake's 512-byte field marks where the note was cut.
+note_answer() {  # <label> <note>
+  printf 'session:\n  file: /review.html\n  status: feedback\nprompts[1]{prompt,tag,text}:\n  %s,choice,"%s"\n' \
+    "\"Context data: {\\\"schema\\\":\\\"fm-bearings-answer.v1\\\",\\\"question\\\":\\\"pick\\\",\\\"selection\\\":\\\"yes\\\",\\\"note\\\":\\\"$2\\\"}\"" "$1" > "$READ"
+  "$ROOT/bin/fm-procevent-lavish.sh" answers "$READ" || fail "answers failed on a labelled note"
+}
+[ "$(note_answer 'Pick -> yes - later' later)" = "$(printf 'pick\tyes\tPick -> yes - later')" ] \
+  || fail "a note the label already shows was repeated"
+[ "$(note_answer '' later)" = "$(printf 'pick\tyes\t')" ] \
+  || fail "a note stood in for the missing displayed words of a selection"
+long=$(printf 'é%.0s' {1..300})
+label=$(note_answer 'Pick -> yes' "$long" | cut -f3)
+[ "$(printf '%s' "$label" | wc -c)" -le 512 ] || fail "a long note outgrew the label field"
+printf '%s' "$label" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || fail "a long note was cut inside a character"
+case "$label" in 'Pick -> yes - Note: é'*'é...') ;; *) fail "a cut note was not marked: $label" ;; esac
+pass "the answers label neither repeats a shown note, replaces missing words, nor cuts a note silently"
+
 # The runner's silence seam is generic and closed by default: an adapter with no
 # `silent` command must keep announcing, so adding the seam changed nothing for
 # every adapter that has no notion of a no-op.
