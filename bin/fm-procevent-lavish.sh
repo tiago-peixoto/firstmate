@@ -895,6 +895,7 @@ cmd_choice_rows() {
       $label = substr($label, 0, 512);
       # Label text is raw bytes while decoded JSON is characters.
       utf8::encode(my $shown = $note);
+      utf8::encode($answer);
       # A blank label stays blank: the intake refuses a bare option letter
       # whose displayed words are missing, and a note is not those words.
       if (length($selected) && $shown =~ /\S/ && $label =~ /\S/

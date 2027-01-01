@@ -3973,6 +3973,14 @@ printf '%s' "$label" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || fail "a long n
 case "$label" in 'Pick -> yes - Note: é'*'é...') ;; *) fail "a cut note was not marked: $label" ;; esac
 pass "the answers label neither repeats a shown note, replaces missing words, nor cuts a note silently"
 
+# With no selection the typed note is the answer itself, and it must keep its
+# UTF-8 bytes beside a label that is already bytes.
+printf '%s\n' 'session:' '  status: feedback' 'prompts[1]{prompt,tag,text}:' \
+  '  "Context data: {\"schema\":\"fm-bearings-answer.v1\",\"question\":\"pick\",\"selection\":\"\",\"note\":\"não 🙂\"}",choice,"Seleção -> não 🙂"' > "$READ"
+out=$("$ROOT/bin/fm-procevent-lavish.sh" answers "$READ" 2>&1) || fail "answers failed on an accented typed answer"
+[ "$out" = "$(printf 'pick\tnão 🙂\tSeleção -> não 🙂')" ] || fail "an accented typed answer was garbled: $out"
+pass "answers keeps the accents of a typed answer"
+
 # The runner's silence seam is generic and closed by default: an adapter with no
 # `silent` command must keep announcing, so adding the seam changed nothing for
 # every adapter that has no notion of a no-op.
