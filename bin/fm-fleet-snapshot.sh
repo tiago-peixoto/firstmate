@@ -1487,6 +1487,7 @@ length == 1 and (.[0] |
   and (.active_children | type) == "array" and (.decisions_open | type) == "array"
   and (.holds | type) == "array" and (.queued | type) == "array"
   and (.landed | type) == "array" and (.endpoints | type) == "array"
+  and all(.landed[]; type == "object" and (.completion | type == "object" or . == null))
   and (.counts | type) == "object" and (.omitted | type) == "array"
 )
 JQ

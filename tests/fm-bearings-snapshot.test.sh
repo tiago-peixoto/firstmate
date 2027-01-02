@@ -1908,6 +1908,122 @@ test_landed_preserves_kindless_v1_summary_reports() {
   pass "kindless v1 summaries retain report artifacts from fresh and cached ledgers"
 }
 
+# One home's malformed landed row must cost only that home, and a missing or null
+# completion is a supported v1 row rather than a malformed one.
+test_malformed_landed_item_is_contained_to_its_local_home() {
+  local home fakebin mate id ledger original edit json output
+  home=$(make_home malformed-landed-local)
+  printf '## In flight\n\n## Queued\n\n## Done\n- [x] main-landed - Main delivery (repo: sample) (kind: ship) (done 2026-07-09) local main\n' \
+    > "$home/data/backlog.md"
+  for id in healthy damaged; do
+    mate="$TMP_ROOT/malformed-landed-$id"
+    make_valid_secondmate_home "$id" "$mate"
+    printf '## In flight\n\n## Queued\n\n## Done\n- [x] %s-one - First delivery (repo: sample) (kind: ship) (done 2026-07-10) local main\n- [x] %s-two - Second delivery (repo: sample) (kind: ship) (done 2026-07-08) local main\n' \
+      "$id" "$id" > "$mate/data/backlog.md"
+    append_secondmate_registry "$home" "$id" "$mate"
+  done
+  fakebin=$(make_fakebin "$home")
+  refresh_local_secondmate_ledgers "$home"
+  ledger="$TMP_ROOT/malformed-landed-damaged/state/home-summary.json"
+  original="$ledger.original"
+  cp "$ledger" "$original"
+
+  for edit in '.' '.landed[0].completion = null' 'del(.landed[0].completion)'; do
+    jq "$edit" "$original" > "$ledger"
+    json=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_BEARINGS_NOW=2026-07-11T18:00:00Z "$BEARINGS" --json) \
+      || fail "bearings failed on a supported landed row ($edit)"
+    printf '%s' "$json" | jq -e '
+      ([.landed[].id] | sort) == ["damaged-one", "damaged-two", "healthy-one", "healthy-two", "main-landed"]
+        and all(.secondmates[]; .state == "no_active_work" and .provenance == "structured-home")
+    ' >/dev/null || fail "a supported landed row was dropped or distrusted ($edit): $json"
+  done
+
+  for edit in '.landed[0].completion = "2026-07-10"' '.landed[0].completion = 5' \
+    '.landed[0].completion = false' '.landed[0].completion = ["done"]' \
+    '.landed[0] = "damaged-one"' '.landed[0] = null'; do
+    jq "$edit" "$original" > "$ledger"
+    json=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_BEARINGS_NOW=2026-07-11T18:00:00Z "$BEARINGS" --json) \
+      || fail "one malformed landed row suppressed the whole report ($edit)"
+    printf '%s' "$json" | jq -e '
+      ([.landed[].id] | sort) == ["healthy-one", "healthy-two", "main-landed"]
+        and (.secondmates | any(.id == "healthy" and .state == "no_active_work" and .provenance == "structured-home"))
+        and (.secondmates | any(.id == "damaged" and .state == "unknown" and .provenance == "unknown"
+          and (.reason | contains("home ledger is missing, unreadable, or invalid"))))
+        and (.omitted | any(.surface == "secondmate home(s) with unreadable structured state: 1"))
+    ' >/dev/null || fail "a malformed landed row was not contained to its own home ($edit): $json"
+  done
+
+  output=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_BEARINGS_NOW=2026-07-11T18:00:00Z "$BEARINGS") \
+    || fail "one malformed landed row suppressed the default text report"
+  assert_contains "$output" "healthy-one" "the default text report lost a healthy home"
+  pass "a malformed local landed row makes only its own home unknown"
+}
+
+test_malformed_landed_item_is_contained_to_its_remote_home() {
+  local parent fakebin remote_home ledger cache_file candidate json i
+  parent=$(make_home malformed-landed-remote)
+  make_remote_ledger_fleet "$parent" 2
+  printf '## Done\n- [x] main-landed - Main delivery (repo: sample) (kind: ship) (done 2026-07-09) local main\n' \
+    > "$parent/data/backlog.md"
+  fakebin=$(make_remote_ledger_ssh "$parent/remote-ssh")
+  for i in 1 2; do
+    ledger="$TMP_ROOT/remote-ledger-home-$i/state/home-summary.json"
+    jq --arg id "remote-landed-$i" '
+      .landed = [{id:$id,title:"Remote delivery",local_note:"local main",completion:{verb:"done",date:"2026-08-31"}}]
+      | .counts.landed = 1
+    ' "$ledger" > "$ledger.valid"
+    cp "$ledger.valid" "$ledger"
+  done
+  remote_home=$(cd "$TMP_ROOT/remote-ledger-home-2" && pwd -P)
+  ledger="$remote_home/state/home-summary.json"
+
+  # No cached copy exists yet, so the malformed read has nothing to fall back to.
+  jq '.landed[0].completion = "2026-08-31"' "$ledger.valid" > "$ledger"
+  json=$(run_remote_ledger_bearings "$parent" "$fakebin" 1100) \
+    || fail "one malformed remote landed row suppressed the whole report"
+  printf '%s' "$json" | jq -e '
+    ([.landed[].id] | sort) == ["main-landed", "remote-landed-1"]
+      and (.secondmates | any(.id == "ledger-1" and .freshness == "fresh"))
+      and (.secondmates | any(.id == "ledger-2" and .state == "unknown" and .provenance == "unknown"
+        and (.reason | contains("no valid cached copy"))))
+      and (.omitted | any(.surface == "secondmate home(s) with unreadable structured state: 1"))
+  ' >/dev/null || fail "a malformed remote landed row was not contained to its own home: $json"
+
+  cp "$ledger.valid" "$ledger"
+  run_remote_ledger_bearings "$parent" "$fakebin" 1100 >/dev/null \
+    || fail "a repaired remote ledger did not restore bearings"
+  cache_file=
+  for candidate in "$parent/state/summary-cache"/*.json; do
+    if jq -e --arg home "$remote_home" '.home == $home' "$candidate" >/dev/null 2>&1; then
+      cache_file=$candidate
+      break
+    fi
+  done
+  [ -n "$cache_file" ] || fail "a healthy remote read did not populate its summary cache"
+
+  jq '.landed[0].completion = "2026-08-31"' "$ledger.valid" > "$ledger"
+  json=$(run_remote_ledger_bearings "$parent" "$fakebin" 1200) \
+    || fail "a malformed remote landed row with a good cached copy suppressed the whole report"
+  printf '%s' "$json" | jq -e '
+    ([.landed[].id] | sort) == ["main-landed", "remote-landed-1", "remote-landed-2"]
+      and (.secondmates | any(.id == "ledger-2" and .freshness == "cached" and .provenance == "structured-home-cache"))
+      and (.omitted | any(.surface == "secondmate ledger-2 served from cached home ledger"))
+  ' >/dev/null || fail "the last good cached copy was not used for a malformed remote ledger: $json"
+  cmp -s <(jq -S . "$cache_file") <(jq -S . "$ledger.valid") \
+    || fail "a malformed remote ledger replaced the last good cached copy"
+
+  # An earlier version could already have cached a malformed copy.
+  cp "$ledger" "$cache_file"
+  rm -f "$ledger"
+  json=$(run_remote_ledger_bearings "$parent" "$fakebin" 1200) \
+    || fail "a malformed cached copy suppressed the whole report"
+  printf '%s' "$json" | jq -e '
+    ([.landed[].id] | sort) == ["main-landed", "remote-landed-1"]
+      and (.secondmates | any(.id == "ledger-2" and .state == "unknown" and (.reason | contains("no valid cached copy"))))
+  ' >/dev/null || fail "a malformed cached copy was not contained to its own home: $json"
+  pass "a malformed remote landed row stays contained when read directly and from cache"
+}
+
 test_landed_default_balances_dominant_and_sparse_homes() {
   local home dominant sparse_a sparse_b sparse_c fakebin json i actual expected
   home=$(make_home landed-balanced-default)
@@ -3543,6 +3659,8 @@ fm_test_run \
   test_landed_accepts_only_kind_owned_delivery_artifacts \
   test_kind_fallback_matches_tasks_axi_word_boundaries \
   test_landed_preserves_kindless_v1_summary_reports \
+  test_malformed_landed_item_is_contained_to_its_local_home \
+  test_malformed_landed_item_is_contained_to_its_remote_home \
   test_landed_default_balances_dominant_and_sparse_homes \
   test_landed_default_refills_capacity_after_sparse_homes_exhaust \
   test_landed_default_uses_deterministic_home_order_when_homes_exceed_cap \
