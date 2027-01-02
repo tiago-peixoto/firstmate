@@ -122,6 +122,10 @@
 #     schemas; a live ledger or cached copy missing either declaration or declaring
 #     an unsupported version is unavailable even when it contains no captain holds.
 #     These schemas also accept v1 summaries from older producers.
+#     A live ledger or cached copy is likewise unavailable when a landed row is not
+#     an object or its completion is neither an object nor null; a missing
+#     completion is valid. Only that home loses its summary, because one such row
+#     would otherwise abort the landed sort for every home.
 #   secondmate_landed: {records[],truncated[],unreadable[],partial[]} - the
 #     compatibility landed-work roll-up derived from secondmate_current. Readable
 #     structured homes are partial, not unreadable, when an unavailable child state
