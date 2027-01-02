@@ -34,7 +34,8 @@
 #            selector, tag, and text. A non-choice freeform comment (`prompt`)
 #            is printed as its own field even when a selector is also present
 #            and even when that comment matches the element text, so typed
-#            words are never dropped. Choice Context data is not a comment.
+#            words are never dropped. Choice Context data is not a comment,
+#            but a nonblank note inside it is printed as the row's `note` field.
 #            Captain-supplied body lines are visibly prefixed so they cannot
 #            forge structural labels. Empty message and annotation sections
 #            are reported explicitly.
@@ -106,11 +107,12 @@
 #
 # `answers` is this adapter's half of the generic keyed-answer contract in
 # bin/fm-procevent.sh. It reports what the captain actually chose, as
-# `<task-id>\t<answer>\t<label>` lines, and stops there. It maps nothing to a
-# task, records no decision, and closes nothing: a captain answer is not special
-# to Lavish, so every rule about what a keyed answer DOES belongs to the one
-# intake in bin/fm-captain-hold.sh, which the runner feeds. A Lavish review is
-# just an ephemeral discussion format that happens to carry answers.
+# `<task-id>\t<answer>\t<label>` lines, and stops there. A note typed beside a
+# selection joins the label only, because tasks match on the answer. It maps
+# nothing to a task, records no decision, and closes nothing: a captain answer
+# is not special to Lavish, so every rule about what a keyed answer DOES belongs
+# to the one intake in bin/fm-captain-hold.sh, which the runner feeds. A Lavish
+# review is just an ephemeral discussion format that happens to carry answers.
 #
 # Only rows tagged `choice` are read. A freeform captain message is prose that may
 # contain anything, and must never be able to forge a decision key.
@@ -590,7 +592,7 @@ cmd_terminal() {
 # prepending to a command's perl program.
 lavish_result_parser() {
   cat <<'PERL'
-use strict; use warnings;
+use strict; use warnings; use JSON::PP;
 # The one reader of a captured result's queued-content block, shared by `read`,
 # `answers`, and `reconciles` so the two emission forms are parsed in exactly one
 # place. lavish-axi encodes its response as TOON and picks the form itself:
@@ -758,6 +760,16 @@ sub lavish_result {
     : lavish_list_items(\@body);
   return ($form, $want, $items, $malformed);
 }
+# The decoded Context data of a choice row's prompt, or undef. A typed note can
+# quote the marker ahead of the real block, so every marker is tried.
+sub lavish_choice_context {
+  my ($prompt) = @_;
+  while ($prompt =~ /Context data:\s*(?=(\{.*\}))/sg) {
+    my $data = eval { decode_json($1) };
+    return $data if ref($data) eq "HASH";
+  }
+  return undef;
+}
 PERL
 }
 
@@ -829,7 +841,7 @@ cmd_choice_rows() {
   local selection=$1 file=${2-}
   [ -n "$file" ] || usage
   [ -f "$file" ] && [ ! -L "$file" ] || die "result file does not exist: $file"
-  perl -MJSON::PP -e "$(lavish_result_parser)"'
+  perl -e "$(lavish_result_parser)"'
     use strict; use warnings;
     my ($selection, $path) = @ARGV;
     my ($form, $want, $items, $malformed) = lavish_result($path, "prompts");
@@ -840,10 +852,9 @@ cmd_choice_rows() {
       my %f = %$item;
       next unless defined $f{tag} && $f{tag} eq "choice";
       my $prompt = $f{prompt};
-      next unless defined $prompt && $prompt =~ /Context data:\s*(\{.*\})/s;
-      my $ctx = $1;
-      my $data = eval { decode_json($ctx) };
-      next unless ref($data) eq "HASH";
+      next unless defined $prompt;
+      my $data = lavish_choice_context($prompt);
+      next unless $data;
       my ($key, $selected, $note, $answer, $legacy);
       if (defined($data->{schema}) && !ref($data->{schema})
           && $data->{schema} eq "fm-bearings-answer.v1") {
@@ -882,6 +893,20 @@ cmd_choice_rows() {
       my $label = defined $f{text} ? $f{text} : "";
       s/[\x00-\x1f\x7f]/ /g for ($answer, $note, $label);
       $label = substr($label, 0, 512);
+      # Label text is raw bytes while decoded JSON is characters.
+      utf8::encode(my $shown = $note);
+      utf8::encode($answer);
+      # A blank label stays blank: the intake refuses a bare option letter
+      # whose displayed words are missing, and a note is not those words.
+      if (length($selected) && $shown =~ /\S/ && $label =~ /\S/
+          && $label !~ / - \Q$shown\E\z/) {
+        $label .= " - Note: $shown";
+        if (length($label) > 512) {
+          $label = substr($label, 0, 509);
+          $label =~ s/[\xC0-\xFF][\x80-\xBF]*\z//;
+          $label .= "...";
+        }
+      }
       if (defined $seen{$key}) { $choices[$seen{$key}] = undef }
       $seen{$key} = scalar @choices;
       push @choices, {
@@ -922,7 +947,8 @@ cmd_reconciles() { cmd_choice_rows reconciles "$@"; }
 # A non-choice annotation that carries a freeform `prompt` prints that comment
 # as its own field; a selector must not hide the typed words, even when the
 # comment matches the captured element text. Choice rows keep Context data
-# out of that field. A pure annotation has no prompt.
+# out of that field and print only its typed note. A pure annotation has no
+# prompt.
 cmd_read() {
   local file=${1-} lifecycle session_ended
   [ -n "$file" ] || usage
@@ -1003,6 +1029,13 @@ cmd_read() {
         if ($tag ne "choice" && length $comment) {
           print "prompt:\n";
           emit_body($comment);
+        }
+        my $context = $tag eq "choice" ? lavish_choice_context($comment) : undef;
+        my $note = $context ? $context->{note} : undef;
+        if (defined $note && !ref $note && $note =~ /\S/) {
+          utf8::encode($note);
+          print "note:\n";
+          emit_body($note);
         }
       }
       print "END ANNOTATIONS\n";
