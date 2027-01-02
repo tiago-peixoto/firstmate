@@ -1,0 +1,164 @@
+== before ==
+### LOCAL: .
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion=null
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: del(.landed[0].completion)
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion="2026-07-10"
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index string with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL: .landed[0].completion=5
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index number with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL: .landed[0].completion=false
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index boolean with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL: .landed[0].completion=[]
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index array with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL: .landed[1]="x"
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): string ("x") and object ({"home":"/t...) cannot be added
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL: .landed[0]=null
+exit=0 stdout_bytes=2947
+{"landed":["main-landed","damaged-two","healthy-one",null,"healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion.date={"y":2026}
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion.date=5
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion.verb=7
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title=5
+exit=0 stdout_bytes=2964
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title=null
+exit=0 stdout_bytes=2965
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title={}
+exit=0 stdout_bytes=2965
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].id=null
+exit=0 stdout_bytes=3014
+{"landed":["main-landed",null,"healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].local_note={"a":1}
+exit=0 stdout_bytes=3035
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL --all-landed: string completion
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index string with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### LOCAL default text report, string completion
+jq: error (at <unknown>): Cannot index string with string "date"
+fm-fleet-snapshot: secondmate landed projection failed
+exit=1
+
+### REMOTE malformed, no cached copy
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index string with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### REMOTE supported: .landed[0].completion=null
+exit=0 stdout_bytes=3063
+{"landed":["main-landed","r-damaged-two","r-healthy-one","r-damaged-one","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE supported: del(.landed[0].completion)
+exit=0 stdout_bytes=3063
+{"landed":["main-landed","r-damaged-two","r-healthy-one","r-damaged-one","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE supported: .
+exit=0 stdout_bytes=3072
+{"landed":["main-landed","r-damaged-one","r-healthy-one","r-damaged-two","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE malformed, good cached copy
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index string with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+CACHE OVERWRITTEN
+### REMOTE unreadable, malformed cached copy
+exit=1 stdout_bytes=0
+stderr: jq: error (at <unknown>): Cannot index string with string "date"
+stderr: fm-fleet-snapshot: secondmate landed projection failed
+
+### REMOTE repaired
+exit=0 stdout_bytes=3072
+{"landed":["main-landed","r-damaged-one","r-healthy-one","r-damaged-two","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+

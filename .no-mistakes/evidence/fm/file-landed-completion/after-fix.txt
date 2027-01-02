@@ -1,0 +1,225 @@
+== after ==
+### LOCAL: .
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion=null
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: del(.landed[0].completion)
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion="2026-07-10"
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[0].completion=5
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[0].completion=false
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[0].completion=[]
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[1]="x"
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[0]=null
+exit=0 stdout_bytes=2789
+{"landed":["main-landed","healthy-one","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL: .landed[0].completion.date={"y":2026}
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion.date=5
+exit=0 stdout_bytes=3023
+{"landed":["main-landed","damaged-two","healthy-one","damaged-one","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].completion.verb=7
+exit=0 stdout_bytes=3014
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title=5
+exit=0 stdout_bytes=2964
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title=null
+exit=0 stdout_bytes=2965
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].title={}
+exit=0 stdout_bytes=2965
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].id=null
+exit=0 stdout_bytes=3014
+{"landed":["main-landed",null,"healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL: .landed[0].local_note={"a":1}
+exit=0 stdout_bytes=3035
+{"landed":["main-landed","damaged-one","healthy-one","damaged-two","healthy-two"]}
+{"id":"damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### LOCAL --all-landed: string completion
+exit=0 stdout_bytes=2789
+{"landed":["healthy-one","main-landed","healthy-two"]}
+{"id":"damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid"}
+{"id":"healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### LOCAL default text report, string completion
+schema: fm-bearings.v1
+home: fm-bearings.nEMjMY/p-local
+generated: "2026-07-11T18:00:00Z"
+prs: "not_requested (run: /bearings include PRs)"
+contributions: 
+  scope: owned contributions per home
+  known: 0
+  checked: 0
+  counts: 
+    captain: 0
+    fleet: 0
+    maintainer: 0
+    nobody: 0
+  complete: false
+  proven_clear: false
+  unmeasured_homes: 1
+  unreadable_records: 0
+  unmeasured: 0
+  stale_verdicts: 0
+  missing_verdicts: 0
+  captain_omitted: 0
+  captain: []
+in_flight: []
+secondmates[2]{id,state,doing,provenance,freshness,age_seconds,contradiction,reason}:
+  damaged,unknown,"structured home ledger is missing, unreadable, or invalid",unknown,unknown,null,false,"structured home ledger is missing, unreadable, or invalid"
+  healthy,no_active_work,No active child work,structured-home,fresh,0,false,"-"
+secondmate_reconcile[1]{id,spawn_gen,host,kind,ids}:
+  healthy,null,null,null,"[]"
+decisions_open: []
+landed[3]{id,what,artifact,owner}:
+  main-landed,"Main delivery (repo: sample) (kind: ship) (done 2026-07-09)",local main,(main)
+  healthy-one,"First delivery (repo: sample) (kind: ship) (done 2026-07-10)",local main,healthy
+  healthy-two,"Second delivery (repo: sample) (kind: ship) (done 2026-07-08)",local main,healthy
+gates: []
+reports: []
+recorded_prs: []
+omitted[8]{surface,reveal}:
+  backlog item bodies,"--fields bodies"
+  task paths,"--fields paths"
+  watch/steer actions,"--fields actions"
+  healthy endpoint detail,"--fields endpoints"
+  full gate title and reason text,"--fields gate-text"
+  full scout-report inventory,"--all-reports"
+  "secondmate home(s) with unreadable structured state: 1",inspect the listed secondmate home ledgers
+  live PR discovery + checks,"--include-prs"
+exit=0
+
+### REMOTE malformed, no cached copy
+exit=0 stdout_bytes=2892
+{"landed":["main-landed","r-healthy-one","r-healthy-two"]}
+{"id":"r-damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid and no valid cached copy is available"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### REMOTE supported: .landed[0].completion=null
+exit=0 stdout_bytes=3063
+{"landed":["main-landed","r-damaged-two","r-healthy-one","r-damaged-one","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE supported: del(.landed[0].completion)
+exit=0 stdout_bytes=3063
+{"landed":["main-landed","r-damaged-two","r-healthy-one","r-damaged-one","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE supported: .
+exit=0 stdout_bytes=3072
+{"landed":["main-landed","r-damaged-one","r-healthy-one","r-damaged-two","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
+### REMOTE malformed, good cached copy
+exit=0 stdout_bytes=3235
+{"landed":["main-landed","r-damaged-one","r-healthy-one","r-damaged-two","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"cached","provenance":"structured-home-cache","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate r-damaged served from cached home ledger"]}
+
+cache unchanged
+### REMOTE unreadable, malformed cached copy
+exit=0 stdout_bytes=2892
+{"landed":["main-landed","r-healthy-one","r-healthy-two"]}
+{"id":"r-damaged","state":"unknown","freshness":"unknown","provenance":"unknown","reason":"structured home ledger is missing, unreadable, or invalid and no valid cached copy is available"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":["secondmate home(s) with unreadable structured state: 1"]}
+
+### REMOTE repaired
+exit=0 stdout_bytes=3072
+{"landed":["main-landed","r-damaged-one","r-healthy-one","r-damaged-two","r-healthy-two"]}
+{"id":"r-damaged","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"id":"r-healthy","state":"no_active_work","freshness":"fresh","provenance":"structured-home","reason":"-"}
+{"omitted":[]}
+
